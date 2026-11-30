@@ -194,6 +194,7 @@ const SHAPES := {
 
 var _stats: CarStats
 var _shape: Dictionary
+const PAINT_ROUGHNESS := 0.12
 var _paint: StandardMaterial3D
 var _trim: StandardMaterial3D
 var _glass: StandardMaterial3D
@@ -290,14 +291,15 @@ func build(stats: CarStats, wheels: Array) -> void:
 	_paint = StandardMaterial3D.new()
 	_paint.vertex_color_use_as_albedo = true
 	_paint.albedo_color = stats.body_color
-	_paint.roughness = 0.42
-	_paint.metallic = 0.15
+	_paint.roughness = PAINT_ROUGHNESS  # (glossy, clear-coated: the sky's in it)
+	_paint.metallic = 0.45
+	_paint.metallic_specular = 0.7
 	_trim = _flat(Color.WHITE)
 	_trim.roughness = 0.5
 	_glass = StandardMaterial3D.new()
 	_glass.vertex_color_use_as_albedo = true
 	_glass.metallic = 0.25
-	_glass.roughness = 0.2
+	_glass.roughness = 0.06
 	_lights = ShaderMaterial.new()
 	_lights.shader = preload("res://shaders/car_lights.gdshader")
 	_body = Node3D.new()
@@ -430,6 +432,7 @@ static func _new_surfaces() -> Dictionary:
 func set_damage(amount: float, local_hit := Vector3.ZERO) -> void:
 	_damage = clampf(amount, 0.0, 1.0)
 	_paint.albedo_color = _stats.body_color.lerp(Color(0.12, 0.1, 0.09), _damage * 0.7)
+	_paint.roughness = lerpf(PAINT_ROUGHNESS, 0.65, _damage)  # (scuffed dull)
 	_smoke.emitting = _damage > 0.6
 	var due := 0
 	for part in _parts:

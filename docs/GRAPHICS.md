@@ -68,6 +68,32 @@ item names where the fix lives. Done items move to the log.
 13. **Anti-aliasing on Medium** (FXAA or 2x MSAA in the Compatibility renderer). Watch the
     pop-in distances (the QA drive reports them).
 
+### From the review (2026-11-30): improvements that cost nothing to draw
+
+The owner asked for improvements that don't cost performance. Each of these adds no draw
+calls, models, textures or passes: only values, a few instructions in shaders that already
+run, or data worked out at bake time.
+
+Tested in this renderer:
+- Color adjustments work, and they're done in the tonemapping pass it runs anyway.
+- Sky reflections work, and the sky is still, so its reflection is drawn once.
+- FXAA doesn't exist here (switching it on changed nothing), so anti-aliasing on Medium
+  would be 2× MSAA. That has a real cost: leave it on High.
+
+1. ~~Snow on the lawns~~ (pass 3).
+2. ~~Color per condition~~ (pass 3).
+3. ~~Paint and glass that catch the sky~~ (pass 3).
+4. ~~A brighter moon, and the towns' glow on the night sky~~ (pass 3).
+5. Tree variety: each tree its own fall color and crown shape (pass 4).
+6. Bare winter trees, with snow on the conifers (pass 4).
+7. A wet road in the storm (pass 5).
+8. Road paint and signs that shine in the headlights (pass 5).
+9. Smoother asphalt up close (pass 6).
+10. Contact shading: the ground darker right around buildings (pass 6).
+11. Water: muddy, rippling, the sky in it (pass 6).
+12. The woods' floor: no crop rows under the trees, muddy creek banks (pass 7, baked).
+13. Shading baked into the models' vertex colors (pass 7).
+
 ## The loop
 
 One iteration fixes one problem, at its source, and proves it. The steps are in
@@ -213,3 +239,51 @@ Highway 1 and 657 on Highway 22.
 
 **Left for later:** trees against each other. A moved tree can now crowd its neighbors in a
 grove, which reads as one canopy and is fine for now.
+
+### Iteration 3 (2026-11-30): snow on the lawns, color per condition, glossy paint, moonlight
+
+**What was wrong** (the review):
+- In winter the lawns around farms and in town stayed mint green.
+- The storm's fields were sunny green under a black sky.
+- The car paint was flat.
+- Night was murky past the headlights, with no glow from the towns.
+
+**What changed.**
+- **Snow on the lawns** (`terrain.gdshader`): a lawn is the verge's color tinted greener,
+  and a snowy verge tinted green is mint. The tint now goes with how colorful the verge is,
+  so it's none at all under snow.
+- **Color per condition** (`Condition.GRADES`, applied as the Environment's adjustments in
+  `apply_condition`):
+
+  | Condition | Saturation | Contrast | Brightness |
+  |---|---|---|---|
+  | Storm | 0.66 | 1.05 | 0.96 |
+  | Night | 0.85 | 1.0 | 1.03 |
+  | Winter | 0.88 | 1.03 | 1.0 |
+  | Summer | 1.04 | 1.03 | 1.0 |
+  | Harvest | 1.06 | 1.04 | 1.0 |
+
+  An extra contrast at night (1.06) was tried and dropped: it crushed the dash to black.
+- **Paint that catches the sky** (`car_model.gd`):
+  - The player's paint: roughness 0.42 → 0.12, metallic 0.15 → 0.45, specular 0.7. It goes
+    dull (0.65) as the car's beaten up.
+  - Glass: roughness 0.2 → 0.06.
+  - Traffic's cars and trucks: 0.3 and 0.2 (`TrafficModels.GLOSSY`).
+- **Night:**
+  - The moon: 0.12 → 0.28.
+  - The towns' glow on the haze (`sky.gdshader` `town_glow`, aimed by `main.gd`
+    `_aim_town_glow`): a sodium-orange glow low on the horizon toward each end of the route.
+    Iowa City is brightest; it fades as you drive into a town.
+  - It's aimed again only every 400 m, and only at night, since the sky's reflection is
+    redrawn when it changes.
+
+**Shown:** `build/gfx/it3-before` and `it3-after`, compared in
+`it3-before-vs-it3-after/`. That's 112 shots of Highway 1 in summer, night, storm and
+winter, the tour now including the in-car view, the hood over the corn, the car up close
+and the creek under the Old Mans Creek bridge. The most changed are the storm's (the grade)
+and the night's (the moon and the glow).
+
+**Cost:** none. No draw calls, models or textures; the grade rides on the tonemap pass.
+
+**Tests:** `test_each_condition_has_its_own_grade` and
+`test_the_paint_catches_the_sky_till_its_scuffed`.

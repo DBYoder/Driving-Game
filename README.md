@@ -42,6 +42,12 @@ gas, brake, boost, handbrake and horn on the right), tappable menus and garage, 
 phone's own keyboard for the leaderboard name, sideways full screen, and lighter graphics
 to start with. The web build is single-threaded now, so it runs on iPhones too.
 
+**v0.9.9: better looking, at no cost.** From a review of the graphics, improvements that
+add nothing to draw: snow on the lawns in winter (they stayed green), a color grade for
+each condition (a washed-out storm, a cool night), glossy car paint with the sky in it, a
+brighter moon and the towns' glow on the night sky. The graphics loop's passes 3 and on
+(docs/GRAPHICS.md).
+
 **v0.9.8: room between the trees and the buildings.** Trees keep a yard's width (3 m) from
 every wall now, and their crowns a meter clear of it, so no more trees growing through
 barns or pressed against farmhouses; a tall shade tree may still spread over a low shed's

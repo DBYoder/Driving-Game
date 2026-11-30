@@ -14,6 +14,11 @@ uniform vec3 cloud_shade : source_color = vec3(0.72, 0.76, 0.82);  // undersides
 uniform float stars : hint_range(0.0, 1.0) = 0.0;
 uniform float sun_size = 0.025;  // radians across
 uniform float sun_energy = 1.1;  // the sun's own (the light's is turned down when it casts shadows)
+// At night, the towns' lights on the haze over them: toward each (x, z), how bright (main.gd
+// aims them at the route's two ends), in the orange of sodium street lights.
+uniform vec4 glow_a = vec4(0.0, 1.0, 0.0, 0.0);
+uniform vec4 glow_b = vec4(0.0, 1.0, 0.0, 0.0);
+uniform vec3 glow_color : source_color = vec3(1.0, 0.58, 0.28);
 
 float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -38,12 +43,25 @@ float fbm(vec2 p) {
 	return v;
 }
 
+// A town's glow: low along the horizon, about 60 degrees either side of it.
+vec3 town_glow(vec3 d, vec4 g) {
+	if (g.z <= 0.0) {
+		return vec3(0.0);
+	}
+	float toward = smoothstep(0.5, 1.0, dot(normalize(d.xz + vec2(0.00001)), g.xy));
+	float low = exp(-max(d.y, 0.0) * 12.0) * smoothstep(-0.08, 0.0, d.y);
+	return glow_color * g.z * toward * toward * low * 0.22;
+}
+
 void sky() {
 	vec3 d = EYEDIR;
 	float up = d.y;
 	vec3 col = up >= 0.0
 		? mix(sky_horizon_color, sky_top_color, pow(clamp(up, 0.0, 1.0), 0.6))
 		: mix(ground_horizon_color, ground_bottom_color, clamp(-up * 6.0, 0.0, 1.0));
+
+	vec3 glow = town_glow(d, glow_a) + town_glow(d, glow_b);
+	col += glow;
 
 	// The sun (or the moon at night): a disk and a soft glow around it.
 	if (LIGHT0_ENABLED) {
@@ -69,7 +87,7 @@ void sky() {
 		// Lit on the side toward the sun, darker underneath and in the thick middles.
 		vec2 toward_sun = LIGHT0_ENABLED ? normalize(LIGHT0_DIRECTION.xz + vec2(0.0001)) * 0.08 : vec2(0.0);
 		float lit = clamp(0.55 + (n - fbm(p + toward_sun)) * 6.0, 0.0, 1.0);
-		vec3 cloud = mix(cloud_shade, cloud_color, lit * (1.0 - 0.35 * cover));
+		vec3 cloud = mix(cloud_shade, cloud_color, lit * (1.0 - 0.35 * cover)) + glow * 2.5;  // (lit from below)
 		col = mix(col, cloud, cover * smoothstep(0.0, 0.18, up) * 0.97);
 	}
 	COLOR = col;

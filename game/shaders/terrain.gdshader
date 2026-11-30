@@ -93,8 +93,13 @@ void fragment() {
 	// The fence row between fields: rougher grass, a couple of meters either side.
 	vec2 edge = min(fract(local), 1.0 - fract(local)) * field_size;
 	float fence = 1.0 - smoothstep(FENCE_ROW_M - 0.8, FENCE_ROW_M + 0.8 + px, min(edge.x, edge.y));
-	crop = mix(crop, g_grass(verge * vec3(0.92, 0.95, 0.88), wp, px), fence * 0.85);
-	vec3 lawn = g_grass(verge * vec3(0.92, 1.08, 0.86), wp, px);
+	// (A lawn's greener than the verge and a fence row rougher; under snow they're as white
+	// as it is: the tint goes with how colorful the verge is.)
+	float verge_sat = (max(verge.r, max(verge.g, verge.b)) - min(verge.r, min(verge.g, verge.b)))
+		/ max(max(verge.r, max(verge.g, verge.b)), 0.01);
+	float tinted = smoothstep(0.1, 0.3, verge_sat);
+	crop = mix(crop, g_grass(verge * mix(vec3(1.0), vec3(0.92, 0.95, 0.88), tinted), wp, px), fence * 0.85);
+	vec3 lawn = g_grass(verge * mix(vec3(1.0), vec3(0.92, 1.08, 0.86), tinted), wp, px);
 	crop = mix(lawn, crop, smoothstep(yard_width - 8.0, yard_width, yard_dist));
 	ALBEDO = mix(g_grass(verge, wp, px), crop, smoothstep(verge_width - 3.0, verge_width + 3.0, road_dist));
 	// (The sky's reflection, as the sun's fix needs to know it: shaders/sun.gdshaderinc.)

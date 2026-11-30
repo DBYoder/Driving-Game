@@ -14,7 +14,11 @@
    {"name": "mile-9-long-view", "station": 14600, "view": 2},
    {"name": "mile-13-farmsteads", "station": 20800, "view": 3},
    {"name": "iowa-city-approach", "station": 23500, "view": 2},
-   {"name": "mormon-trek-finish", "station": 24905, "view": 0}
+   {"name": "mormon-trek-finish", "station": 24905, "view": 0},
+   {"name": "in-car", "station": 6000, "view": 1},
+   {"name": "hood-corn", "station": 8000, "view": 4},
+   {"name": "car-close", "station": 2400, "eye": [-1115.23, 9497.68], "eye_up": 1.7, "look": [-1111.88, 9505.71], "look_up": 0.7, "fov": 50},
+   {"name": "creek-bridge", "station": 15978, "eye": [3025.76, -1758.93], "eye_up": 9.0, "look": [3059.87, -1707.15], "look_up": 0.5, "fov": 60, "hide_car": true}
   ],
   "pinned": [
    {"name": "barn-one-slope-mile-3", "building_at": [-1134.5, 4652.5]},

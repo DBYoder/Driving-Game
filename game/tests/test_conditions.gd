@@ -71,3 +71,13 @@ func test_radio_titles() -> void:
 	check(Radio.title_of("/x/radio/03 - Some Song.mp3") == "Some Song", "track number dropped")
 	check(Radio.title_of("/x/radio/KCJJ_ad.ogg") == "KCJJ ad", "underscores to spaces")
 	check(Radio.find_songs("/nonexistent/radio").is_empty(), "no folder, no songs")
+
+
+func test_each_condition_has_its_own_grade() -> void:
+	for id: String in Condition.IDS:
+		var c := Condition.preset(id)
+		check(c.saturation > 0.5 and c.saturation < 1.3 and c.contrast >= 1.0 and c.contrast < 1.2
+			and c.brightness > 0.8 and c.brightness <= 1.05, "%s: a gentle grade (%s, %s, %s)" % [id, c.saturation, c.contrast, c.brightness])
+	check(Condition.preset("storm").saturation < Condition.preset("summer").saturation - 0.2, "the storm's washed out")
+	check(Condition.preset("night").saturation < 1.0, "night's a little cold")
+	check(Condition.preset("night").sun_energy >= 0.2, "and the moon's bright enough to see the fields by")

@@ -157,3 +157,15 @@ func test_nothing_stands_out_past_the_sides_but_the_mirrors() -> void:
 		check(worst < 0.04, "%s: %.2f m out past the side at %s" % [id, worst, where])
 		check(tris.size() / 3 < 8000, "%s: %d triangles (a budget for old laptops)" % [id, tris.size() / 3])
 		model.free()
+
+
+func test_the_paint_catches_the_sky_till_its_scuffed() -> void:
+	var model := _model("legend")
+	var paint: StandardMaterial3D = model._material_for("paint")
+	check(paint.roughness <= 0.25 and paint.metallic > 0.2, "glossy: the sky's in it (roughness %.2f)" % paint.roughness)
+	model._parts.clear()  # (parts come off into the scene: there's none here)
+	model.set_damage(0.6)  # (no further: smoke starts past this, and it wants a scene too)
+	check(paint.roughness > 0.4, "beaten up, it's dull (roughness %.2f)" % paint.roughness)
+	check(TrafficModels.build("car", RandomNumberGenerator.new()).surface_get_material(0).roughness < 0.5, "traffic's paint shines too")
+	check(TrafficModels.build("buggy", RandomNumberGenerator.new()).surface_get_material(0).roughness > 0.8, "a buggy doesn't")
+	model.free()

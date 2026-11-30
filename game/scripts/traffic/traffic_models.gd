@@ -2,6 +2,7 @@ class_name TrafficModels
 extends RefCounted
 ## Low-poly traffic. Every model faces -Z, sits on y = 0 and is centered on its footprint.
 
+const GLOSSY := ["car", "pickup", "semi", "grain_truck", "snowplow"]  ## painted steel (not a buggy, tractor or combine)
 const TIRE := Color(0.06, 0.06, 0.06)
 const GLASS := Color(0.12, 0.15, 0.18)
 const PAINT := [
@@ -30,7 +31,12 @@ static func build(kind: String, rng: RandomNumberGenerator) -> ArrayMesh:
 			_grain_truck(st, PAINT[rng.randi() % PAINT.size()])
 		"snowplow":
 			_snowplow(st)
-	return MeshKit.finish(st)
+	var mesh := MeshKit.finish(st)
+	if kind in GLOSSY:  # (painted steel with the sky in it; MeshKit's own is matte)
+		var m := mesh.surface_get_material(0) as StandardMaterial3D
+		m.roughness = 0.3
+		m.metallic = 0.2
+	return mesh
 
 
 ## Head and tail lights for night: white at the front, red at the back (a buggy's lantern
