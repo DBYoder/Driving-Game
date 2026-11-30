@@ -29,6 +29,8 @@ SILO_MAX_SIDE = 9.0     # a footprint no longer than this...
 SILO_RATIO = 1.6        # ...standing this many times as tall is a silo
 TOWER_MAX_SIDE = 25.0   # taller than any barn on a footprint no longer than this: a co-op's bin or elevator
 BIN_SQUARE = 1.3        # (a bin's footprint about square; longer, an elevator's leg and headhouse)
+STORE_MAX_HEIGHT = 15.0  # a small town's shops are lower; a "store" higher than this...
+STORE_TOWER = 1.5        # ...and this many times as tall as it's long is an elevator
 MAX_PITCH = {"gable": 1.4, "lean": 1.0}  # rise over run (54 and 45 degrees)
 PITCH_SLACK = 0.01      # (the heights are to the centimeter)
 MIN_EAVE = 2.4          # bake_lidar.MIN_EAVE_M
@@ -98,9 +100,11 @@ def is_sliver(b: dict) -> bool:
 def tower_kind(b: dict) -> str | None:
     """What a building too tall for its kind really is: "bin" (a silo, or a co-op's big
     round bin) or "elevator" (a co-op's leg and headhouse), or None."""
-    if b["kind"] in ("bin", "elevator", "store"):
+    if b["kind"] in ("bin", "elevator"):
         return None
     short, long = sorted((b["length"], b["width"]))
+    if b["kind"] == "store":  # (in town, so a narrow one this tall is the co-op's headhouse)
+        return "elevator" if b["height"] > STORE_MAX_HEIGHT and b["height"] >= STORE_TOWER * long else None
     if long <= SILO_MAX_SIDE and b["height"] >= SILO_RATIO * long:
         return "bin"
     if b["kind"] in MAX_HEIGHT and b["height"] > MAX_HEIGHT[b["kind"]] and long <= TOWER_MAX_SIDE:

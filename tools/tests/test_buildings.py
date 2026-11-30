@@ -74,12 +74,14 @@ def test_strips_go_and_towers_become_bins_and_elevators():
     silo = house(kind="shed", length=5.0, width=7.0, height=21.9, eave=20.8)
     co_op_bin = house(kind="barn", length=16.0, width=16.0, height=30.9, eave=28.0, x=200.0)
     leg = house(kind="barn", length=14.0, width=5.0, height=24.6, eave=20.0, x=400.0)
+    headhouse = house(kind="store", roof="flat", length=13.0, width=5.0, height=27.4, eave=27.4, x=1000.0)
+    apartments = house(kind="store", roof="flat", length=30.0, width=20.0, height=20.0, eave=20.0, x=1200.0)
     long_house = house(length=40.0, width=10.0, x=600.0)
     tall_barn = house(kind="barn", length=40.0, width=18.0, height=20.0, eave=12.0, x=800.0)
-    out, counts = B.reshape([strip, silo, co_op_bin, leg, long_house, tall_barn])
-    assert counts["slivers left out"] == 1 and len(out) == 5
+    out, counts = B.reshape([strip, silo, co_op_bin, leg, long_house, tall_barn, headhouse, apartments])
+    assert counts["slivers left out"] == 1 and len(out) == 7
     kinds = [b["kind"] for b in out]
-    assert kinds == ["bin", "bin", "elevator", "shed", "barn"]
+    assert kinds == ["bin", "bin", "elevator", "shed", "barn", "elevator", "store"]
     assert out[4]["height"] == B.MAX_HEIGHT["barn"] and out[4]["eave"] < out[4]["height"]
     for b in out:
         assert B.problems(b, out) == [], b

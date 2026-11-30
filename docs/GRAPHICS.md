@@ -22,11 +22,11 @@ item names where the fix lives. Done items move to the log.
    - A row of buildings becomes one 75 m "house".
 
    Fix: `tools/buildings.py`, called from the bake's `tidy()`.
-2. **Roof forms.** Every barn is a plain gable today. Add a gambrel roof for the classic
-   Iowa barn, hip roofs on some houses, round-roofed quonsets, and low hog barns with
-   curtain sides and a ridge vent. Pick by kind, size and how near town, until the bake
-   can read gambrels off the lidar profile. Fix: `scenery_meshes.gd`,
-   `shaders/scenery.gdshader`.
+2. **Roof forms.** Barns have a gambrel and everything else a gable. Add hip roofs on some
+   houses, round-roofed quonsets, and low hog barns with curtain sides and a ridge vent.
+   Give a gable to the plainer barns (machine-built ones aren't gambrels). Pick by kind,
+   size and how near town, until the bake can read the roof's profile off the lidar.
+   Fix: `scenery_meshes.gd`, `shaders/scenery.gdshader`.
 3. **Walls that look built.** Long walls are blank or carry a few stretched windows. Space
    windows and doors to the wall's length, give machine sheds sliding doors, steel sheds
    their panel lines, houses a porch and a foundation line. Fix: `scenery.gdshader`.
@@ -99,4 +99,55 @@ The rules:
 ## The log
 
 ### Iteration 1 (2026-11-30): buildings shaped as real ones are built
-_(Being written: the before and after captures, and the audit counts.)_
+
+**What was wrong.** The owner said "some of the structures can stray outside of a logical
+structure shape, i.e. one massive flat side." The audit agreed: 1,010 of Highway 1's 4,937
+buildings and 254 of Highway 22's 2,587.
+
+| Problem | Highway 1 | Highway 22 |
+|---|---|---|
+| House or barn under one slope | 496 | 141 |
+| One slope wider than 12 m | 316 | 64 |
+| Strip left over from cutting roofs apart | 175 | 37 |
+| "House" longer than 32 m | 60 | 13 |
+| Silo, co-op bin or co-op leg read as a shed or barn | 17 | 13 |
+| Ridge taller than any barn's | 6 | 0 |
+
+A gable the lidar read in two halves is drawn with one wall standing up to the ridge and
+one huge slope behind it. That's the "massive flat side" in the pinned shots
+`barn-one-slope-mile-3` and `shed-one-slope-40m`. Other cases: a 75 m strip of "house"
+(`house-strip-75m`), a 22 m red box for a silo (`silo-read-as-shed`), and the Wellman co-op's
+bins, leg and headhouse as 25 to 31 m barns and a 27 m brick store (`co-op-*`).
+
+**What changed.**
+- `tools/buildings.py`, run at the start of the bake's `tidy()` and re-applied with
+  `bake_lidar.py --tidy` on both routes:
+  - two halves of a gable are made one again;
+  - a house or barn under one slope, or any one-slope roof wider than 12 m, becomes a
+    gable of the same pitch, unless it's built onto something taller;
+  - strips narrower than 4.5 m and five times as long are left out;
+  - a tower on a small footprint becomes a bin (square) or an elevator (not);
+  - a 32 m+ "house" becomes a shed;
+  - a ridge over 16 m (barn) or 13 m (shed) is lowered;
+  - roofs steeper than 54 degrees are flattened.
+- **Changes from the re-tidy:**
+  - Trees moved: 221 on Highway 1, 73 on Highway 22, because higher eaves meet their
+    crowns.
+  - Stores: 239 on Highway 1, down from 250, and 103 on Highway 22, down from 108. The
+    ones lost were 2 to 4 m wide strips, plus one 27 m headhouse, now an elevator.
+  - Yard lights: 2,709 on Highway 1, down from 2,844, and 1,536 on Highway 22, down from
+    1,580. That follows the houses that are now sheds, plus 11 yard lights an earlier
+    driveway change had left without room.
+- **Colors:** `Scenery.building_seed` picks a building's colors from where it stands, not
+  its place in the list, so a reshaped bake doesn't repaint the farms around it. It
+  repainted them once, here.
+- **Gallery mode and the loop tools,** as above.
+
+**Shown.**
+- Captures: `build/gfx/it1-before` (the old buildings with the new colors) and
+  `build/gfx/it1-after`, compared in `build/gfx/it1-before-vs-it1-after/`.
+- Audit after: 0 and 0.
+- Tests: `tools/tests/test_buildings.py`.
+
+**Left for later** (in the plan): roof forms (2), walls that look built (3), and bins and
+silos with cone roofs and domes (4). The co-op's elevators are still plain boxes.

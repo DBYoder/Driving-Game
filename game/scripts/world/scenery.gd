@@ -357,7 +357,8 @@ func _place_building(by_kind: Dictionary, i: int) -> void:
 		length = (length + width) / 2.0
 		width = length
 	var xf := Transform3D(basis * Basis.from_scale(Vector3(length, height, width)), Vector3(x, ground - 0.2, z))
-	_append(by_kind[kind], xf, _building_color(kind, i), _roof(b, kind, i, below, height))
+	var seed := building_seed(b)
+	_append(by_kind[kind], xf, _building_color(kind, seed), _roof(b, kind, seed, below, height))
 	if kind == "house":
 		_place_yard_light(by_kind, b, basis, yaw)
 
@@ -400,7 +401,8 @@ static func yard_lamps(r: RouteData) -> PackedVector3Array:
 	return out
 
 
-## A building's roof for the shader: its color (from the photos, or picked), and the
+## A building's roof for the shader: its color (from the photos, or picked by `i`, its
+## building_seed), and the
 ## eaves' share of the model's `height` (walls `below` ground included; 1 for a flat roof;
 ## plus 2 or 4 for a lean-to: see shaders/scenery.gdshader).
 func _roof(b: Dictionary, kind: String, i: int, below: float, height: float) -> Color:
@@ -599,6 +601,12 @@ func building_boxes(near: Vector3, radius: float) -> Array:
 				var scale := xf.basis.get_scale()
 				out.append([Transform3D(xf.basis.orthonormalized(), xf.origin + Vector3.UP * scale.y / 2.0), scale / 2.0])
 	return out
+
+
+## A building's own number for picking its colors: from where it stands, so reshaping the
+## bake (buildings merged, left out, reordered: tools/buildings.py) doesn't repaint the rest.
+static func building_seed(b: Dictionary) -> int:
+	return (roundi(float(b.x) * 4.0) * 92821 + roundi(float(b.z) * 4.0) * 68917) & 0x3FFFFFFF
 
 
 static func _hash(n: int) -> float:
