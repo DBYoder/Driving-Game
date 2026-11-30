@@ -47,6 +47,23 @@ func test_buildings_are_built_in_two_stretches() -> void:
 		check(top <= 1.0001, "a %s has no roof stretch: all of it under y = 1 (%.3f)" % [kind, top])
 
 
+func test_each_kind_has_its_siding() -> void:
+	for kind: String in ["house", "barn", "shed", "store", "bin", "elevator"]:
+		var arrays := SceneryMeshes.build(kind, 0).surface_get_arrays(0)
+		var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+		var uv2: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2]
+		var want: float = SceneryMeshes.SIDING.get(kind, 0.0)
+		var walls := 0
+		var right := 0
+		for i in uv.size():
+			if absf(uv[i].x - SceneryMeshes.WALLS) < 0.01:  # (the walls themselves: not trim, a roof or a row of windows)
+				walls += 1
+				right += int(absf(uv2[i].x - want) < 0.01)
+		check(walls > 0 and right == walls, "%s: its walls have siding %d for the shader (%d of %d)" % [kind, want, right, walls])
+	check(SceneryMeshes.SIDING.house != SceneryMeshes.SIDING.shed and SceneryMeshes.SIDING.barn != SceneryMeshes.SIDING.shed,
+		"a house's, a barn's and a steel shed's differ")
+
+
 func test_far_models_are_lighter() -> void:
 	for kind: String in Scenery.KINDS:
 		var near := SceneryMeshes.build(kind, 0).surface_get_array_len(0)

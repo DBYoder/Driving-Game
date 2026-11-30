@@ -27,7 +27,7 @@ item names where the fix lives. Done items move to the log.
    Give a gable to the plainer barns (machine-built ones aren't gambrels). Pick by kind,
    size and how near town, until the bake can read the roof's profile off the lidar.
    Fix: `scenery_meshes.gd`, `shaders/scenery.gdshader`.
-3. **Walls that look built.** Long walls are blank or carry a few stretched windows. Space
+3. **Walls that look built.** *Iteration 10: the siding and the hog barns' curtains.* Long walls are blank or carry a few stretched windows. Space
    windows and doors to the wall's length, give machine sheds sliding doors, steel sheds
    their panel lines, houses a porch and a foundation line. Fix: `scenery.gdshader`.
 4. **Bins and silos.**
@@ -103,6 +103,8 @@ cheap to draw. Done:
 - ~~Rain on the windshield, and the wipers~~ (pass 8). The in-car view in the storm had
   the world's rain streaks but nothing on the glass.
 - ~~Corn from above~~ (pass 9).
+- ~~Walls that look built~~ (pass 10, plan item 3): the siding, and the hog barns'
+  curtain sides.
 
 Seen and not done yet:
 - **Summer greens.** The fields are a bright lime from above, the corn and the soybeans
@@ -508,3 +510,38 @@ crests a rise over a field), the top of the corn was a checkerboard.
 it best.
 
 **Cost:** none. A few more instructions on the corn's top, a mesh that was drawn anyway.
+
+### Iteration 10 (2026-11-30): walls that look built
+
+**What was wrong:** the owner's first complaint was buildings with "one massive flat side".
+Their shapes were fixed in iteration 1, but every wall was still one flat color, and a
+hog barn's 90 m long side was a blank band.
+
+**What changed** (plan item 3, in the shader: no new meshes):
+- **Each kind's siding.** `SceneryMeshes.SIDING` marks a wall's kind in its UV2, which the
+  walls didn't use. `siding_shade` in `scenery.gdshader` draws it, by the meter:
+  - a house's lap boards: a shadow line under each 20 cm board;
+  - a barn's vertical boards and battens, every 40 cm;
+  - a steel shed's ribs, every 23 cm, each with a light and a dark edge;
+  - a store's brick courses, the bricks staggered.
+
+  Each fades out as it gets too fine to see, so a far-off wall is its plain color, not a
+  shimmer. Bins and the co-ops' elevators have none.
+- **Hog barns.** A long (over 36 m), low (ridge under 6.6 m), gable-roofed steel shed
+  9–22 m wide is a confinement barn:
+  - Its long walls get curtain sides: a band of pale tarp from a meter up to under the
+    eaves, sagging a little between posts every 3 m.
+  - It's picked by its shape, not its eaves, because the lidar reads eaves high.
+  - Highway 1 has 25 of them and Highway 22 has 24.
+- **Gable ends:** they no longer get the shade under the eaves (pass 6). They're up under
+  the roof, with no eaves over them.
+- **A new tour shot,** `hog-barn-side`: the 95 m hog barn at mile 4, from its side. A
+  pinned shot frames a building from its own angle, and these two came out end-on
+  (and one of them a machine shed).
+
+**Shown:** `build/gfx/it10-after`, all five conditions. Compared with `it9-after` for
+summer, harvest, night and the storm, and with `it7-after` for winter.
+
+**Cost:** none. A few instructions on the walls.
+
+**Test:** `test_each_kind_has_its_siding`.

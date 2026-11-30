@@ -10,7 +10,7 @@
 // that side. Trees, bins and the rest have a = 1 and nothing over y = 1.
 // UV.x is the part (walls, roof, roof trim, wall trim; +10/+20/+30 for a house's lower
 // and upper rows of windows and its door: moved to suit a one-story house), UV.y and UV2
-// its color or the roof's slope.
+// its color or the roof's slope; a wall's UV2.x its siding (SceneryMeshes.SIDING).
 // Vertex alpha says what a face is: 0 plain, 1/3 a window (glows warm at night), 2/3 a
 // lamp (a yard light, glows white), 1 leaves (the season's color: green, fall colors,
 // bare branches). Snow settles on whatever faces up.
@@ -32,9 +32,40 @@ uniform float night : hint_range(0.0, 1.0) = 0.0;  // lit windows
 uniform bool fitted = false;  // Scenery's instances: walls and roofs fitted to each building
 
 const float TWO_STORY_M = 4.4;  // eaves this high: a two-story house's windows and door
+const float HOG_BARN_M = 36.0;  // a low steel shed this long (and 9-22 m wide) is a hog barn, with curtain sides
+
+// A wall's siding, as a shade on its color: a house's lap boards (a shadow line under each),
+// a barn's vertical boards and battens, a steel shed's ribs (a light and a dark edge), a
+// store's brick courses; each fading out as it gets too fine to see. `at` is meters along
+// the wall and up it.
+float siding_shade(vec3 at) {
+	float along = at.x;
+	float up = at.y;
+	float fa = fwidth(along);
+	float fu = fwidth(up);
+	if (at.z < 0.5) {
+		return 1.0;
+	} else if (at.z < 1.5) {
+		float board = fract(up / 0.2);
+		return 1.0 - 0.13 * smoothstep(0.78, 1.0, board) * (1.0 - smoothstep(0.02, 0.06, fu));
+	} else if (at.z < 2.5) {
+		float batten = abs(fract(along / 0.4) - 0.5) * 0.4;  // meters from the batten
+		return 1.0 - 0.14 * (1.0 - smoothstep(0.025, 0.035, batten)) * (1.0 - smoothstep(0.03, 0.08, fa));
+	} else if (at.z < 3.5) {
+		float rib = fract(along / 0.23);
+		return 1.0 + (smoothstep(0.0, 0.08, rib) - smoothstep(0.08, 0.16, rib) - 0.6 * (smoothstep(0.16, 0.2, rib)
+			- smoothstep(0.2, 0.26, rib))) * 0.14 * (1.0 - smoothstep(0.02, 0.06, fa));
+	}
+	float course = fract(up / 0.2);
+	float bricks = abs(fract(along / 0.4 + step(0.5, fract(up / 0.4)) * 0.5) - 0.5);
+	float mortar = max(1.0 - smoothstep(0.0, 0.08, min(course, 1.0 - course)), 1.0 - smoothstep(0.0, 0.03, 0.5 - bricks));
+	return 1.0 - 0.12 * mortar * (1.0 - smoothstep(0.02, 0.05, max(fa, fu)));
+}
 
 varying float up;
 varying vec2 wall;  // a wall's meters up from the ground and down from the eaves (99: not a wall)
+varying vec3 siding;  // a wall's meters along it and up it, and its siding (0: none)
+varying float curtain;  // 1 on a hog barn's long walls: curtain sides
 varying float tree_hash;  // a tree's own number, from where it stands (0 for anything else)
 varying float evergreen;  // a conifer (Scenery marks its instances: custom red 0)
 varying vec3 crown;  // where in its crown a leaf face is (model space, from the crown's middle)
@@ -51,6 +82,8 @@ float h01(vec2 p) {
 
 void vertex() {
 	wall = vec2(99.0);
+	siding = vec3(0.0);
+	curtain = 0.0;
 	if (fitted) {
 		vec3 scale = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
 		float ea = INSTANCE_CUSTOM.a;
@@ -91,7 +124,15 @@ void vertex() {
 		// Where on the wall (the walls; trees shade themselves): fragment() darkens it down by
 		// the ground and up under the eaves, where less of the sky's light reaches it.
 		if (part == 0.0 && COLOR.a < 0.1) {
-			wall = vec2(VERTEX.y, e - VERTEX.y) * scale.y;
+			// (A gable end, up under the roof, has no eaves over it: its top's not shaded.)
+			wall = vec2(VERTEX.y, y > 1.0 ? 99.0 : e - VERTEX.y) * scale.y;
+			bool long_side = abs(NORMAL.z) > abs(NORMAL.x);
+			siding = vec3(long_side ? VERTEX.x * scale.x : VERTEX.z * scale.z, VERTEX.y * scale.y, UV2.x);
+			// A hog barn: a long, low, gable-roofed steel shed as wide as a confinement barn
+			// (its long walls are curtains, rolled up and down for the air). Its shape, not
+			// its eaves: the lidar reads those high.
+			curtain = float(long_side && abs(UV2.x - 3.0) < 0.5 && scale.x > HOG_BARN_M && scale.z > 9.0
+				&& scale.z < 22.0 && scale.y < 6.6 && e < 0.97);
 		}
 	}
 	// A tree's leaves (vertex alpha 1): each crown its own shape, taller or shorter and more
@@ -121,7 +162,13 @@ void vertex() {
 void fragment() {
 	sun_dist = length(VERTEX);
 	float contact = mix(0.64, 1.0, smoothstep(0.1, 1.5, wall.x)) * mix(0.84, 1.0, smoothstep(0.05, 0.7, wall.y));
-	vec3 base = COLOR.rgb * contact;
+	vec3 base = COLOR.rgb * contact * siding_shade(siding);
+	// A hog barn's curtain sides: a band of tarp from a meter up to under the eaves,
+	// sagging a little between the posts (every 3 m).
+	float band = curtain * step(0.9, wall.x) * step(0.35, wall.y);
+	float post = 1.0 - smoothstep(0.06, 0.1, abs(fract(siding.x / 3.0 + 0.5) - 0.5) * 3.0);
+	float sag = 0.5 + 0.5 * cos(TAU * siding.x / 3.0);
+	base = mix(base, vec3(0.80, 0.78, 0.66) * (0.9 + 0.1 * sag) * (1.0 - 0.45 * post), band);
 	float a = COLOR.a;
 	float leafy = step(0.83, a);
 	float lamp = step(0.5, a) * (1.0 - leafy);

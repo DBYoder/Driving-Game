@@ -18,6 +18,7 @@
    {"name": "in-car", "station": 6000, "view": 1},
    {"name": "hood-corn", "station": 8000, "view": 4},
    {"name": "car-close", "station": 2400, "eye": [-1115.23, 9497.68], "eye_up": 1.7, "look": [-1111.88, 9505.71], "look_up": 0.7, "fov": 50},
+   {"name": "hog-barn-side", "station": 6318, "eye": [-1175.0, 5534.5], "eye_up": 7.0, "look": [-1215.0, 5509.5], "look_up": 2.0, "fov": 55, "hide_car": true},
    {"name": "creek-bridge", "station": 15978, "eye": [3025.76, -1758.93], "eye_up": 9.0, "look": [3059.87, -1707.15], "look_up": 0.5, "fov": 60, "hide_car": true}
   ],
   "pinned": [
