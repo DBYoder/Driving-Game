@@ -36,6 +36,26 @@ float cell_hash(vec2 cell) {
 
 uniform float harvested = 0.0;
 
+const float ROW_M = 0.76;  // 30-inch rows (terrain.gdshader's)
+
+// An integer hash of a lattice cell to [0, 1), and smooth noise from it (no sin(): the
+// fields run 12 km out, where a sin() hash goes coarse).
+float c_hash(vec2 p) {
+	uvec2 c = uvec2(ivec2(floor(p)) + ivec2(1 << 20));
+	uint h = (c.x * 0x27d4eb2du) ^ (c.y * 0x165667b1u);
+	h ^= h >> 15u;
+	h *= 0x2c1b3c6du;
+	h ^= h >> 12u;
+	return float(h & 0xFFFFFFu) / 16777216.0;
+}
+
+float c_noise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(c_hash(i), c_hash(i + vec2(1.0, 0.0)), f.x), mix(c_hash(i + vec2(0.0, 1.0)), c_hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+
 bool corn_at(vec2 xz) {
 	vec2 cell = floor((xz - field_offset) / field_size);
 	return cell_hash(cell) < 0.45 && cell_hash(cell + vec2(57.0, 13.0)) >= harvested;
@@ -56,20 +76,24 @@ void fragment() {
 		discard;  // the clumps are here
 	}
 	if (kind < 0.5) {
-		// The top: leaves with tassels poking up, evening out to their average color where
-		// they're too small to see, so it doesn't shimmer in the distance.
+		// The top: the rows (each field's its own way, as the terrain has them), the leaves
+		// over them and the tassels poking up, evening out to their average color as they
+		// get too small to see, so it doesn't shimmer in the distance.
 		if (road_dist < verge || !corn_at(xz)) {
 			discard;
 		}
-		vec2 cell = floor(xz / 0.8);
-		float h = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
-		vec3 near_col = h > 0.8 ? tassel : leaf * (0.8 + 0.45 * h);
-		vec3 far_col = mix(leaf * 1.05, tassel, 0.25);
-		float far = clamp(length(fwidth(xz)) * 1.2 - 0.2, 0.0, 1.0);
-		// Patches a few meters across keep it looking like a crop, not paint, further out.
-		float patch = fract(sin(dot(floor(xz / 5.0), vec2(39.3468, 11.135))) * 43758.5453);
-		float patchy = 1.0 - clamp(length(fwidth(xz)) * 0.15 - 0.3, 0.0, 1.0);
-		ALBEDO = mix(near_col, far_col, far) * (1.0 + (patch - 0.5) * 0.25 * patchy) * light;
+		float px = length(fwidth(xz));  // meters a pixel
+		vec2 field = floor((xz - field_offset) / field_size);
+		float across = cell_hash(field + vec2(5.0, 91.0)) < 0.5 ? xz.y : xz.x;
+		float row = mix(0.5 + 0.5 * cos(TAU * across / ROW_M), 0.5, smoothstep(0.12, 0.35, px));
+		float leaves = mix(c_noise(xz * 2.6) * 0.6 + c_noise(xz * 0.8 + 7.0) * 0.4, 0.5, smoothstep(0.2, 0.6, px));
+		float tassels = smoothstep(0.66, 0.8, c_noise(xz * 4.5 + 3.0)) * (0.4 + 0.6 * row);
+		vec3 near_col = mix(leaf * (0.78 + 0.22 * row + 0.3 * leaves), tassel, tassels * 0.9);
+		vec3 far_col = mix(leaf * 1.05, tassel, 0.2);
+		float far = smoothstep(0.25, 0.9, px);
+		// Patches some meters across keep it looking like a crop, not paint, further out.
+		float patch = c_noise(xz / 7.0 + 11.0);
+		ALBEDO = mix(near_col, far_col, far) * (1.0 + (patch - 0.5) * 0.16) * light;
 	} else {
 		vec2 n = normalize(wall_normal);
 		bool show = kind < 1.5 ? corn_at(xz + n * 0.8)

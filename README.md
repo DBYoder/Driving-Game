@@ -51,7 +51,8 @@ loop's passes 3 and on (docs/GRAPHICS.md). A wet road in the storm, and road pai
 that shine back in your headlights at night. Smoother asphalt up close, buildings that sit
 on the ground, rippling creeks, and the town's streets wet in the rain too. The woods have their floor (no
 crop rows or corn among the trees). In the storm, rain beads on the windshield and the wipers
-sweep it off (the in-car view).
+sweep it off (the in-car view). The corn's top is rows, leaves and tassels from above, not a
+checkerboard.
 
 **v0.9.8: room between the trees and the buildings.** Trees keep a yard's width (3 m) from
 every wall now, and their crowns a meter clear of it, so no more trees growing through

@@ -102,10 +102,9 @@ With the 13 done, each pass looks at the latest capture for the most visible thi
 cheap to draw. Done:
 - ~~Rain on the windshield, and the wipers~~ (pass 8). The in-car view in the storm had
   the world's rain streaks but nothing on the glass.
+- ~~Corn from above~~ (pass 9).
 
 Seen and not done yet:
-- **Corn from above.** The corn canopy's top is hashed squares (and a `sin()` hash, which
-  goes coarse 10 km out), so from up high it's a checkerboard.
 - **Summer greens.** The fields are a bright lime from above, the corn and the soybeans
   nearly the same.
 - **Hip roofs.** Every house is a gable. Telling a hip roof from the lidar needs the point
@@ -486,3 +485,26 @@ clear windshield and no wipers.
 - the glass is there, all the way across, and only the windshield;
 - nothing's drawn when it's dry;
 - the wipers run in the rain.
+
+### Iteration 9 (2026-11-30): the corn's top from above
+
+**What was wrong:** seen from up high (the farmyard and drone shots, and any time the road
+crests a rise over a field), the top of the corn was a checkerboard.
+- Near, it was 0.8 m squares, each all leaf or all tassel.
+- Further out, it was 5 m squares a quarter lighter or darker.
+- Both were hashed with `sin()`, which goes coarse far from the origin.
+
+**What changed** (`corn_canopy.gdshader`, the top):
+- **The rows:** 76 cm apart, running each field's own way, as the terrain has them.
+- **The leaves:** two layers of smooth noise over the rows.
+- **The tassels:** fine tan flecks where a third layer of noise peaks, mostly on the rows.
+- **Fading out:** each fades to its average as it gets too small to see (rows by 0.35 m a
+  pixel, leaves by 0.6 m), so the top doesn't shimmer.
+- **Patches:** 7 m smooth noise instead of squares, and an integer hash all through.
+- **From afar:** the same color as before, a little less tassel.
+
+**Shown:** `build/gfx/it8-after` (the storm) and `it7-after` before, and `it9-after`
+(summer, harvest, night and the storm; winter has no corn). The farmhouse at mile 4 shows
+it best.
+
+**Cost:** none. A few more instructions on the corn's top, a mesh that was drawn anyway.
