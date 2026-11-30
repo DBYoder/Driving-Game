@@ -184,7 +184,7 @@ def test_tidy_keeps_buildings_and_trees_apart(tmp_path, monkeypatch):
         return {"x": x, "z": z, "length": length, "width": width, "yaw": yaw, "height": 6.0,
                 "eave": 3.5, "roof": "gable", "kind": "house"}
 
-    big = house(0.0, 0.0, 40.0, 20.0)
+    big = dict(house(0.0, 0.0, 40.0, 20.0), kind="shed")  # (no house is 40 m long: buildings.reshape)
     structures = [
         big,
         house(5.0, 2.0, 10.0, 6.0),     # all inside the big one: a misread, left out

@@ -114,10 +114,12 @@ mile up the road) and nothing's saved. Good for learning a stretch or a speed tr
 SETTINGS
 --------
 From the title screen or the pause menu. Saved as you change them.
-  Graphics      Low for slow PCs (lower resolution, half the trees), Medium, or High
-                (smoother edges, more detail in the distance)
+  Graphics      Low for slow PCs (lower resolution, half the trees, no shadows, plainer
+                ground), Medium, or High (smoother edges, more detail and shadows in
+                the distance)
   Resolution    50-100%: lower it if the game stutters
   Scenery       everything, half the trees, or none (F2 does this while driving too)
+  Shadows       the sun's, from the trees, buildings and cars: off is faster
   Display       a window or full screen
   Volume        overall, the car and effects, and the radio, separately
   Controller rumble  on or off
@@ -184,6 +186,13 @@ Mute                          M
 
 WHAT'S IN THIS BUILD
 --------------------
+v0.9.7: shadows from the sun, the ground's detail up close (grass, crop rows, worn
+asphalt, gravel), and at night pools of light under the street and yard lights, oncoming
+headlights lighting the road and brake lights. Amish buggies keep to the shoulder now,
+coming both ways, so the shoulder's no way round the traffic. The leaderboard's name box
+works even with an arrow key held when the run ends, and a run that can't be posted
+says why.
+
 v0.9.5: every building has its own roof now: its pitch from the lidar and its color from
 aerial photos. New farmhouses, barns, sheds, grain bins, trees and traffic; no more trees
 growing out of roofs, or poles and yard lights through walls.

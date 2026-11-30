@@ -20,6 +20,7 @@ extends Node3D
 ##   --condition=<id>     summer, harvest, night, storm or winter (default: the garage's pick)
 ##   --scenery=<0..1>     how much of the buildings and trees to draw (F2 in the game)
 ##   --preset=<id>        graphics preset for this run: low, medium or high (not saved)
+##   --shadows=<0|1>      the sun's shadows off or on for this run (not saved)
 ##   --seed=<n>           fix where the speed traps and deer are (random each run
 ##                        otherwise; tests and screenshots default to 1)
 ##   --challenge[=<day>]  drive the daily challenge (today's, or YYYY-MM-DD's)
@@ -42,6 +43,8 @@ extends Node3D
 ##   --smoke-test         load everything, drop the car on the road, check it, exit 0/1
 ##   --benchmark          autopilot at 70 mph for 40 s, print fps, draw calls, triangles
 ##   --screenshot=<path>  let the car settle, save a PNG, exit
+##   --gallery=<json>     take a list of pictures from anywhere along the route (written
+##                        by tools/gfx_loop.py: see _gallery), save PNGs, exit
 
 const SPAWN_BEHIND_START := 3.0  ## stopped with the bumper at the start line in Kalona
 const LOST_SECONDS := 2.0  ## off the edge of the world this long -> towed back
@@ -65,6 +68,7 @@ var streamer: WorldStreamer
 var scenery: Scenery
 var landmarks: Landmarks
 var lots: Lots
+var night_lamps: NightLamps
 var ghost: Ghost
 var intersections: Intersections
 var junction: Junction
@@ -110,9 +114,10 @@ static var _challenge_day := ""
 
 func _ready() -> void:
 	var args := _parse_args()
+	var shooting := args.has("screenshot") or args.has("gallery")  # (pictures: the defaults, a fixed seed)
 	var testing_args := args.has("qa-drive") or args.has("qa-stress") or args.has("qa-drift") \
 		or args.has("qa-cops") or args.has("qa-deer") or args.has("qa-menus") or args.has("smoke-test") \
-		or args.has("screenshot")
+		or shooting
 	if _reopen.is_empty():
 		var picked := Routes.DEFAULT if testing_args else Routes.saved(RunTracker.SAVE_PATH)
 		Routes.current = String(args.get("route", picked))
@@ -140,7 +145,7 @@ func _ready() -> void:
 	add_child(landmarks)
 	landmarks.setup(route)
 	# The player's settings; tests and screenshots always use the defaults.
-	if _testing or args.has("smoke-test") or args.has("screenshot"):
+	if _testing or args.has("smoke-test") or shooting:
 		Settings.save_path = ""
 		Settings.reset()
 	else:
@@ -150,6 +155,8 @@ func _ready() -> void:
 		Settings.set_preset(args.preset, false)
 	if args.has("scenery"):
 		Settings.scenery = float(args.scenery)
+	if args.has("shadows"):
+		Settings.shadows = str(args.shadows) != "0"
 	scenery.density = Settings.scenery
 	var roadside := Roadside.new()
 	add_child(roadside)
@@ -169,6 +176,11 @@ func _ready() -> void:
 	power_lines = PowerLines.new()
 	add_child(power_lines)
 	power_lines.setup(route, streamer.streets)
+	night_lamps = NightLamps.new()
+	add_child(night_lamps)
+	night_lamps.add_all(Scenery.yard_lamps(route), "yard")
+	for kind: String in landmarks.lamps:
+		night_lamps.add_all(landmarks.lamps[kind], kind)
 
 	var stats := CarStats.preset(args.get("car", "legend"))
 	if args.has("tune"):
@@ -217,7 +229,7 @@ func _ready() -> void:
 	traffic.enabled = not args.has("no-traffic") and not args.has("qa-drift")
 	cops = Cops.new()
 	add_child(cops)
-	var fixed_seed: bool = _testing or args.has("seed") or args.has("screenshot")
+	var fixed_seed: bool = _testing or args.has("seed") or shooting
 	_seed = int(args.get("seed", "1")) if fixed_seed else randi()
 	cops.setup(route, car, run, traffic, _seed)
 	cops.enabled = not args.has("no-cops") and not args.has("qa-drift") and not args.has("qa-deer")
@@ -231,6 +243,8 @@ func _ready() -> void:
 
 	camera = ChaseCamera.new()
 	add_child(camera)
+	night_lamps.camera = camera
+	night_lamps.traffic = traffic
 	if args.has("view"):
 		camera.mode = int(args.view)
 	_spawn_station = float(args.station) if args.has("station") else route.start_station - SPAWN_BEHIND_START
@@ -317,7 +331,7 @@ func _ready() -> void:
 		car.driver = _driver
 	if args.has("deer"):
 		deer.cross_now(45.0 if args.deer is bool else float(args.deer))
-	var skip_garage := args.has("car") or _testing or args.has("smoke-test") or args.has("screenshot") \
+	var skip_garage := args.has("car") or _testing or args.has("smoke-test") or shooting \
 		or args.has("benchmark") or args.has("autopilot")
 	if _reopen == "challenge":
 		_reopen = ""
@@ -332,7 +346,7 @@ func _ready() -> void:
 		open_garage(args.has("practice"))
 	elif args.has("title") or args.has("qa-menus") or not skip_garage:
 		open_title()
-	elif not _testing and not args.has("smoke-test") and not args.has("screenshot") and not args.has("benchmark"):
+	elif not _testing and not args.has("smoke-test") and not shooting and not args.has("benchmark"):
 		radio.start()
 	match args.get("menu", ""):
 		"settings":
@@ -359,6 +373,8 @@ func _ready() -> void:
 		add_child(qa)
 	elif args.has("screenshot"):
 		_screenshot(args.screenshot)
+	elif args.has("gallery"):
+		_gallery(args.gallery)
 	elif args.has("benchmark"):
 		add_child(Benchmark.new())
 
@@ -659,7 +675,8 @@ func _show_car(car_id: String, paint: int, condition_id: String) -> void:
 
 
 ## The graphics settings, applied to the world (and again whenever they change): the 3D
-## resolution, anti-aliasing, how much scenery and how detailed, how much rain and snow.
+## resolution, anti-aliasing, how much scenery and how detailed, how much rain and snow,
+## the sun's shadows.
 func apply_settings() -> void:
 	var vp := get_viewport()
 	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
@@ -670,6 +687,38 @@ func apply_settings() -> void:
 		scenery.density = Settings.scenery
 	weather.set_particle_scale(Settings.particles())
 	tire_marks.particle_scale = Settings.particles()
+	RenderingServer.global_shader_parameter_set("ground_detail", Settings.ground_detail())
+	night_lamps.max_lamps = 6 if Settings.preset == "low" else NightLamps.MAX_LAMPS
+	_apply_light()
+
+
+## The sun and the sky's light for the condition, with the sun's shadows if the setting's
+## on and the condition has any (Condition.light: the light's turned down to suit them).
+## Trees, buildings, poles, signs, fences and everything on the road cast them; the ground,
+## the road and the corn don't.
+func _apply_light() -> void:
+	if condition == null:
+		return
+	var light := condition.light(Settings.shadows)
+	sun.light_energy = light.sun
+	environment.ambient_light_energy = light.ambient
+	weather.base_ambient = light.ambient
+	sky_material.set_shader_parameter("sun_energy", condition.sun_energy)  # (the disk in the sky stays as bright)
+	sun.shadow_enabled = light.shadows
+	# For the lit shaders' fix (shaders/sun.gdshaderinc): what the two passes are drawn with.
+	var sky := condition.ambient.srgb_to_linear()
+	var haze := condition.haze.srgb_to_linear()
+	RenderingServer.global_shader_parameter_set("sun_shadow_scale", condition.shadow_sun if light.shadows else 0.0)
+	RenderingServer.global_shader_parameter_set("sky_light_drawn", Vector3(sky.r, sky.g, sky.b) * float(light.ambient))
+	RenderingServer.global_shader_parameter_set("sky_light_full", Vector3(sky.r, sky.g, sky.b) * condition.ambient_energy)
+	RenderingServer.global_shader_parameter_set("haze_color", Vector3(haze.r, haze.g, haze.b))
+	RenderingServer.global_shader_parameter_set("haze_range", Vector2(condition.fog_begin, condition.fog_end))
+	RenderingServer.global_shader_parameter_set("sky_sheen", condition.sky_sheen)
+	if light.shadows:
+		sun.shadow_opacity = condition.shadow
+		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if Settings.shadow_splits() >= 4 \
+			else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+		sun.directional_shadow_max_distance = Settings.shadow_distance()
 
 
 ## Light, weather, land, traffic, deer and grip for one of the five conditions.
@@ -683,13 +732,11 @@ func apply_condition(c: Condition) -> void:
 			["cloud_color", c.cloud_color], ["cloud_shade", c.cloud_shade], ["stars", c.stars]]:
 		sky_material.set_shader_parameter(pair[0], pair[1])
 	environment.ambient_light_color = c.ambient
-	environment.ambient_light_energy = c.ambient_energy
 	environment.fog_light_color = c.haze
 	environment.fog_depth_begin = c.fog_begin
 	environment.fog_depth_end = c.fog_end
 	sun.rotation_degrees = c.sun_rotation
 	sun.light_color = c.sun_color
-	sun.light_energy = c.sun_energy
 	streamer.apply_condition(c)
 	corn.apply_condition(c)
 	if harvest_changed:
@@ -715,6 +762,9 @@ func apply_condition(c: Condition) -> void:
 	run.condition = c
 	run.car_changed()
 	hud.condition_name = c.display_name
+	_apply_light()  # (after the weather's had the condition: it flashes the sky's light)
+	RenderingServer.global_shader_parameter_set("lamp_glow", c.night)
+	night_lamps.set_lit(c.night > 0.5)
 
 
 func _drive(_car_id: String, _paint: int, _condition_id: String) -> void:
@@ -794,7 +844,10 @@ func _add_environment() -> void:
 	sun = DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-48.0, -35.0, 0.0)
 	sun.light_energy = 1.1
-	sun.shadow_enabled = false
+	sun.shadow_enabled = false  # (the Shadows setting turns them on: _apply_light)
+	sun.directional_shadow_blend_splits = true
+	sun.shadow_bias = 0.06
+	sun.shadow_normal_bias = 1.5
 	add_child(sun)
 
 
@@ -856,6 +909,60 @@ func _smoke_test() -> void:
 		for p in problems:
 			printerr("SMOKE FAIL: ", p)
 		get_tree().quit(1)
+
+
+## Pictures for the graphics loop (tools/gfx_loop.py). `path` is a JSON file:
+## {"out": <folder>, "shots": [<shot>...]}, and each shot is taken from a station along the
+## road (its "station", where the car's put and the world's built around), with the HUD
+## hidden: through the chase camera ("view", as --view), or from "eye" looking at "look"
+## (each [x, z] in the world, "eye_up" and "look_up" meters over the ground there; "fov"
+## degrees). "hide_car" leaves the car out, "traffic" puts some in view (--traffic-near).
+## A PNG each into `out`, named for the shot's "name"; exits 1 if any couldn't be saved.
+func _gallery(path: String) -> void:
+	var spec = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if typeof(spec) != TYPE_DICTIONARY:
+		push_error("gallery: can't read %s" % path)
+		get_tree().quit(1)
+		return
+	var out := String(spec.get("out", path.get_base_dir()))
+	DirAccess.make_dir_recursive_absolute(out)
+	hud.visible = false
+	var failed := 0
+	for shot: Dictionary in spec.get("shots", []):
+		_spawn(clampf(float(shot.get("station", route.start_station)), 0.0, route.length))
+		traffic.reset()
+		if shot.get("traffic", false):
+			traffic.populate_near()
+		car.visible = not shot.get("hide_car", false)
+		camera.mode = int(shot.get("view", 0))
+		camera.set_process(true)
+		camera.snap()
+		for i in 30:  # (the car settles; the props, corn and near scenery catch up)
+			await get_tree().physics_frame
+		if shot.has("eye"):
+			camera.set_process(false)  # (held where it's put)
+			var eye := _over_ground(shot.eye, float(shot.get("eye_up", 2.0)))
+			var look := _over_ground(shot.look, float(shot.get("look_up", 0.0)))
+			camera.global_transform = Transform3D(Basis.IDENTITY, eye).looking_at(look, Vector3.UP)
+			camera.fov = float(shot.get("fov", 60.0))
+		for i in 4:
+			await RenderingServer.frame_post_draw
+		var file := out.path_join(String(shot.get("name", "shot")) + ".png")
+		var err := get_viewport().get_texture().get_image().save_png(file)
+		print("gallery ", file, " -> ", error_string(err))
+		failed += int(err != OK)
+	get_tree().quit(1 if failed > 0 else 0)
+
+
+## A point `up` meters over the ground at [x, z] (over the road's height where there's no
+## ground baked).
+func _over_ground(xz: Array, up: float) -> Vector3:
+	var x := float(xz[0])
+	var z := float(xz[1])
+	var h := route.terrain.height_at(x, z)
+	if is_nan(h):
+		h = route.position_at(route.nearest_station(Vector3(x, 0.0, z))).y
+	return Vector3(x, h + up, z)
 
 
 func _screenshot(path: String) -> void:

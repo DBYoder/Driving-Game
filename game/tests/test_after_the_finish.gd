@@ -170,6 +170,38 @@ func test_driving_on_tucks_the_results_away() -> void:
 	w.destroy()
 
 
+func test_the_name_box_takes_typing_with_an_arrow_key_held() -> void:
+	var w := World.new()
+	var camera := ChaseCamera.new()
+	w.root.add_child(camera)
+	var hud := Hud.new()
+	w.root.add_child(hud)
+	hud.setup(w.route, w.car, w.run, camera)
+	w.at(w.route.start_station + 1.0)
+	w.at(w.route.finish_station + 1.0)
+	hud.ask_name()  # (a first run: no name yet)
+	hud._process(DT)
+	check(hud._results.visible and is_instance_valid(hud._name_edit), "over the finish: the results ask for a name")
+	# Still on the gas with the up arrow (or steering with the others) as the box comes up.
+	Input.action_press("ui_up")
+	hud._focus_name_box()
+	check(hud._name_edit.has_focus() and hud._name_edit.is_editing(), "the box is ready to type in")
+	Input.action_release("ui_up")
+	var root := (Engine.get_main_loop() as SceneTree).root
+	for ch in "Dave":
+		var key := InputEventKey.new()
+		key.keycode = OS.find_keycode_from_string(ch.to_upper())
+		key.physical_keycode = key.keycode
+		key.unicode = ch.unicode_at(0)
+		key.pressed = true
+		root.push_input(key)
+		var up := key.duplicate() as InputEventKey
+		up.pressed = false
+		root.push_input(up)
+	check(hud._name_edit.text == "Dave", "and what's typed goes in (%s)" % hud._name_edit.text)
+	w.destroy()
+
+
 func test_distances_like_a_road_sign() -> void:
 	check(Hud.distance_text(2253.0) == "1.4 mi", "1.4 mi")
 	check(Hud.distance_text(0.1 * RouteData.MILE_M) == "0.1 mi", "a tenth of a mile")

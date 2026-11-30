@@ -282,7 +282,7 @@ func _fill_results() -> void:
 		# still handling the Enter, or the Enter falls through and opens the garage.)
 		_name_edit.text_submitted.connect(func(text: String): name_entered.emit(text), CONNECT_DEFERRED)
 		_results_grid.add_child(_name_edit)
-		_name_edit.grab_focus.call_deferred()
+		_focus_name_box.call_deferred()  # (once the results are up: hidden, it can't take the focus)
 	elif leaderboard_line != "":
 		_row("Leaderboard", leaderboard_line, 22, Menu.GOLD)
 	if not touch:
@@ -301,6 +301,15 @@ func ask_name() -> void:
 			name_entered.emit.call_deferred(str(args[0]) if args.size() > 0 else ""))
 		JavaScriptBridge.get_interface("window").highwayAskName(Settings.player_name, _name_callback)
 	_refresh_results()
+
+
+## Into the name box, ready to type. A box that gets the focus while an arrow key's held
+## (on the gas or steering with the arrows as the run ends) otherwise waits for an Enter,
+## dropping whatever's typed till then: Godot's LineEdit, so the arrows can move past it.
+func _focus_name_box() -> void:
+	if is_instance_valid(_name_edit) and _name_edit.is_inside_tree():
+		_name_edit.grab_focus()
+		_name_edit.edit()
 
 
 ## Where the run placed on the leaderboard (or that it's on its way).

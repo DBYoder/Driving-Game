@@ -7,8 +7,19 @@ extends Node
 ## the project setting highway/leaderboard_url is set to the site's address; until then
 ## (and in tests) it's off and nothing's sent.
 
-signal posted(result: Dictionary)  ## {ok, error, time_rank, points_rank, challenge_time_rank, challenge_points_rank} (ranks 1-10, or 0: not in the top ten)
+signal posted(result: Dictionary)  ## {ok, reached, error, time_rank, points_rank, challenge_time_rank, challenge_points_rank} (ranks 1-10, or 0: not in the top ten)
 signal fetched(route_id: String, board: Dictionary)  ## {ok, error, challenge, times: [...], points: [...]}
+
+## Why a request never got an answer from the leaderboard, by HTTPRequest's result.
+const FAILURES := {
+	HTTPRequest.RESULT_CANT_CONNECT: "can't connect",
+	HTTPRequest.RESULT_CANT_RESOLVE: "can't find the site",
+	HTTPRequest.RESULT_CONNECTION_ERROR: "the connection failed",
+	HTTPRequest.RESULT_TLS_HANDSHAKE_ERROR: "the secure connection failed",
+	HTTPRequest.RESULT_NO_RESPONSE: "no answer",
+	HTTPRequest.RESULT_TIMEOUT: "timed out",
+	HTTPRequest.RESULT_REDIRECT_LIMIT_REACHED: "too many redirects",
+}
 
 const TIMEOUT := 10.0
 const NAME_LENGTH := 16
@@ -32,8 +43,8 @@ func enabled() -> bool:
 func post_run(body: Dictionary) -> void:
 	if not enabled():
 		return
-	_send("/api/runs", HTTPClient.METHOD_POST, JSON.stringify(body), func(ok: bool, data: Dictionary, error: String):
-		var result := {"ok": ok, "error": error}
+	_send("/api/runs", HTTPClient.METHOD_POST, JSON.stringify(body), func(ok: bool, data: Dictionary, error: String, reached: bool):
+		var result := {"ok": ok, "reached": reached, "error": error}
 		for key: String in ["time_rank", "points_rank", "challenge_time_rank", "challenge_points_rank"]:
 			result[key] = int(data[key]) if data.get(key) != null else 0
 		posted.emit(result))
@@ -47,7 +58,7 @@ func fetch(route_id: String, challenge_day := "") -> void:
 	var path := "/api/leaderboard?route=" + route_id.uri_encode()
 	if challenge_day != "":
 		path += "&challenge=" + challenge_day.uri_encode()
-	_send(path, HTTPClient.METHOD_GET, "", func(ok: bool, data: Dictionary, error: String):
+	_send(path, HTTPClient.METHOD_GET, "", func(ok: bool, data: Dictionary, error: String, _reached: bool):
 		fetched.emit(route_id, {"ok": ok, "error": error, "challenge": challenge_day, "times": data.get("times", []),
 			"points": data.get("points", [])}))
 
@@ -84,12 +95,13 @@ static func ordinal(n: int) -> String:
 
 
 ## One line on the results screen for where a run placed (a daily challenge's: where it
-## placed that day, and on the route too if it made its top ten).
+## placed that day, and on the route too if it made its top ten), or why it isn't there:
+## the leaderboard turned it away, or it never got an answer (and what went wrong).
 static func placing(result: Dictionary, route_title: String, challenge := false) -> String:
 	if not result.get("ok", false):
 		var why := str(result.get("error", ""))
-		if why in ["", "no connection", "couldn't send"] or why.begins_with("error "):
-			return "Couldn't reach the leaderboard"
+		if not result.get("reached", false):
+			return "Couldn't reach the leaderboard" + (" (%s)" % why if why != "" else "")
 		return "Not on the leaderboard: " + why
 	var ever := _ranks(result, "time_rank", "points_rank")
 	if not challenge:
@@ -109,21 +121,39 @@ static func _ranks(result: Dictionary, time_key: String, points_key: String) -> 
 	return " and ".join(parts)
 
 
+## `done(ok, reply, error, reached)`: `reached` is whether the leaderboard itself answered
+## (a run it turns away comes back with its reason in `error`). Anything else that goes
+## wrong says what in `error`, and in the browser's console with the codes.
 func _send(path: String, method: int, body: String, done: Callable) -> void:
 	var http := HTTPRequest.new()
 	http.timeout = TIMEOUT
 	add_child(http)
+	var what := "%s %s" % ["POST" if method == HTTPClient.METHOD_POST else "GET", path]
 	http.request_completed.connect(func(result: int, code: int, _headers: PackedStringArray, raw: PackedByteArray):
 		http.queue_free()
 		var data = JSON.parse_string(raw.get_string_from_utf8()) if raw.size() > 0 else null
 		var reply: Dictionary = data if typeof(data) == TYPE_DICTIONARY else {}
 		if result != HTTPRequest.RESULT_SUCCESS:
-			done.call(false, {}, "no connection")
+			push_warning("Leaderboard: %s failed: HTTPRequest result %d" % [what, result])
+			done.call(false, {}, failure(result, 0), false)
+		elif code != 200 and reply.has("error"):
+			done.call(false, reply, str(reply.error), true)  # turned away, and why
 		elif code != 200:
-			done.call(false, reply, str(reply.get("error", "error %d" % code)))
+			push_warning("Leaderboard: %s failed: HTTP %d" % [what, code])
+			done.call(false, reply, failure(result, code), false)
 		else:
-			done.call(true, reply, ""))
+			done.call(true, reply, "", true))
 	var headers := PackedStringArray(["Content-Type: application/json"])
-	if http.request(base_url + path, headers, method, body) != OK:
+	var err := http.request(base_url + path, headers, method, body)
+	if err != OK:
 		http.queue_free()
-		done.call(false, {}, "couldn't send")
+		push_warning("Leaderboard: %s couldn't be sent: error %d" % [what, err])
+		done.call(false, {}, "couldn't send it", false)
+
+
+## What went wrong with a request, in a few words: HTTPRequest's `result`, or the HTTP
+## `code` of an answer that wasn't the leaderboard's (a proxy's error page, say).
+static func failure(result: int, code: int) -> String:
+	if result != HTTPRequest.RESULT_SUCCESS:
+		return FAILURES.get(result, "request failed, %d" % result)
+	return ("server error %d" if code >= 500 else "error %d") % code

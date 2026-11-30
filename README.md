@@ -42,6 +42,22 @@ gas, brake, boost, handbrake and horn on the right), tappable menus and garage, 
 phone's own keyboard for the leaderboard name, sideways full screen, and lighter graphics
 to start with. The web build is single-threaded now, so it runs on iPhones too.
 
+**v0.9.7: shadows, the ground up close, and night lights.** Trees, buildings, cars,
+poles and signs cast the sun's shadows now (a Shadows setting: on for Medium and High,
+off on Low and on phones). The ground has its detail: grass in patches, soybeans and cut
+corn in rows, hay in swaths, a fence row between fields, worn wheel paths, tar-sealed
+cracks and patches in the asphalt, gravel shoulders of loose stones (and the far-off cut
+fields no longer shimmer). At night the street lights, the lots and the farm yard lights
+throw pools of light on the ground, oncoming traffic's headlights light the road ahead
+of it, every lamp has a soft halo, and the brake lights come on. Amish buggies drive
+on the shoulder now, both ways, so the shoulder's no free way round the traffic (and the
+lane's traffic no longer queues behind them). The leaderboard's name box takes typing
+even with an arrow key held as the run ends, and when a run can't be posted the results
+say why. Buildings are shaped as real ones are built: no more one wall standing up to a
+huge single slope (a gable the lidar read in halves), strips of "house" 75 m long, or
+silos and co-op bins drawn as 30 m barns. A graphics loop (docs/GRAPHICS.md) takes the
+same pictures every run, so each fix is shown before and after.
+
 **v0.9.6: the ways back, a daily challenge and a ghost.** Two new routes: Highway 1
 south from Mormon Trek in Iowa City and Highway 22 east from 8th Ave in Wellman, both back
 to the 4-way stop in Kalona (the same road and world, the other way along it, with their
