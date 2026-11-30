@@ -88,6 +88,21 @@ def test_yard_distance_measures_to_the_footprint():
     assert d[0, 0, 0] > 150                       # the far corner
 
 
+def test_the_woods_floor_is_where_the_crowns_are():
+    route = {"terrain": {"tile_size_m": 256.0, "grid": 33, "tiles": [[0, 0, 0.0], [1, 0, 0.0]]}}
+    # A woodlot: trees every 8 m over the tile's middle (x, z, height, crown radius, conifer)...
+    lot = [(x, z, 14.0, 5.0, 0.0) for x in np.arange(96.0, 161.0, 8.0) for z in np.arange(96.0, 161.0, 8.0)]
+    # ...and one tree alone in a field, by the next tile's edge (its crown reaches over).
+    trees = np.array(lot + [(254.0, 40.0, 14.0, 5.0, 0.0)], dtype=np.float32)
+    w = bl.woods_cover(route, trees)
+    assert w.shape == (2, 33, 33)
+    assert w[0, 16, 16] > 180                     # the middle of the woods: under the crowns (some sky between)
+    assert w[0, 2, 2] == 0                        # the field
+    assert 0 < w[0, 5, 32] < 100                  # by the lone tree: a little shade, not woods
+    assert w[1, 5, 0] == w[0, 5, 32]              # the same vertex, seen from the next tile
+    assert w[0, 16, 10] < 40                      # 16 m out from the woods' edge
+
+
 def test_crossings_and_merging():
     route = shapely.LineString([(0, 0), (0, 1000)])
     creek = shapely.LineString([(-50, 300), (50, 310), (-50, 320)])  # crosses twice

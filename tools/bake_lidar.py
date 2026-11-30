@@ -3,9 +3,11 @@
     python tools/bake_lidar.py [--route=<id>]      (after bake_route.py and bake_places.py)
 
 Writes game/data/routes/<id>/structures.json (one footprint, height and kind per building),
-trees.bin, and yard_dist.bin (meters from the nearest building at every terrain tile
-vertex, so the game keeps corn out of farmyards; 0 everywhere in town, from places.json).
-`--yards` redoes only the last from structures.json. `--extend OLD_ROUTE.json` re-bakes
+trees.bin, yard_dist.bin (meters from the nearest building at every terrain tile
+vertex, so the game keeps corn out of farmyards; 0 everywhere in town, from places.json)
+and woods.bin (how much of the ground around each vertex is under the trees' crowns: the
+woods' floor, not a field, and no corn). `--yards` redoes the last two from
+structures.json and trees.bin. `--extend OLD_ROUTE.json` re-bakes
 only the tiles near road added past the end of an older route.json and swaps them in.
 The point clouds come from the 2019 eastern Iowa flight (leaf-off, in spring), read
 from the public Entwine copy on AWS and cached in tools/.cache/ept/. The
@@ -425,6 +427,53 @@ def along_streams(route: dict) -> np.ndarray:
     return out
 
 
+WOODS_RES_M = 2.0     # the crowns are drawn on a grid this fine...
+WOODS_AROUND_M = 24.0  # ...and each terrain vertex takes the share under them this far across (a
+#                        lone tree in a field is a little shade, a woodlot most of it)
+
+
+def woods_cover(route: dict, trees: np.ndarray) -> np.ndarray:
+    """Per terrain tile vertex, in the layout of terrain.bin: the share (0-255) of the
+    ground around it that's under the trees' crowns, as the game draws them (game trees:
+    x, z, height, lidar crown radius, conifer)."""
+    t = route["terrain"]
+    size, grid = t["tile_size_m"], t["grid"]
+    step = size / (grid - 1)
+    out = np.zeros((len(t["tiles"]), grid, grid), dtype=np.uint8)
+    if len(trees) == 0:
+        return out
+    radii = np.array([shapes.crown(h, r, bool(c))[0] for h, r, c in trees[:, 2:5]])
+    index = cKDTree(trees[:, :2])
+    margin = radii.max() + WOODS_AROUND_M
+    n = int(round((size + 2 * margin) / WOODS_RES_M))
+    centers = (np.arange(n) + 0.5) * WOODS_RES_M - margin  # cell centers, from the tile's corner
+    window = int(round(WOODS_AROUND_M / WOODS_RES_M))
+    at = np.round((np.arange(grid) * step + margin) / WOODS_RES_M - 0.5).astype(int)
+    for k, (a, b, _) in enumerate(t["tiles"]):
+        near = index.query_ball_point([(a + 0.5) * size, (b + 0.5) * size], size * 0.71 + margin)
+        if not near:
+            continue
+        under = np.zeros((n, n), dtype=bool)  # row = z, col = x
+        for i in near:
+            x, z = trees[i, 0] - a * size, trees[i, 1] - b * size
+            r = radii[i]
+            c0, c1 = np.searchsorted(centers, [x - r, x + r])
+            r0, r1 = np.searchsorted(centers, [z - r, z + r])
+            if c0 >= c1 or r0 >= r1:
+                continue
+            dx, dz = centers[c0:c1] - x, centers[r0:r1] - z
+            under[r0:r1, c0:c1] |= dz[:, None] ** 2 + dx[None, :] ** 2 <= r * r
+        share = ndimage.uniform_filter(under.astype(np.float32), size=window, mode="constant")
+        out[k] = np.clip(np.round(share[np.ix_(at, at)] * 255), 0, 255).astype(np.uint8)
+    return out
+
+
+def write_woods(route: dict, trees: np.ndarray) -> None:
+    woods = woods_cover(route, trees)
+    woods.tofile(config.OUT_DIR / "woods.bin")
+    print(f"woods: {(woods > 128).sum()} terrain vertices mostly under trees")
+
+
 def write_yards(route: dict, structures: list[dict]) -> None:
     yards = yard_distances(route, structures + landmark_footprints())
     yards[in_towns(route)] = 0  # all lawns in town: no crops
@@ -513,6 +562,7 @@ def main():
     if "--yards" in sys.argv:
         route = json.loads((out_dir / "route.json").read_text())
         write_yards(route, json.loads((out_dir / "structures.json").read_text())["buildings"])
+        write_woods(route, np.fromfile(out_dir / "trees.bin", dtype="<f4").reshape(-1, 5))
         return
     route = json.loads((out_dir / "route.json").read_text())
     o = route["origin"]
@@ -833,6 +883,7 @@ def write_structures(out_dir, structures: list[dict], arr: np.ndarray, route: di
     }, separators=(",", ":")))
     arr.astype("<f4").tofile(out_dir / "trees.bin")
     write_yards(route, structures)
+    write_woods(route, arr)
     kinds = {k: sum(1 for s in structures if s["kind"] == k) for k in ("house", "barn", "shed", "bin")}
     print(f"buildings: {len(structures)} {kinds}")
     print(f"trees: {len(arr)}, {int(arr[:, 4].sum()) if len(arr) else 0} conifers")
