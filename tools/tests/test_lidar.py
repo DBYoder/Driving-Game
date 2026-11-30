@@ -4,6 +4,7 @@ import numpy as np
 import shapely
 
 import bake_lidar as bl
+import buildings as shapes
 from bake_places import crossings, merge_close
 
 
@@ -212,10 +213,11 @@ def test_tidy_keeps_buildings_and_trees_apart(tmp_path, monkeypatch):
         for q in polys[i + 1:]:
             assert p.intersection(q).area < 0.2 * min(p.area, q.area)
     assert any(abs(t[0] - 60.0) < 0.01 and abs(t[1] - 120.0) < 0.01 for t in kept), "the good tree stays put"
-    for x, z, h, r, _ in kept:
+    for x, z, h, r, con in kept:
         trunk = shapely.Point(x, z)
         assert not any(p.contains(trunk) for p in polys)
-        assert all(p.distance(trunk) >= r * (1 - bl.CROWN_OVERLAP) - 0.01 for p in polys)
+        for b, p in zip(out, polys):  # a yard's width from the walls, the crown clear of them
+            assert p.distance(trunk) >= shapes.tree_room(h, r, con > 0.5, b) - 0.01
         assert street.distance(trunk) > 0.5
     # The good house's yard light is out in its yard, clear of everything.
     (good,) = [b for b in out if b["x"] == 60.0]
@@ -307,3 +309,54 @@ def test_slivers_are_left_out(tmp_path, monkeypatch):
     sliver = {"x": 40.0, "z": 0.0, "length": 16.0, "width": 2.0, "yaw": 0.0, "height": 5.0, "kind": "shed"}
     out, _ = bl.tidy([keep, sliver], np.zeros((0, 5), dtype="<f4"), tmp_path, np.array([[5000.0, 0.0], [5000.0, 10.0]]))
     assert [b["x"] for b in out] == [0.0]
+
+
+def test_trees_keep_a_yards_width_from_the_buildings(tmp_path, monkeypatch):
+    import json
+    import config
+    monkeypatch.setattr(config, "OUT_DIR", tmp_path)
+    (tmp_path / "landmarks.json").write_text(json.dumps({"landmarks": []}))
+    house = {"x": 0.0, "z": 0.0, "length": 14.0, "width": 10.0, "yaw": 0.0, "height": 7.0, "eave": 4.5,
+             "roof": "gable", "kind": "house"}
+    shed = {"x": 200.0, "z": 0.0, "length": 10.0, "width": 8.0, "yaw": 0.0, "height": 3.5, "eave": 2.6,
+            "roof": "gable", "kind": "shed"}
+    trees = np.array([
+        [9.0, 0.0, 12.0, 4.0, 0.0],      # 2 m off the house's end wall, its crown into it: moved out
+        [0.0, 8.5, 12.0, 4.0, 0.0],      # 3.5 m off its side, the crown over it: moved out too
+        [7.5, 5.5, 20.0, 8.0, 0.0],      # a big one by its corner, its crown over the roof: moved, or smaller
+        [206.0, 0.0, 24.0, 5.0, 0.0],    # a tall shade tree 1 m off a low shed, its crown all over the ridge
+        [0.0, 40.0, 10.0, 3.0, 0.0],     # out in the yard: nothing wrong with it
+    ], dtype="<f4")
+    far_road = np.array([[5000.0, -5000.0], [5000.0, 5000.0]])
+    out, kept = bl.tidy([house, shed], trees, tmp_path, far_road)
+    polys = [bl.footprint(b) for b in out]
+    assert len(kept) >= 4
+    for x, z, h, r, con in kept:
+        trunk = shapely.Point(x, z)
+        for b, p in zip(out, polys):
+            gap = p.distance(trunk)
+            assert gap >= shapes.TRUNK_GAP - 0.01, "a yard's width from every wall"
+            radius, low = shapes.crown(h, r, con > 0.5)
+            if low < b["height"] + shapes.OVER_RIDGE:
+                assert gap - radius >= shapes.CROWN_GAP - 0.01, "the crown clear of the walls"
+    # Moved no further than a little way, and the yard's tree left where it was.
+    assert any(abs(t[0]) < 0.01 and abs(t[1] - 40.0) < 0.01 for t in kept)
+    assert all(min(math.hypot(t[0] - o[0], t[1] - o[1]) for o in trees) <= bl.TREE_SHIFT_M + 0.01 for t in kept)
+    # The shade tree's crown may spread over the low shed's roof: only its trunk moved out.
+    (shade,) = [t for t in kept if t[0] > 150]
+    assert abs(shade[2] - 24.0) < 0.01 and shapely.Point(shade[0], shade[1]).distance(polys[1]) >= shapes.TRUNK_GAP - 0.01
+
+
+def test_a_tree_is_not_moved_onto_a_parking_lot(tmp_path, monkeypatch):
+    import json
+    import config
+    monkeypatch.setattr(config, "OUT_DIR", tmp_path)
+    (tmp_path / "landmarks.json").write_text(json.dumps({"landmarks": []}))
+    # A lot just past the house's end, where the tree by that wall would be moved out to.
+    (tmp_path / "lots.json").write_text(json.dumps({"lots": [{"outline": [10, -6, 30, -6, 30, 6, 10, 6], "color": [170, 170, 170]}]}))
+    house = {"x": 0.0, "z": 0.0, "length": 14.0, "width": 10.0, "yaw": 0.0, "height": 7.0, "eave": 4.5,
+             "roof": "gable", "kind": "house"}
+    trees = np.array([[9.0, 0.0, 12.0, 4.0, 0.0]], dtype="<f4")
+    _, kept = bl.tidy([house], trees, tmp_path, np.array([[5000.0, -5000.0], [5000.0, 5000.0]]))
+    lot = shapely.Polygon([(10, -6), (30, -6), (30, 6), (10, 6)])
+    assert not any(lot.contains(shapely.Point(float(x), float(z))) for x, z, *_ in kept)

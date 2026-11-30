@@ -41,6 +41,7 @@ item names where the fix lives. Done items move to the log.
 
 ### 2. Trees and the green
 
+- ~~**Room between trees and buildings.**~~ Done in iteration 2.
 6. **Tree variety.** Every tree is the same round blob in about the same green. Add three
    or four crown shapes (round, a tall cottonwood, columnar), vary their size and color,
    plant windbreak rows of conifers, and give winter bare branches. Fix:
@@ -151,3 +152,64 @@ bins, leg and headhouse as 25 to 31 m barns and a 27 m brick store (`co-op-*`).
 
 **Left for later** (in the plan): roof forms (2), walls that look built (3), and bins and
 silos with cone roofs and domes (4). The co-op's elevators are still plain boxes.
+
+### Iteration 2 (2026-11-30): room between the trees and the buildings
+
+**What was wrong.** The owner: "there are still some collisions with the trees and housing
+objects... often too close together... even if no collision is present, a logical amount of
+space [should be] present between housing and trees."
+
+The bake moved a tree out of a building only as far as its old rules asked:
+- a trunk 0.6 m from a wall;
+- a crown allowed a quarter of its radius over the roof.
+
+It also judged the crown by the lidar's size, not the size the game draws it.
+
+Measured against the drawn trees (the game's models: a broadleaf's crown from 38% of its
+height, a conifer's from 10%, as wide as the lidar's crown but no wider than 0.625 × the
+height):
+
+| | Highway 1 | Highway 22 |
+|---|---|---|
+| Trees near a building | 10,046 | 4,606 |
+| Crown into a building | 3,277 | 1,189 |
+| Crown within 1 m | 958 | 357 |
+| Trunk within 3 m of a wall | 2,282 | 1,007 |
+
+The audit, which now counts trees crowding a building, flagged 2,322 buildings on
+Highway 1 and 657 on Highway 22.
+
+**What changed.**
+- `tools/buildings.py` `tree_room`: a trunk at least 3 m (a yard's width) from every wall,
+  and the crown a meter clear of the walls unless it's all at least 0.5 m over the ridge.
+  A tall shade tree may still spread over a low shed's roof.
+- `bake_lidar.tidy()`, re-applied to both routes, handles a tree that's too close:
+  - moves it out from the building, 6 m at most;
+  - or makes it smaller where it stood, crown and height together (at least 4 m tall with
+    a 1.5 m crown);
+  - or leaves it out.
+
+  The same crown gap now keeps trees off the landmarks.
+
+| | Highway 1 | Highway 22 |
+|---|---|---|
+| Trees moved | 4,629 | 1,837 |
+| Trees made smaller | 68 | 20 |
+| Trees left out | 131 (0.1%) | 73 |
+
+- A tree is never moved onto a street or a parking lot: the first pass put one on a
+  Kalona lot and one on a Wellman lot, and `test_models` caught both. Where the move
+  would land there, the tree is made smaller where it stood, or left out.
+- No trunk ends up on a driveway, before or after.
+- Five yard lights on Highway 1 lost their spots to moved trees.
+
+**Shown.**
+- Captures: `build/gfx/it2-before` and `build/gfx/it2-after` (the same cameras), compared
+  in `build/gfx/it2-before-vs-it2-after/`.
+- Pinned shots: `trees-against-barn-*`, `trees-at-farmhouse-*`, `trees-at-house-kalona`.
+- Audit after: 0 and 0.
+- Tests: `test_trees_keep_a_yards_width_from_the_buildings`, and the tidy test checks the new
+  rule.
+
+**Left for later:** trees against each other. A moved tree can now crowd its neighbors in a
+grove, which reads as one canopy and is fine for now.

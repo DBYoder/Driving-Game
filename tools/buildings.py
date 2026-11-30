@@ -248,3 +248,55 @@ def reshape(buildings: list[dict]) -> tuple[list[dict], dict]:
             b["eave"] = min(max(eave, MIN_EAVE), b["height"])
             counts["roofs flattened"] += 1
     return out, counts
+
+
+# Trees beside buildings, as the game draws them (Scenery, SceneryMeshes): a crown as wide
+# as the lidar's but no wider across than MAX_CROWN_SPREAD times the tree's height; a
+# broadleaf's crown from CROWN_LOW of its height up (widest a little above that), a
+# conifer's from CONIFER_LOW (widest at the bottom).
+CROWN_SPREAD = 0.625    # (a radius: Scenery.MAX_CROWN_SPREAD / 2)
+CROWN_LOW = 0.38
+CONIFER_LOW = 0.1
+TRUNK_GAP = 3.0         # m from a trunk to any wall at least: a yard's width, not a flower bed's
+CROWN_GAP = 1.0         # m clear between a crown and a building it comes down beside
+OVER_RIDGE = 0.5        # a crown this far over a building's ridge may spread over its roof
+
+
+def crown(h: float, r: float, conifer: bool) -> tuple[float, float]:
+    """A tree's crown as drawn: its radius and how high its lowest leaves are."""
+    return min(r, CROWN_SPREAD * h), h * (CONIFER_LOW if conifer else CROWN_LOW)
+
+
+def tree_room(h: float, r: float, conifer: bool, b: dict) -> float:
+    """How far a tree's trunk has to stand from a building's walls: a yard's width, and its
+    crown clear of them by CROWN_GAP, unless it's all up over the ridge (a shade tree over
+    a low shed may spread over its roof)."""
+    radius, low = crown(h, r, conifer)
+    if low >= b["height"] + OVER_RIDGE:
+        return TRUNK_GAP
+    return max(TRUNK_GAP, radius + CROWN_GAP)
+
+
+def tree_crowding(buildings: list[dict], trees) -> dict[int, list[tuple[str, float]]]:
+    """For each building with trees too close: [("tree into it" or "tree too close", how
+    bad)], the worst tree's. `trees`: rows of x, z, height, crown radius, conifer (trees.bin)."""
+    import shapely
+    if not buildings or len(trees) == 0:
+        return {}
+    polys = [shapely.Polygon(corners(b)) for b in buildings]
+    index = shapely.STRtree(polys)
+    reach = TRUNK_GAP + float(max(min(t[3], CROWN_SPREAD * t[2]) for t in trees)) + CROWN_GAP
+    out: dict[int, tuple[str, float]] = {}
+    for x, z, h, r, conifer in trees:
+        p = shapely.Point(float(x), float(z))
+        for j in index.query(p.buffer(reach)):
+            need = tree_room(float(h), float(r), conifer > 0.5, buildings[j])
+            d = 0.0 if polys[j].contains(p) else polys[j].distance(p)
+            if d >= need - 1e-6:
+                continue
+            radius, _ = crown(float(h), float(r), conifer > 0.5)
+            into = d < min(radius, need)  # (the crown, or the trunk, in it)
+            bad = ("tree into it", 2.0 + (need - d) / max(need, 0.1)) if into else ("tree too close", 1.0 + (need - d) / max(need, 0.1))
+            if int(j) not in out or bad[1] > out[int(j)][1]:
+                out[int(j)] = bad
+    return {j: [v] for j, v in out.items()}

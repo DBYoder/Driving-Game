@@ -23,7 +23,11 @@
    {"name": "house-one-slope-mile-1", "building_at": [-1093.5, 1805.0]},
    {"name": "shed-one-slope-40m", "building_at": [7293.5, -3723.0]},
    {"name": "house-one-slope-strip", "building_at": [7375.0, -3881.5]},
-   {"name": "house-flat-strip-63m", "building_at": [10348.0, -4355.5]}
+   {"name": "house-flat-strip-63m", "building_at": [10348.0, -4355.5]},
+   {"name": "trees-against-barn-mile-4", "building_at": [-1048.0, 5011.0]},
+   {"name": "trees-against-barn-iowa-city", "building_at": [10646.63, -4810.96]},
+   {"name": "trees-at-farmhouse-mile-4", "building_at": [-1037.0, 3694.5]},
+   {"name": "trees-at-house-kalona", "building_at": [-1136.5, 11491.0]}
   ]
  },
  "highway22": {
@@ -41,7 +45,9 @@
    {"name": "co-op-bin-read-as-barn", "building_at": [-5523.0, 1056.0]},
    {"name": "co-op-leg-read-as-barn", "building_at": [-5500.0, 1052.5]},
    {"name": "shed-strip-116m", "building_at": [3704.0, -1231.0]},
-   {"name": "house-strip-44m", "building_at": [-6343.7, 1152.5]}
+   {"name": "house-strip-44m", "building_at": [-6343.7, 1152.5]},
+   {"name": "trees-at-farmhouse-mile-1", "building_at": [2914.57, -1104.55]},
+   {"name": "trees-at-farmhouse-mile-2", "building_at": [2434.5, -1126.5]}
   ]
  }
 }

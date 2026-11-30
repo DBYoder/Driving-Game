@@ -7,8 +7,9 @@ docs/GRAPHICS.md keeps the plan and the log.
                                      [--sets=tour,pinned,worst] [--worst=12] [--like=<label>] [--godot=<path>]
     python tools/gfx_loop.py compare <before> <after>
 
-audit     Every baked building held up against how real ones are built (tools/buildings.py),
-          the worst first, weighted by how near the road it stands (what a player sees).
+audit     Every baked building held up against how real ones are built, and against the
+          trees around it (tools/buildings.py: room for a yard, crowns clear of walls), the
+          worst first, weighted by how near the road it stands (what a player sees).
           Writes build/gfx/audit-<route>.json.
 capture   The same pictures every run: a tour of each route and pinned views of things
           fixed before (tools/gfx_shots.json), plus the audit's worst buildings, through
@@ -57,16 +58,23 @@ def structures(route: str) -> list[dict]:
     return json.loads((GAME / "data" / "routes" / route / "structures.json").read_text())["buildings"]
 
 
+def trees(route: str) -> np.ndarray:
+    """The route's trees: rows of x, z, height, crown radius, conifer (trees.bin)."""
+    return np.fromfile(GAME / "data" / "routes" / route / "trees.bin", dtype="<f4").reshape(-1, 5).astype(float)
+
+
 def audit(route: str) -> list[dict]:
-    """Every building with something implausible about it, worst first: its index, what's
-    wrong, a score (how bad times how much it's seen) and where it is."""
+    """Every building with something implausible about it (its shape, or trees crowding
+    it), worst first: its index, what's wrong, a score (how bad times how much it's seen)
+    and where it is."""
     pts, spacing, r = route_points(route)
     road = cKDTree(pts[:, [0, 2]])
     bs = structures(route)
     near = buildings.neighbors(bs)
+    crowded = buildings.tree_crowding(bs, trees(route))
     out = []
     for i, b in enumerate(bs):
-        found = buildings.problems(b, [bs[j] for j in near[i]])
+        found = buildings.problems(b, [bs[j] for j in near[i]]) + crowded.get(i, [])
         if not found:
             continue
         d, k = road.query([b["x"], b["z"]])

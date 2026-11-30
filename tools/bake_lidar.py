@@ -76,11 +76,12 @@ SLIVER_M = 3.0            # narrower than this, a piece is what was left cutting
 OVERLAP_DROP = 0.2        # a building this much inside a bigger one is part of it (or a misread): left out
 STREET_CLEAR_M = 1.0      # buildings and tree trunks keep this far off a street's edge...
 STREET_SHIFT_M = 4.0      # ...a building moved up to this far to (the lidar's edges are a meter or two out)
-TRUNK_CLEAR_M = 0.6       # a trunk this far outside a footprint at least
+TREE_SHIFT_M = 6.0        # a tree too close to a building is moved this far out at most (buildings.tree_room)...
+MIN_TREE_M = 4.0          # ...or made smaller where it stood, if that leaves a tree this tall...
+MIN_CROWN_M = 1.5         # ...with a crown this wide (radius); or left out
 STORE_ROAD_M = 60.0       # a flat-roofed building in town this near a road is a store (its front to it)...
 STORE_HOUSE_M2 = 260.0    # ...as is a "house" that big
 YARD_LIGHT_CLEAR_M = 2.0  # a yard light's pole this far from any building or street at least
-CROWN_OVERLAP = 0.25      # a crown low enough to hit the walls reaches this share of its radius over the roof at most
 
 
 def ground_grid(x, y, z, is_ground, west, north, size, cell):
@@ -584,6 +585,18 @@ def street_area(out_dir: Path) -> shapely.Geometry:
     return area
 
 
+def lot_area(out_dir: Path) -> shapely.Geometry:
+    """The parking lots (the route's lots.json, game x/z; bake_lots.py clears the trees
+    off them), for keeping a moved tree off them."""
+    path = out_dir / "lots.json"
+    if not path.exists():
+        return shapely.Polygon()
+    polys = [shapely.Polygon(np.reshape(lot["outline"], (-1, 2))) for lot in json.loads(path.read_text())["lots"]]
+    area = shapely.union_all([p.buffer(0) for p in polys]) if polys else shapely.Polygon()
+    shapely.prepare(area)
+    return area
+
+
 def _away(poly: shapely.Geometry, x: float, z: float, need: float) -> tuple[float, float]:
     """(x, z) moved straight away from `poly` until it's `need` m clear of it."""
     p = shapely.Point(x, z)
@@ -607,10 +620,11 @@ def tidy(structures: list[dict], trees: np.ndarray, out_dir: Path, route_xz: np.
       landmark's rectangles are left out (the landmark stands there);
     - a building mostly inside a bigger one (OVERLAP_DROP) is left out, as is a sliver
       narrower than SLIVER_M (what was left over cutting a roof patch up);
-    - a tree with its trunk in a building, or a crown low enough to hit the walls reaching
-      well over the roof, is moved out from it (the lidar puts a tree where its crown is,
-      and a crown hangs over a roof from a trunk in the yard); one that can't be is
-      shrunk to fit or left out, as are trees on a street or in a landmark."""
+    - a tree stands a yard's width from a building's walls, its crown clear of them by a
+      meter unless it's all up over the ridge (buildings.tree_room: the lidar puts a tree
+      where its crown is, and a crown hangs over a roof from a trunk in the yard): moved
+      out from it a little way, or made smaller where it stood, or left out, as are trees
+      on a street or by a landmark."""
     structures, shaped = shapes.reshape(structures)  # (as real ones are built: tools/buildings.py)
     print("reshaped: " + ", ".join(f"{k} {v}" for k, v in shaped.items() if v))
     streets = street_area(out_dir)
@@ -658,42 +672,59 @@ def tidy(structures: list[dict], trees: np.ndarray, out_dir: Path, route_xz: np.
         out.append(b)
         polys.append(poly)
     index = shapely.STRtree(polys)
-    eaves = np.array([b.get("eave", b["height"] * 0.6) for b in out])
     moved = shrunk = dropped = 0
     tree_out = []
+    reach = shapes.TRUNK_GAP + shapes.CROWN_GAP + (float(max(min(t[3], shapes.CROWN_SPREAD * t[2]) for t in trees))
+                                                    if len(trees) else 0.0)
+
+    def crowding(x: float, z: float, h: float, r: float, conifer: bool) -> tuple[int, float] | None:
+        """The first building the tree stands too close to (shapes.tree_room), and how far
+        out from its walls the trunk needs to be; None if it's clear of them all."""
+        p = shapely.Point(x, z)
+        for j in index.query(p.buffer(reach)):
+            need = shapes.tree_room(h, r, conifer, out[j])
+            if polys[j].contains(p) or polys[j].distance(p) < need - 1e-6:
+                return int(j), need
+        return None
+
+    lots = lot_area(out_dir)
     for x, z, h, r, conifer in trees.astype(float):
-        crown_low = h * (0.1 if conifer > 0.5 else 0.26)
-        ok = True
+        con = conifer > 0.5
         orig = (x, z)
-        for _ in range(4):
-            bad = None
-            for j in index.query(shapely.Point(x, z).buffer(r)):
-                d = polys[j].distance(shapely.Point(x, z))
-                inside = polys[j].contains(shapely.Point(x, z))
-                need = r * (1.0 - CROWN_OVERLAP) if crown_low < eaves[j] + 0.3 else TRUNK_CLEAR_M
-                if inside or d < need:
-                    bad = (j, need)
-                    break
+        # Out from the buildings it's too close to, a little way: a yard's width from the
+        # walls, the crown clear of them (and not out onto a street or a parking lot).
+        clear = False
+        for _ in range(6):
+            bad = crowding(x, z, h, r, con)
             if bad is None:
+                clear = math.hypot(x - orig[0], z - orig[1]) <= TREE_SHIFT_M \
+                    and ((x, z) == orig or not (streets.contains(shapely.Point(x, z)) or lots.contains(shapely.Point(x, z))))
                 break
             x, z = _away(polys[bad[0]], x, z, bad[1] + 0.05)
-        else:
-            ok = False
-        p = shapely.Point(x, z)
-        if not ok:
-            # Shrink the crown to fit where it was, if that leaves a tree.
+        if not clear:
+            # Or smaller where it stood (crown and height alone: the same shape of tree),
+            # if that leaves a tree with its trunk a yard's width from the walls.
             x, z = orig
             p = shapely.Point(x, z)
-            near = [polys[j].distance(p) for j in index.query(p.buffer(r))]
-            room = min(near) if near else r
-            if any(polys[j].contains(p) for j in index.query(p)) or room / (1.0 - CROWN_OVERLAP) < 1.5:
+            radius, _ = shapes.crown(h, r, con)
+            scale = 1.0
+            for j in index.query(p.buffer(reach)):
+                d = 0.0 if polys[j].contains(p) else polys[j].distance(p)
+                if d < shapes.TRUNK_GAP:
+                    scale = 0.0
+                    break
+                scale = min(scale, (d - shapes.CROWN_GAP) / max(radius, 0.01))
+            if scale * h < MIN_TREE_M or scale * radius < MIN_CROWN_M \
+                    or crowding(x, z, h * scale, radius * scale, con) is not None:
                 dropped += 1
                 continue
-            r = min(r, room / (1.0 - CROWN_OVERLAP))
+            h, r = h * scale, radius * scale
             shrunk += 1
         elif (x, z) != orig:
             moved += 1
-        if streets.contains(p) or (not lm.is_empty and lm.distance(p) < r * (1.0 - CROWN_OVERLAP)) \
+        p = shapely.Point(x, z)
+        radius, _ = shapes.crown(h, r, con)
+        if streets.contains(p) or lots.contains(p) or (not lm.is_empty and lm.distance(p) < radius + shapes.CROWN_GAP) \
                 or route_tree.query([x, z])[0] - r < ROAD_CLEAR_M - 4.0:
             dropped += 1
             continue
