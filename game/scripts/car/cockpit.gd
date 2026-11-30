@@ -2,7 +2,8 @@ class_name Cockpit
 extends Node3D
 ## The inside of the player's car, for the in-car view: the dash with its instrument
 ## cluster and radio, a steering wheel that turns with the front wheels, the roof lining,
-## pillars and window frames, the sun visors and the rear-view mirror, and the door panels.
+## pillars and window frames, the sun visors and the rear-view mirror, and the door panels;
+## in the rain, drops on the windshield and the wipers sweeping them off.
 ## Fitted to each car's own body (CarModel.cabin_points and CarModel.interior): the lining
 ## is the greenhouse's own shape turned inward, the dash runs right up to the hood's edge
 ## and the doors up to the bottom of the windows, so there's nowhere to see out through
@@ -26,6 +27,7 @@ const CLUSTER_WIDTH := 0.52
 const COWL_LAP := 0.004  ## the dash's top edge sits this far over the hood's back edge
 const SILL_LAP := 0.01  ## and the doors' tops this far up the bottom of the windows
 const IDLE_RPM := 750.0
+const RAIN_INSIDE := 0.012  ## the rain's drawn this far inside the windshield
 const CARS := {
 	"windstar": {"redline": 5800.0, "odometer": 142318.0, "thirst": 0.72, "trim": Color(0.33, 0.35, 0.39)},
 	"tercel": {"redline": 6500.0, "odometer": 213907.0, "thirst": 0.38, "trim": Color(0.14, 0.14, 0.15)},
@@ -39,6 +41,7 @@ const WOOD := Color(0.42, 0.24, 0.11)
 static var clock_start := 16 * 60 + 12
 static var clock_since := 0
 static var radio_text := "FM 94.1  KRNA"
+static var rain := 0.0  ## how hard it's raining (Main sets it for the conditions): the wipers run
 
 var eye := Transform3D()  ## the driver's eyes in the body's space: the camera goes here
 var gauges: Gauges
@@ -54,6 +57,8 @@ var _wheel_spin: Node3D
 var _engine: EngineSound
 var _warm := 0.0
 var _spec: Dictionary
+var _rain: MeshInstance3D  ## the windshield's glass, just inside it: the drops and the wipers
+var _wiper_time := 0.0
 
 
 func build(stats: CarStats) -> void:
@@ -154,6 +159,8 @@ func build(stats: CarStats) -> void:
 	shell.mesh = MeshKit.finish(st)
 	shell.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(shell)
+	_rain = _windshield(inside.glass, Vector2(z_ws, y_ws), z_rf)
+	add_child(_rain)
 
 	# The steering wheel: a rim, a hub and three spokes, tipped toward the dash, on its
 	# column.
@@ -234,6 +241,42 @@ func _read(car: Car, speed: float, delta: float) -> void:
 	g.clock = "%d:%02d" % [12 if hour == 0 else hour, minutes % 60]
 	g.radio = radio_text
 	g.queue_redraw()
+	_rain.visible = rain > 0.0
+	if _rain.visible:
+		_wiper_time += delta
+		var m := _rain.material_override as ShaderMaterial
+		m.set_shader_parameter("wiper_time", _wiper_time)
+		m.set_shader_parameter("rain", rain)
+
+
+## The windshield (the glass facing forward, ahead of the roof) a little inside the glass,
+## for the rain on it and the wipers (shaders/windshield_rain.gdshader). Its UV is meters
+## on the glass: x across the car, y up the glass from the bottom edge at `base` (z, y).
+func _windshield(glass: PackedVector3Array, base: Vector2, z_top: float) -> MeshInstance3D:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var half := 0.0
+	for t in range(0, glass.size(), 3):
+		var tri := [glass[t], glass[t + 1], glass[t + 2]]
+		var n: Vector3 = (tri[1] - tri[0]).cross(tri[2] - tri[0]).normalized()
+		if absf(n.x) > 0.5 or (tri[0] + tri[1] + tri[2]).z / 3.0 > z_top + 0.02:
+			continue  # a side window, or the back glass
+		var out := n if n.z < 0.0 else -n  # (forward and up)
+		for v: Vector3 in tri:
+			var q := v - out * RAIN_INSIDE
+			half = maxf(half, absf(q.x))
+			st.set_uv(Vector2(q.x, Vector2(q.z - base.x, q.y - base.y).length()))
+			st.add_vertex(q)
+	var material := ShaderMaterial.new()
+	material.shader = preload("res://shaders/windshield_rain.gdshader")
+	material.set_shader_parameter("pivots", Vector2(-0.6, 0.15) * half)  # (the driver's, then the passenger's)
+	material.set_shader_parameter("arm", 0.62 * half)
+	var mesh := MeshInstance3D.new()
+	mesh.mesh = st.commit()
+	mesh.material_override = material
+	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mesh.visible = false
+	return mesh
 
 
 ## The quads the gauges show on (the cluster and the radio).

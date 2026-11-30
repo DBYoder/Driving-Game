@@ -731,6 +731,7 @@ func apply_condition(c: Condition) -> void:
 	var harvest_changed := condition == null or condition.harvested != c.harvested
 	condition = c
 	Cockpit.clock_start = c.clock
+	Cockpit.rain = c.rain
 	Cockpit.clock_since = Time.get_ticks_msec()
 	for pair: Array in [["sky_top_color", c.sky_top], ["sky_horizon_color", c.sky_horizon],
 			["ground_horizon_color", c.haze], ["ground_bottom_color", c.haze], ["cloud_cover", c.cloud_cover],

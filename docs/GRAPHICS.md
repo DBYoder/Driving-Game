@@ -96,6 +96,21 @@ Tested in this renderer:
 13. ~~Shading baked into the models' vertex colors~~: the trees had it already, and the walls'
     is per pixel (pass 6). See iteration 7.
 
+### After the list: what the loop finds next
+
+With the 13 done, each pass looks at the latest capture for the most visible thing left,
+cheap to draw. Done:
+- ~~Rain on the windshield, and the wipers~~ (pass 8). The in-car view in the storm had
+  the world's rain streaks but nothing on the glass.
+
+Seen and not done yet:
+- **Corn from above.** The corn canopy's top is hashed squares (and a `sin()` hash, which
+  goes coarse 10 km out), so from up high it's a checkerboard.
+- **Summer greens.** The fields are a bright lime from above, the corn and the soybeans
+  nearly the same.
+- **Hip roofs.** Every house is a gable. Telling a hip roof from the lidar needs the point
+  clouds again (a 1.5 GB download).
+
 ## The loop
 
 One iteration fixes one problem, at its source, and proves it. The steps are in
@@ -437,3 +452,37 @@ The creek under the Old Mans Creek bridge shows it best.
 
 **Left for later:** muddy creek banks. They need the distance to the water, which only the
 bridges' creek courses know.
+
+### Iteration 8 (2026-11-30): rain on the windshield, and the wipers
+
+**What was wrong:** in the storm the in-car view had the world's rain streaks but a dry,
+clear windshield and no wipers.
+
+**What changed** (`windshield_rain.gdshader`, on the Cockpit's `_windshield`):
+- **Where it's drawn:** on the windshield's own glass (the car model's glass facing
+  forward, ahead of the roof), 1.2 cm inside it. It's only drawn in the rain
+  (`Cockpit.rain`, set from `Condition.rain`).
+- **The drops:**
+  - At most one drop to each 2.8 cm square of glass, 2–5 mm across, three in four squares
+    in a downpour.
+  - Each is a little lens: the sky upside down in it (bright at the bottom, dark at the
+    top) and a darker rim.
+- **The wipers:**
+  - Two blades in tandem, sweeping up and back over 1.5 s, easing at the ends.
+  - Each is pivoted at the bottom edge, sized to the car's windshield.
+  - Where a blade has passed, the drops are gone, and they bead back over the next 3 s, each
+    in its own time. The top corners they don't reach stay beaded.
+  - The blades are drawn in the same shader: one mesh in all.
+
+**Shown:** `build/gfx/it7-after` and `it8-after` (the storm), compared in
+`it7-after-vs-it8-after/`. Only the in-car view changes.
+
+**Cost:**
+- In the in-car view in the storm only: one more draw call and a short shader on the
+  windshield's pixels.
+- Anywhere else: nothing; the mesh is hidden.
+
+**Test:** `test_rain_on_the_windshield`. For each car:
+- the glass is there, all the way across, and only the windshield;
+- nothing's drawn when it's dry;
+- the wipers run in the rain.

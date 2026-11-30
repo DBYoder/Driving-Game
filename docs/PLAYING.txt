@@ -192,7 +192,8 @@ glow on the night sky. Each tree its own shape and color: fall colors at harvest
 branches in winter, the pines green all year. A wet road in the storm, and the road's lines
 and the signs shining back in your headlights at night. Smoother asphalt up close,
 rippling creeks, and the streets in town wet in the rain too. The woods have their own
-floor, and no corn grows among the trees.
+floor, and no corn grows among the trees. In the storm, from the driver's seat, rain beads
+on the windshield and the wipers sweep it off.
 
 v0.9.8: the trees keep their distance: a yard's width from every wall, and no more
 trees growing through barns and houses.
