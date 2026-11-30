@@ -86,8 +86,8 @@ Tested in this renderer:
 4. ~~A brighter moon, and the towns' glow on the night sky~~ (pass 3).
 5. ~~Tree variety: each tree its own fall color and crown shape~~ (pass 4).
 6. ~~Bare winter trees, with snow on the conifers~~ (pass 4).
-7. A wet road in the storm (pass 5).
-8. Road paint and signs that shine in the headlights (pass 5).
+7. ~~A wet road in the storm~~ (pass 5).
+8. ~~Road paint and signs that shine in the headlights~~ (pass 5).
 9. Smoother asphalt up close (pass 6).
 10. Contact shading: the ground darker right around buildings (pass 6).
 11. Water: muddy, rippling, the sky in it (pass 6).
@@ -319,3 +319,33 @@ changed are the harvest's tree lines and the winter's.
 **Cost:** none. A few more shader instructions on the trees; no draw calls or meshes.
 
 **Test:** `test_the_trees_through_the_year`.
+
+### Iteration 5 (2026-11-30): a wet road, and paint and signs that shine back at night
+
+**What was wrong** (the review):
+- In the storm the road was as dry as in summer under the rain.
+- At night the lane lines past the headlights' pool were as dim as the asphalt, and the
+  signs were dark. Real road paint has glass beads in it, and signs are sheeting: both
+  send a headlight's light back toward it, so from the driver's seat they shine.
+
+**What changed:**
+- **A wet road** (`road.gdshader` `wet`, from `Condition.rain`):
+  - The paved part is darker, in patches where the water lies. The gravel soaks it up, and
+    ice stays ice.
+  - At a glancing look the haze is mirrored in it, so the road ahead shines gray-white
+    toward the horizon.
+- **Retroreflection** (`sun.gdshaderinc`, for a shader that `#define`s RETROREFLECTIVE):
+  - A headlight's light comes back toward it: up to 7 times as bright where you look along
+    the beam. In the chase view the camera's just behind the lights.
+  - It's for the road's lines (center and edge; not under ice) and for the signs' faces,
+    which now have their own shader (`sign.gdshader`; `Roadside._material(color, true)`).
+  - The sun and the moon don't do it: it's only for the lights that aren't directional.
+
+**Shown:** `build/gfx/it4-after` and `it5-after`, compared in `it4-after-vs-it5-after/`.
+The most changed are the storm's (the road) and the night's (the lines far up the beam).
+
+**Cost:** none. A few instructions on the road; the signs' shader is as plain as their old
+material.
+
+**Test:** the sign faces are reflective and the posts aren't (`test_routes`,
+`test_highway_22_starts_in_the_4_way_stop_pointed_west`).

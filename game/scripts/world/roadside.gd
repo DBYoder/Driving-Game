@@ -19,7 +19,7 @@ var route: RouteData
 
 func setup(r: RouteData) -> void:
 	route = r
-	var green := _material(SIGN_GREEN)
+	var green := _material(SIGN_GREEN, true)
 	var gray := _material(POST_GRAY)
 
 	for c in route.crossroads:
@@ -36,7 +36,7 @@ func setup(r: RouteData) -> void:
 		mile += 1
 
 
-	var white := _material(WHITE)
+	var white := _material(WHITE, true)
 	# Out of the 4-way stop in Kalona: which highway and which way (WEST over IOWA 22), and
 	# how far to the end of it.
 	var middle := route.start_station + float(route.info.start_stop_line)
@@ -61,7 +61,14 @@ func setup(r: RouteData) -> void:
 		s += SPEED_LIMIT_EVERY
 
 
-func _material(color: Color) -> StandardMaterial3D:
+## A sign's material: `reflective` for its face (it shines in your headlights at night:
+## shaders/sign.gdshader), else plain (posts, lettering).
+func _material(color: Color, reflective := false) -> Material:
+	if reflective:
+		var face := ShaderMaterial.new()
+		face.shader = preload("res://shaders/sign.gdshader")
+		face.set_shader_parameter("color", color)
+		return face
 	var m := StandardMaterial3D.new()
 	m.albedo_color = color
 	m.roughness = 1.0

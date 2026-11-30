@@ -47,7 +47,8 @@ add nothing to draw: snow on the lawns in winter (they stayed green), a color gr
 each condition (a washed-out storm, a cool night), glossy car paint with the sky in it, a
 brighter moon and the towns' glow on the night sky, each tree its own shape and color (fall
 colors at harvest, bare branches in winter, the conifers staying green). The graphics
-loop's passes 3 and on (docs/GRAPHICS.md).
+loop's passes 3 and on (docs/GRAPHICS.md). A wet road in the storm, and road paint and signs
+that shine back in your headlights at night.
 
 **v0.9.8: room between the trees and the buildings.** Trees keep a yard's width (3 m) from
 every wall now, and their crowns a meter clear of it, so no more trees growing through

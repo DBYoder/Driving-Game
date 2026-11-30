@@ -95,6 +95,22 @@ func test_highway_22_starts_in_the_4_way_stop_pointed_west() -> void:
 	check(found.has("WEST") and found.WEST > hw22.start_station and found.WEST < hw22.start_station + 100.0,
 		"a WEST 22 marker right out of the 4-way stop (%s)" % found.get("WEST", "none"))
 	check(found.has("WELLMAN  7") and found["WELLMAN  7"] < hw22.start_station + 300.0, "and WELLMAN 7 past it")
+	# The faces are reflective sheeting (they shine back in the headlights at night); the
+	# posts aren't.
+	var faces := 0
+	var posts_plain := true
+	for holder: Node in signs.get_children():
+		for child: Node in holder.get_children():
+			if child is MeshInstance3D:
+				var m: Material = (child as MeshInstance3D).material_override
+				var sheeting := m is ShaderMaterial and (m as ShaderMaterial).shader.resource_path.ends_with("sign.gdshader")
+				var box := (child as MeshInstance3D).mesh as BoxMesh
+				if box.size.x < 0.1:  # (a post)
+					posts_plain = posts_plain and not sheeting
+				elif sheeting:
+					faces += 1
+	check(faces > 20, "%d reflective sign faces" % faces)
+	check(posts_plain, "and plain posts")
 	signs.free()
 
 
