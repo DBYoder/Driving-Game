@@ -1,0 +1,246 @@
+"""How real buildings are built, held up against the lidar's boxes: what's implausible
+about one (problems(), for the graphics loop's audit: tools/gfx_loop.py) and how the
+bake reshapes the ones that are (reshape(), from bake_lidar.tidy()).
+
+A building is a structures.json entry, in game coordinates: center x, z; length along its
+local x (a gable's ridge, a lean-to's high edge), width across it (local z); yaw (the
+game's Basis(Vector3.UP, yaw): local x is (cos yaw, -sin yaw) in (x, z), local z is
+(sin yaw, cos yaw)); height (the ridge, or a lean-to's high edge) and eave over the
+ground; roof gable, flat or lean ("high" +1: up toward local +z, -1 toward -z); kind.
+
+What goes wrong, reading roofs off the lidar: a gable cut along its ridge comes out as
+two lean-tos, or one when the other half went to a neighbor; a noisy roof reads as one
+slope; the cutting of joined roofs leaves strips; a silo or a tree over a roof stands a
+shed or a barn up too tall.
+"""
+
+from __future__ import annotations
+
+import math
+
+LEAN_MAX_SPAN = 12.0    # m a lean-to's roof runs at most: wider is half a gable, or a misread
+LEAN_KINDS = ("shed",)  # only a shed stands alone under one slope (a house's or a barn's is half a gable)
+ROOFED = ("house", "barn", "shed")  # (bins and elevators are drawn their own way; stores flat)
+SLIVER_WIDTH = 4.5      # a piece narrower than this...
+SLIVER_ASPECT = 5.0     # ...and this many times as long is a strip left cutting a roof patch up
+HOUSE_MAX_LONG = 32.0   # no farmhouse is longer (longer: a shed, or several buildings run together)
+MAX_HEIGHT = {"house": 11.0, "barn": 16.0, "shed": 13.0}  # ridges higher than this are a tree or a silo over it
+SILO_MAX_SIDE = 9.0     # a footprint no longer than this...
+SILO_RATIO = 1.6        # ...standing this many times as tall is a silo
+TOWER_MAX_SIDE = 25.0   # taller than any barn on a footprint no longer than this: a co-op's bin or elevator
+BIN_SQUARE = 1.3        # (a bin's footprint about square; longer, an elevator's leg and headhouse)
+MAX_PITCH = {"gable": 1.4, "lean": 1.0}  # rise over run (54 and 45 degrees)
+PITCH_SLACK = 0.01      # (the heights are to the centimeter)
+MIN_EAVE = 2.4          # bake_lidar.MIN_EAVE_M
+PAIR_GAP = 1.5          # two lean-tos whose high edges are this close...
+PAIR_YAW = math.radians(8.0)  # ...running this nearly the same way...
+PAIR_OVERLAP = 0.5      # ...alongside each other for this share of the shorter...
+PAIR_HEIGHT = 1.5       # ...with their high edges this near the same height: one gable
+TOUCH = 1.0             # m: a building this near another's edge is built onto it
+
+
+def axes(b: dict) -> tuple[tuple[float, float], tuple[float, float]]:
+    """Its local x (along) and z (across) as unit vectors in (x, z)."""
+    c, s = math.cos(b["yaw"]), math.sin(b["yaw"])
+    return (c, -s), (s, c)
+
+
+def corners(b: dict, grow: float = 0.0) -> list[tuple[float, float]]:
+    (ax, az), (cx, cz) = axes(b)
+    hl, hw = b["length"] / 2 + grow, b["width"] / 2 + grow
+    return [(b["x"] + ax * u * hl + cx * v * hw, b["z"] + az * u * hl + cz * v * hw)
+            for u, v in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+
+
+def contains(b: dict, x: float, z: float, grow: float = 0.0) -> bool:
+    (ax, az), (cx, cz) = axes(b)
+    dx, dz = x - b["x"], z - b["z"]
+    return abs(dx * ax + dz * az) <= b["length"] / 2 + grow and abs(dx * cx + dz * cz) <= b["width"] / 2 + grow
+
+
+def pitch(b: dict) -> float:
+    rise = b["height"] - b.get("eave", b["height"])
+    if b.get("roof") == "lean":
+        return rise / max(b["width"], 0.1)
+    if b.get("roof") == "gable":
+        return rise / max(b["width"] / 2, 0.1)
+    return 0.0
+
+
+def high_edge(b: dict) -> tuple[float, float, float, float]:
+    """A lean-to's high edge: its middle (x, z) and which way is up (out of it)."""
+    _, (cx, cz) = axes(b)
+    side = 1.0 if b.get("high", 1) > 0 else -1.0
+    return b["x"] + cx * side * b["width"] / 2, b["z"] + cz * side * b["width"] / 2, cx * side, cz * side
+
+
+def built_onto(b: dict, others: list[dict]) -> bool:
+    """Does a lean-to's high edge stand against something at least as tall (a lean-to on a
+    barn: what the shape's for)?"""
+    ex, ez, ux, uz = high_edge(b)
+    probe = (ex + ux * TOUCH, ez + uz * TOUCH)
+    return any(o is not b and o.get("eave", o["height"]) >= b["height"] - 0.5 and contains(o, *probe, grow=0.5)
+               for o in others)
+
+
+def lone_lean(b: dict, others: list[dict]) -> bool:
+    """A one-slope roof that can't be one: too wide, or on a house or a barn, and not built
+    onto anything (half a gable, or a misread: drawn, one wall stands up to the ridge)."""
+    return b.get("roof") == "lean" and b["kind"] in ROOFED \
+        and (b["width"] > LEAN_MAX_SPAN or b["kind"] not in LEAN_KINDS) and not built_onto(b, others)
+
+
+def is_sliver(b: dict) -> bool:
+    short, long = sorted((b["length"], b["width"]))
+    return b["kind"] != "bin" and short < SLIVER_WIDTH and long > SLIVER_ASPECT * short
+
+
+def tower_kind(b: dict) -> str | None:
+    """What a building too tall for its kind really is: "bin" (a silo, or a co-op's big
+    round bin) or "elevator" (a co-op's leg and headhouse), or None."""
+    if b["kind"] in ("bin", "elevator", "store"):
+        return None
+    short, long = sorted((b["length"], b["width"]))
+    if long <= SILO_MAX_SIDE and b["height"] >= SILO_RATIO * long:
+        return "bin"
+    if b["kind"] in MAX_HEIGHT and b["height"] > MAX_HEIGHT[b["kind"]] and long <= TOWER_MAX_SIDE:
+        return "bin" if long <= BIN_SQUARE * short else "elevator"
+    return None
+
+
+def lean_pairs(buildings: list[dict], near: list[list[int]] | None = None) -> list[tuple[int, int]]:
+    """Lean-tos that are the two halves of one gable: running the same way, up toward each
+    other to high edges that meet, about as high, side by side. `near[i]`: the indices of
+    the buildings close to building i (all of them if None)."""
+    pairs, taken = [], set()
+    for i, a in enumerate(buildings):
+        if a.get("roof") != "lean" or i in taken:
+            continue
+        ax_, az_, aux, auz = high_edge(a)
+        for j in (near[i] if near is not None else range(len(buildings))):
+            b = buildings[j]
+            if j <= i or j in taken or b.get("roof") != "lean":
+                continue
+            bx, bz, bux, buz = high_edge(b)
+            if aux * bux + auz * buz > -math.cos(PAIR_YAW):  # (up toward each other)
+                continue
+            if abs((bx - ax_) * aux + (bz - az_) * auz) > PAIR_GAP or abs(a["height"] - b["height"]) > PAIR_HEIGHT:
+                continue
+            (lx, lz), _ = axes(a)
+            sa = (a["x"] * lx + a["z"] * lz, a["length"] / 2)
+            sb = (b["x"] * lx + b["z"] * lz, b["length"] / 2)
+            overlap = min(sa[0] + sa[1], sb[0] + sb[1]) - max(sa[0] - sa[1], sb[0] - sb[1])
+            if overlap >= PAIR_OVERLAP * min(a["length"], b["length"]):
+                pairs.append((i, j))
+                taken.update((i, j))
+                break
+    return pairs
+
+
+def merge_pair(a: dict, b: dict) -> dict:
+    """One gable from its two halves: the ridge where their high edges meet, across both."""
+    (lx, lz), (cx, cz) = axes(a)
+    ex, ez, ux, uz = high_edge(a)
+    # Along the ridge: both pieces' extents; across: from a's low edge to b's.
+    def span(o: dict, ox: float, oz: float, dx: float, dz: float, half: float) -> tuple[float, float]:
+        m = (o["x"] - ox) * dx + (o["z"] - oz) * dz
+        return m - half, m + half
+    along = [*span(a, ex, ez, lx, lz, a["length"] / 2), *span(b, ex, ez, lx, lz, b["length"] / 2)]
+    lo, hi = min(along), max(along)
+    a_far = a["width"]   # a's low edge, behind the ridge (against "up")
+    b_far = b["width"]   # b's low edge, past it
+    mid_across = (b_far - a_far) / 2
+    mid_along = (lo + hi) / 2
+    out = dict(a)
+    out.pop("high", None)
+    out.update({
+        "x": round(ex + lx * mid_along + ux * mid_across, 2), "z": round(ez + lz * mid_along + uz * mid_across, 2),
+        "length": round(hi - lo, 2), "width": round(a_far + b_far, 2), "roof": "gable",
+        "height": round(max(a["height"], b["height"]), 2),
+        "eave": round((a.get("eave", a["height"]) + b.get("eave", b["height"])) / 2, 2),
+        "kind": a["kind"] if a["length"] * a["width"] >= b["length"] * b["width"] else b["kind"],
+    })  # (the length runs along the ridge, as the bake has it, even where that's the short way)
+    return out
+
+
+def problems(b: dict, others: list[dict] = ()) -> list[tuple[str, float]]:
+    """What's implausible about a building: [(rule, how bad: 1 just over the line)]. `others`:
+    the buildings near it (for a lean-to built onto something)."""
+    out = []
+    roof = b.get("roof", "gable")
+    if lone_lean(b, others):
+        out.append(("wide lean-to" if b["width"] > LEAN_MAX_SPAN else "one-slope %s" % b["kind"],
+                    max(b["width"] / LEAN_MAX_SPAN, 1.0) + pitch(b)))
+    if is_sliver(b):
+        short, long = sorted((b["length"], b["width"]))
+        out.append(("sliver", long / short / SLIVER_ASPECT))
+    if b["kind"] == "house" and max(b["length"], b["width"]) > HOUSE_MAX_LONG:
+        out.append(("long house", max(b["length"], b["width"]) / HOUSE_MAX_LONG))
+    tower = tower_kind(b)
+    if tower:
+        out.append(("%s as a %s" % (tower, b["kind"]), max(b["height"] / MAX_HEIGHT.get(b["kind"], b["height"]), 1.2)))
+    elif b["kind"] in MAX_HEIGHT and b["height"] > MAX_HEIGHT[b["kind"]]:
+        out.append(("tall %s" % b["kind"], b["height"] / MAX_HEIGHT[b["kind"]]))
+    if roof in MAX_PITCH and pitch(b) > MAX_PITCH[roof] + PITCH_SLACK:
+        out.append(("steep roof", pitch(b) / MAX_PITCH[roof]))
+    return out
+
+
+def neighbors(buildings: list[dict], reach: float = 60.0) -> list[list[int]]:
+    """For each building, the indices of the others whose centers are within `reach` m."""
+    from scipy.spatial import cKDTree
+    if not buildings:
+        return []
+    pts = [(b["x"], b["z"]) for b in buildings]
+    tree = cKDTree(pts)
+    return [[j for j in tree.query_ball_point(p, reach) if j != i] for i, p in enumerate(pts)]
+
+
+def reshape(buildings: list[dict]) -> tuple[list[dict], dict]:
+    """The buildings as real ones are built: a gable's two lean-to halves made one again;
+    a lean-to that can't be one (too wide, or a house's or a barn's, and not built onto
+    something taller) a gable of the same pitch;
+    strips left cutting roofs up left out; a farmhouse too long a shed; ridges
+    no higher than any barn's (a tower that tall on a small footprint a bin or an elevator)
+    and roofs no steeper than they're built. Returns the new list
+    and how many of each change. Running it again changes nothing."""
+    counts = {"lean-to pairs made gables": 0, "lone lean-tos made gables": 0, "slivers left out": 0,
+              "towers made bins and elevators": 0, "long houses made sheds": 0, "ridges lowered": 0, "roofs flattened": 0}
+    near = neighbors(buildings)
+    pairs = lean_pairs(buildings, near)
+    merged = {i for p in pairs for i in p}
+    out = [merge_pair(buildings[i], buildings[j]) for i, j in pairs]
+    counts["lean-to pairs made gables"] = len(pairs)
+    for i, b in enumerate(buildings):
+        if i in merged:
+            continue
+        if is_sliver(b):
+            counts["slivers left out"] += 1
+            continue
+        out.append(dict(b))
+    near = neighbors(out)
+    for i, b in enumerate(out):
+        tower = tower_kind(b)
+        if tower:
+            b["kind"] = tower
+            counts["towers made bins and elevators"] += 1
+        if b["kind"] == "house" and max(b["length"], b["width"]) > HOUSE_MAX_LONG:
+            b["kind"] = "shed"
+            counts["long houses made sheds"] += 1
+        if b["kind"] in MAX_HEIGHT and b["height"] > MAX_HEIGHT[b["kind"]]:
+            scale = MAX_HEIGHT[b["kind"]] / b["height"]
+            b["height"] = MAX_HEIGHT[b["kind"]]
+            b["eave"] = round(max(min(b.get("eave", b["height"]) * scale, b["height"]), MIN_EAVE), 2)
+            counts["ridges lowered"] += 1
+        if lone_lean(b, [out[j] for j in near[i]]):
+            b["roof"] = "gable"  # the same pitch, up from both sides to the middle
+            b["eave"] = round((b["height"] + b.get("eave", b["height"])) / 2, 2)
+            b.pop("high", None)
+            counts["lone lean-tos made gables"] += 1
+        roof = b.get("roof", "gable")
+        if roof in MAX_PITCH and pitch(b) > MAX_PITCH[roof] + PITCH_SLACK:
+            run = b["width"] if roof == "lean" else b["width"] / 2
+            eave = math.ceil((b["height"] - MAX_PITCH[roof] * run) * 100.0) / 100.0  # (up: no steeper once rounded)
+            b["eave"] = min(max(eave, MIN_EAVE), b["height"])
+            counts["roofs flattened"] += 1
+    return out, counts

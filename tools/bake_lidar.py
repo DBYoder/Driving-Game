@@ -27,7 +27,10 @@ The points are only sorted into ground and "unclassified", so the rest is done h
     the slope of the roof), and its shape: a gable (the ridge along the length, which is
     set to be the ridge's direction), one slope (a lean-to, or half a gable the cutting
     parted from its other half: "high" says which side's up), or flat.
-  - Then it's tidied (tidy()): no buildings on the town streets or in a landmark, none
+  - Then it's reshaped where the reading can't be right (tools/buildings.py: a gable cut
+    in two lean-tos made one again, a house under one slope given its other half, strips
+    left out, a silo read as a shed a bin) and tidied (tidy()): no buildings on the town
+    streets or in a landmark, none
     mostly inside another, and the trees are moved out of the buildings (a lidar tree is
     where its crown is, so one over a roof stood in the house) or left out.
 """
@@ -44,6 +47,7 @@ import shapely
 from scipy import ndimage
 from scipy.spatial import cKDTree
 
+import buildings as shapes
 import config
 from bake_route import project_roads
 from lidar import EptReader
@@ -596,7 +600,9 @@ def _away(poly: shapely.Geometry, x: float, z: float, need: float) -> tuple[floa
 
 
 def tidy(structures: list[dict], trees: np.ndarray, out_dir: Path, route_xz: np.ndarray) -> tuple[list[dict], np.ndarray]:
-    """Buildings and trees that don't run into each other, the streets or the landmarks:
+    """Buildings shaped as real ones are built (buildings.reshape: a gable read as two
+    lean-tos made one again, strips left cutting roofs up left out, a silo a bin...), and
+    buildings and trees that don't run into each other, the streets or the landmarks:
     - buildings on a street are moved off it (up to STREET_SHIFT_M) or left out, and ones in a
       landmark's rectangles are left out (the landmark stands there);
     - a building mostly inside a bigger one (OVERLAP_DROP) is left out, as is a sliver
@@ -605,6 +611,8 @@ def tidy(structures: list[dict], trees: np.ndarray, out_dir: Path, route_xz: np.
       well over the roof, is moved out from it (the lidar puts a tree where its crown is,
       and a crown hangs over a roof from a trunk in the yard); one that can't be is
       shrunk to fit or left out, as are trees on a street or in a landmark."""
+    structures, shaped = shapes.reshape(structures)  # (as real ones are built: tools/buildings.py)
+    print("reshaped: " + ", ".join(f"{k} {v}" for k, v in shaped.items() if v))
     streets = street_area(out_dir)
     landmarks = [footprint(b) for b in landmark_footprints()]
     lm = shapely.union_all(landmarks) if landmarks else shapely.Polygon()

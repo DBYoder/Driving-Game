@@ -1,0 +1,47 @@
+{
+ "_about": "The graphics loop's fixed pictures (tools/gfx_loop.py capture): per route, a tour (station along the road, view as the game's --view: 0 chase, 1 in car, 2 far chase, 3 drone, 4 hood; traffic: put some in view) and pinned shots of things that looked wrong once, framed on whichever building is nearest building_at [x, z] (game meters), so a fix stays watched. Add a pinned shot for anything you fix; keep the names.",
+ "highway1": {
+  "tour": [
+   {"name": "kalona-start-chase", "station": 185, "view": 0},
+   {"name": "kalona-from-above", "station": 185, "view": 3},
+   {"name": "mile-1-traffic", "station": 2400, "view": 0, "traffic": true},
+   {"name": "mile-2-farmsteads", "station": 2850, "view": 3},
+   {"name": "mile-4-props", "station": 6150, "view": 2},
+   {"name": "kalona-cheese", "station": 6240, "view": 0},
+   {"name": "mile-5-corn", "station": 8000, "view": 2},
+   {"name": "gravel-crossroad", "station": 9420, "view": 2},
+   {"name": "mile-7-drone", "station": 11500, "view": 3},
+   {"name": "mile-9-long-view", "station": 14600, "view": 2},
+   {"name": "mile-13-farmsteads", "station": 20800, "view": 3},
+   {"name": "iowa-city-approach", "station": 23500, "view": 2},
+   {"name": "mormon-trek-finish", "station": 24905, "view": 0}
+  ],
+  "pinned": [
+   {"name": "barn-one-slope-mile-3", "building_at": [-1134.5, 4652.5]},
+   {"name": "house-strip-75m", "building_at": [-1167.3, 5595.9]},
+   {"name": "silo-read-as-shed", "building_at": [-1185.5, 6360.5]},
+   {"name": "house-one-slope-mile-1", "building_at": [-1093.5, 1805.0]},
+   {"name": "shed-one-slope-40m", "building_at": [7293.5, -3723.0]},
+   {"name": "house-one-slope-strip", "building_at": [7375.0, -3881.5]},
+   {"name": "house-flat-strip-63m", "building_at": [10348.0, -4355.5]}
+  ]
+ },
+ "highway22": {
+  "tour": [
+   {"name": "kalona-start", "station": 221, "view": 0},
+   {"name": "english-river", "station": 3870, "view": 0},
+   {"name": "english-river-from-above", "station": 3920, "view": 3},
+   {"name": "mid-prairie", "station": 9770, "view": 0},
+   {"name": "mid-prairie-from-above", "station": 9850, "view": 3},
+   {"name": "wellman-from-above", "station": 10600, "view": 3},
+   {"name": "wellman-finish", "station": 11000, "view": 0},
+   {"name": "wellman-co-op", "station": 11450, "view": 2}
+  ],
+  "pinned": [
+   {"name": "co-op-bin-read-as-barn", "building_at": [-5523.0, 1056.0]},
+   {"name": "co-op-leg-read-as-barn", "building_at": [-5500.0, 1052.5]},
+   {"name": "shed-strip-116m", "building_at": [3704.0, -1231.0]},
+   {"name": "house-strip-44m", "building_at": [-6343.7, 1152.5]}
+  ]
+ }
+}

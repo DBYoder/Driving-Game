@@ -53,7 +53,10 @@ of it, every lamp has a soft halo, and the brake lights come on. Amish buggies d
 on the shoulder now, both ways, so the shoulder's no free way round the traffic (and the
 lane's traffic no longer queues behind them). The leaderboard's name box takes typing
 even with an arrow key held as the run ends, and when a run can't be posted the results
-say why.
+say why. Buildings are shaped as real ones are built: no more one wall standing up to a
+huge single slope (a gable the lidar read in halves), strips of "house" 75 m long, or
+silos and co-op bins drawn as 30 m barns. A graphics loop (docs/GRAPHICS.md) takes the
+same pictures every run, so each fix is shown before and after.
 
 **v0.9.6: the ways back, a daily challenge and a ghost.** Two new routes: Highway 1
 south from Mormon Trek in Iowa City and Highway 22 east from 8th Ave in Wellman, both back
