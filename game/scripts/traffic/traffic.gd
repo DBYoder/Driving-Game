@@ -1,8 +1,9 @@
 class_name Traffic
 extends Node3D
-## Other road users. Slow things in your lane to get around (Amish buggies near Kalona,
-## tractors pulling hay wagons, the odd 45-mph sedan) and oncoming cars, pickups and
-## semis. They keep their lanes, keep their distance, and brake for the player.
+## Other road users. Slow things in your lane to get around (tractors pulling hay wagons,
+## the odd 45-mph sedan), oncoming cars, pickups and semis, and Amish buggies on the
+## shoulders both ways, thick near Kalona. They keep their lanes (a buggy pulls in round
+## anything stopped on its shoulder), keep their distance, and brake for the player.
 ##
 ## Scores: a near miss with oncoming traffic, and a clean pass of anything in your lane
 ## (a close one counts extra). Near misses and close passes fill the boost meter.
@@ -14,7 +15,10 @@ extends Node3D
 ## hit by one.
 
 const LANE := 1.83
-const SHOULDER_LANE := 2.6  ## buggies and tractors hug the edge
+const EDGE_LANE := 2.6  ## tractors hug the edge of the lane
+const SHOULDER_LANE := 5.0  ## buggies keep to the shoulder, past the white line (4.2-5.8 m out)
+const SHOULDER_LINE := 3.9  ## m out: a vehicle past this, keeping to it, is on the shoulder
+const DODGE_RANGE := 45.0  ## m: a buggy pulls in round something stopped on its shoulder this far ahead
 const SPAWN_AHEAD_MIN := 2000.0
 const SPAWN_AHEAD_MAX := 2600.0
 const DESPAWN_BEHIND := 900.0
@@ -42,9 +46,9 @@ const KINDS := {
 	"grain_truck": {"length": 10.6, "width": 2.5, "mass": 14000.0, "speed": [20.0, 24.0], "center": -0.8, "pass": 150},
 	"snowplow": {"length": 10.6, "width": 3.4, "mass": 16000.0, "speed": [12.0, 15.0], "center": -0.5, "pass": 250},
 }
-## Where the slow ones drive: buggies and tractors hug the edge; a combine's header spills
-## onto the shoulder (and still nearly fills the lane).
-const LANES := {"buggy": SHOULDER_LANE, "tractor": SHOULDER_LANE, "combine": 2.6}
+## Where the slow ones drive: buggies on the shoulder, tractors hugging the edge; a
+## combine's header spills onto the shoulder (and still nearly fills the lane).
+const LANES := {"buggy": SHOULDER_LANE, "tractor": EDGE_LANE, "combine": 2.6}
 
 
 class Vehicle:
@@ -61,6 +65,15 @@ class Vehicle:
 	var closest := INF  ## m between mirrors while the player was alongside (overtaking)
 	var touched := false
 	var last_gap := INF  ## station ahead of the player last tick (oncoming near-miss check)
+
+	## Keeps to the shoulder (a buggy), out of the lane.
+	func shoulder_goer() -> bool:
+		return absf(lane) > SHOULDER_LINE
+
+	## Out on the shoulder now, out of the lane's way (not pulled in round something on it,
+	## and not a car pulled over for a siren: that's still in the lane's traffic).
+	func on_shoulder() -> bool:
+		return shoulder_goer() and absf(offset) > SHOULDER_LINE
 
 
 var route: RouteData
@@ -116,15 +129,16 @@ func _physics_process(delta: float) -> void:
 	_cleanup()
 
 
-## The nearest vehicle ahead of `station` going `direction` (within `reach`), or null.
-## Pulled-over vehicles count unless `include_yielding` is false (they're on the
-## shoulder, out of the lane).
-func leader(station: float, direction: float, reach: float, include_yielding := true) -> Vehicle:
+## The nearest vehicle in the lane ahead of `station` going `direction` (within `reach`),
+## or null; with `shoulder`, the nearest out on the shoulder instead (a buggy). Pulled-over
+## vehicles count unless `include_yielding` is false (they're on the shoulder, out of the
+## lane).
+func leader(station: float, direction: float, reach: float, include_yielding := true, shoulder := false) -> Vehicle:
 	var best: Vehicle = null
 	for v in vehicles:
 		var gap := (v.station - station) * direction
 		if v.direction == direction and gap > 0.0 and gap < reach and (best == null or gap < (best.station - station) * direction) \
-				and (include_yielding or not v.yielding):
+				and (include_yielding or not v.yielding) and v.on_shoulder() == shoulder:
 			best = v
 	return best
 
@@ -134,10 +148,11 @@ func wreck_bodies() -> Array[RigidBody3D]:
 	return _wrecks.duplicate()
 
 
-## True when no oncoming vehicle is within `distance` ahead of `station`.
+## True when no oncoming vehicle is in the lane within `distance` ahead of `station` (a
+## buggy on the far shoulder is no reason not to pass).
 func oncoming_clear(station: float, distance: float) -> bool:
 	for v in vehicles:
-		if v.direction < 0.0 and v.station > station - 10.0 and v.station < station + distance:
+		if v.direction < 0.0 and not v.on_shoulder() and v.station > station - 10.0 and v.station < station + distance:
 			return false
 	return true
 
@@ -145,15 +160,22 @@ func oncoming_clear(station: float, distance: float) -> bool:
 func _spawn(delta: float) -> void:
 	_oncoming_timer -= delta
 	_same_timer -= delta
-	var mile := route.mile_at(car.station)
+	var buggy_odds := buggy_odds_at(car.station)
 	if _oncoming_timer <= 0.0 and _count(-1.0) < MAX_ONCOMING:
 		_oncoming_timer = _rng.randf_range(5.0, 12.0)
-		_add(_pick(oncoming_mix, _rng.randf(), 0.0), -1.0)
+		var roll := _rng.randf()  # (the rest in the mix's own proportions: its shares add up to 1)
+		_add("buggy" if roll < buggy_odds else _pick(oncoming_mix, (roll - buggy_odds) / (1.0 - buggy_odds), 0.0), -1.0)
 	if _same_timer <= 0.0 and _count(1.0) < MAX_SAME_DIRECTION:
 		_same_timer = _rng.randf_range(8.0, 20.0)
-		var buggy_odds := 0.5 if mile < 5.0 else 0.15  # Kalona is Amish country
 		var roll := _rng.randf()
 		_add("buggy" if roll < buggy_odds else _pick(same_mix, roll, buggy_odds), 1.0)
+
+
+## The odds the next vehicle (either way) is a buggy: Kalona is Amish country, so they're
+## thick within 5 miles of it (the start, or the finish on the ways back).
+func buggy_odds_at(station: float) -> float:
+	var from_kalona := (route.finish_station - station) / RouteData.MILE_M if route.reversed else route.mile_at(station)
+	return 0.5 if from_kalona < 5.0 else 0.15
 
 
 ## The kind a roll lands on, walking the shares up from `start`.
@@ -191,6 +213,7 @@ func populate_near() -> void:
 	_add(slow, 1.0, car.station + 110.0)
 	_add("car", -1.0, car.station + 60.0)
 	_add("grain_truck" if oncoming_mix.has("grain_truck") else "semi", -1.0, car.station + 160.0)
+	_add("buggy", -1.0, car.station + 250.0)  # (down the far shoulder)
 	_oncoming_timer = 20.0
 	_same_timer = 30.0
 
@@ -231,21 +254,30 @@ func _add(kind: String, direction: float, station := -1.0) -> void:
 func _drive(v: Vehicle, delta: float) -> void:
 	var spec: Dictionary = KINDS[v.kind]
 	var wanted := v.cruise
-	# Keep a gap to whoever's ahead in the lane.
-	var ahead := leader(v.station, v.direction, 60.0)
+	var shoulder := v.shoulder_goer()
+	# Keep a gap to whoever's ahead in the lane (or on the shoulder, for a buggy out on it).
+	var ahead := leader(v.station, v.direction, 60.0, true, v.on_shoulder())
+	if v.yielding:  # pulled over onto the shoulder: mind any buggy on it too
+		var on_it := leader(v.station, v.direction, 60.0, true, true)
+		if on_it and (ahead == null or absf(on_it.station - v.station) < absf(ahead.station - v.station)):
+			ahead = on_it
 	if ahead:
 		var gap: float = absf(ahead.station - v.station) - (spec.length + KINDS[ahead.kind].length) / 2.0
 		wanted = minf(wanted, maxf(0.0, ahead.speed + (gap - 15.0) * 0.5))
-	# Brake for the player when they're in this lane ahead.
+	# Brake for the player when they're in this lane ahead (a buggy: right in its path, so
+	# driving down the shoulder at one is the player's to steer out of).
 	var player_gap: float = (car.station - v.station) * v.direction - spec.length / 2.0
-	var in_lane := car.lateral * v.direction > 0.2
-	if in_lane and player_gap > 0.0 and player_gap < v.speed * 1.6 + 15.0:
+	var in_way := car.lateral * v.direction > 0.2
+	if shoulder:
+		in_way = absf(car.lateral - v.offset) < (car.stats.body_size.x + spec.width) / 2.0 + 0.3
+	if in_way and player_gap > 0.0 and player_gap < v.speed * 1.6 + 15.0:
 		wanted = 0.0
-	# A siren coming up: onto the shoulder and slow down until it's gone by.
+	# A siren coming up: onto the shoulder and slow down until it's gone by (a buggy's
+	# already out of the way there).
 	v.yielding = false
 	for siren in sirens:
 		var behind := v.station - siren.station
-		if behind > -20.0 and behind < YIELD_RANGE:
+		if behind > -20.0 and behind < YIELD_RANGE and not shoulder:
 			v.yielding = true
 	if v.yielding:
 		wanted = minf(wanted, v.cruise * 0.35)
@@ -253,7 +285,11 @@ func _drive(v: Vehicle, delta: float) -> void:
 	var stop_at: float = route.road_end - END_GAP - float(spec.length) / 2.0
 	if v.direction > 0.0:
 		wanted = minf(wanted, maxf(0.0, (stop_at - v.station) * 0.5))
-	var lane_target := v.lane + signf(v.lane) * YIELD_SHIFT if v.yielding else v.lane
+	var lane_target := v.lane
+	if v.yielding:
+		lane_target = v.lane + signf(v.lane) * YIELD_SHIFT
+	elif shoulder and _shoulder_blocked(v):
+		lane_target = EDGE_LANE * v.direction  # round it on the edge of the lane
 	v.offset = move_toward(v.offset, lane_target, 1.5 * delta)
 	var rate := 2.0 if wanted > v.speed else 6.0
 	v.speed = move_toward(v.speed, wanted, rate * delta)
@@ -264,12 +300,28 @@ func _drive(v: Vehicle, delta: float) -> void:
 	_place(v)
 
 
+## Something stopped on a buggy's shoulder ahead of it (a deputy at a speed trap, the
+## player pulled over): it goes round on the edge of the lane till it's by.
+func _shoulder_blocked(v: Vehicle) -> bool:
+	var spec: Dictionary = KINDS[v.kind]
+	for c: Car in [car] + other_cars:
+		if not is_instance_valid(c) or absf(c.forward_speed()) > 3.0:
+			continue
+		var ahead := (c.station - v.station) * v.direction
+		var by := (float(spec.length) + c.stats.body_size.z) / 2.0 + 2.0
+		if absf(c.lateral - v.lane) < (c.stats.body_size.x + spec.width) / 2.0 + 0.5 and ahead > -by and ahead < DODGE_RANGE:
+			return true
+	return false
+
+
 func _place(v: Vehicle) -> void:
 	var center := route.position_at(v.station)
 	# (Through the 4-way the lanes shift out for the turn lanes.)
 	var lateral := v.offset + signf(v.offset) * (route.lane_offset(v.station) - RouteData.LANE)
 	var pos := center + route.right_at(v.station) * lateral
 	pos.y = center.y + 0.03
+	if not route.in_junction(v.station):  # (out on the shoulder, down its slope: wheels on the gravel)
+		pos.y += RoadMesher.surface_height(absf(v.offset)) - RoadMesher.surface_height(RouteData.LANE)
 	var forward := route.tangent_at(v.station) * v.direction
 	forward.y = 0.0
 	v.node.global_transform = Transform3D(Basis.looking_at(forward.normalized(), Vector3.UP), pos)

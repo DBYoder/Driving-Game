@@ -45,10 +45,20 @@ func test_where_it_placed() -> void:
 		== "3rd fastest and 1st best score on Highway 1!", "both")
 	check(Leaderboard.placing({"ok": true, "time_rank": 0, "points_rank": 0}, "Highway 1")
 		== "Not in Highway 1's top ten this time", "neither")
-	check(Leaderboard.placing({"ok": false, "error": "no connection"}, "Highway 1") == "Couldn't reach the leaderboard",
-		"no connection")
-	check(Leaderboard.placing({"ok": false, "error": "too many runs from here"}, "Highway 1")
+	check(Leaderboard.placing({"ok": false, "reached": false, "error": "timed out"}, "Highway 1")
+		== "Couldn't reach the leaderboard (timed out)", "never got there, and what went wrong")
+	check(Leaderboard.placing({"ok": false, "reached": true, "error": "too many runs from here"}, "Highway 1")
 		== "Not on the leaderboard: too many runs from here", "turned away, and why")
+
+
+func test_what_went_wrong() -> void:
+	check(Leaderboard.failure(HTTPRequest.RESULT_TIMEOUT, 0) == "timed out", "timed out")
+	check(Leaderboard.failure(HTTPRequest.RESULT_CANT_CONNECT, 0) == "can't connect", "can't connect")
+	check(Leaderboard.failure(HTTPRequest.RESULT_CONNECTION_ERROR, 0) == "the connection failed", "the connection failed")
+	check(Leaderboard.failure(HTTPRequest.RESULT_BODY_DECOMPRESS_FAILED, 0) == "request failed, %d" % HTTPRequest.RESULT_BODY_DECOMPRESS_FAILED,
+		"anything else: its number")
+	check(Leaderboard.failure(HTTPRequest.RESULT_SUCCESS, 502) == "server error 502", "a proxy's error page")
+	check(Leaderboard.failure(HTTPRequest.RESULT_SUCCESS, 404) == "error 404", "not found")
 
 
 func test_the_top_tens_table() -> void:

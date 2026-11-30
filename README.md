@@ -49,7 +49,11 @@ corn in rows, hay in swaths, a fence row between fields, worn wheel paths, tar-s
 cracks and patches in the asphalt, gravel shoulders of loose stones (and the far-off cut
 fields no longer shimmer). At night the street lights, the lots and the farm yard lights
 throw pools of light on the ground, oncoming traffic's headlights light the road ahead
-of it, every lamp has a soft halo, and the brake lights come on.
+of it, every lamp has a soft halo, and the brake lights come on. Amish buggies drive
+on the shoulder now, both ways, so the shoulder's no free way round the traffic (and the
+lane's traffic no longer queues behind them). The leaderboard's name box takes typing
+even with an arrow key held as the run ends, and when a run can't be posted the results
+say why.
 
 **v0.9.6: the ways back, a daily challenge and a ghost.** Two new routes: Highway 1
 south from Mormon Trek in Iowa City and Highway 22 east from 8th Ave in Wellman, both back

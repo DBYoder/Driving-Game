@@ -1,0 +1,175 @@
+extends "res://tests/test_case.gd"
+## Amish buggies: out on the shoulder, both ways, thick near Kalona. The shoulder's no
+## free way round the traffic, and a buggy's no reason for the lane's traffic to slow.
+
+const DT := 1.0 / 60.0
+
+
+class Road:
+	var root: Node3D
+	var route: RouteData
+	var car: Car
+	var run: Run
+	var traffic: Traffic
+
+	func _init(route_id := "highway1") -> void:
+		route = RouteData.load_route(route_id)
+		root = Node3D.new()
+		(Engine.get_main_loop() as SceneTree).root.add_child(root)
+		car = Car.new()
+		root.add_child(car)
+		car.setup(CarStats.preset("legend"), route)
+		var tracker := RunTracker.new(route.start_station, route.finish_station, "Test car", "")
+		run = Run.new()
+		root.add_child(run)
+		run.setup(car, tracker)
+		traffic = Traffic.new()
+		root.add_child(traffic)
+		traffic.setup(route, car, run)
+
+	## The player's car at `station`, `lateral` m right of the centerline, standing still.
+	func park(station: float, lateral: float) -> void:
+		car.place_at(station, lateral)
+		car.station = station
+		car.lateral = lateral
+
+	func drive(seconds: float) -> void:
+		for i in int(seconds * 60.0):
+			for v: Traffic.Vehicle in traffic.vehicles:
+				traffic._drive(v, DT)
+
+	func destroy() -> void:
+		root.free()
+
+
+func test_buggies_keep_to_the_shoulder_both_ways() -> void:
+	var r := Road.new()
+	var s := r.route.start_station + 1500.0
+	r.park(s - 400.0, RouteData.LANE)
+	r.traffic._add("buggy", 1.0, s)
+	r.traffic._add("buggy", -1.0, s + 300.0)
+	check(r.traffic.vehicles.size() == 2, "one each way")
+	var half: float = Traffic.KINDS.buggy.width / 2.0
+	for v: Traffic.Vehicle in r.traffic.vehicles:
+		var way := "going your way" if v.direction > 0.0 else "coming at you"
+		var lateral := (v.node.global_position - r.route.position_at(v.station)).dot(r.route.right_at(v.station))
+		check(signf(lateral) == v.direction, "%s: on its own side of the road" % way)
+		check(absf(lateral) - half > RoadMesher.LANE_WIDTH, "%s: clear of the lane, past the white line (%.2f m out)" % [way, absf(lateral) - half])
+		check(absf(lateral) + half < RoadMesher.GRAVEL_HALF_WIDTH, "%s: and still on the shoulder (%.2f m out)" % [way, absf(lateral) + half])
+		check(v.on_shoulder(), "%s: counted as on the shoulder" % way)
+		var ground := r.route.position_at(v.station).y + RoadMesher.surface_height(absf(lateral))
+		check(absf(v.node.global_position.y - ground) < 0.05, "%s: wheels on the gravel (%.3f m)" % [way, v.node.global_position.y - ground])
+	r.destroy()
+
+
+func test_traffic_near_shows_one_each_way() -> void:
+	var r := Road.new()
+	r.park(r.route.start_station + 2000.0, RouteData.LANE)
+	r.traffic.populate_near()
+	var ways := []
+	for v: Traffic.Vehicle in r.traffic.vehicles:
+		if v.kind == "buggy":
+			ways.append(v.direction)
+			check(v.on_shoulder() and v.station > r.car.station and v.station < r.car.station + 300.0,
+				"a buggy %.0f m ahead on the shoulder (%+.1f m)" % [v.station - r.car.station, v.offset])
+	check(ways.has(1.0) and ways.has(-1.0), "--traffic-near: a buggy each way (%s)" % [ways])
+	r.destroy()
+
+
+func test_they_turn_up_both_ways_thickest_near_kalona() -> void:
+	var r := Road.new()
+	var near_kalona := r.route.start_station + 1000.0
+	var far_off := r.route.start_station + 10.0 * RouteData.MILE_M
+	check(r.traffic.buggy_odds_at(near_kalona) == 0.5 and r.traffic.buggy_odds_at(far_off) == 0.15,
+		"Highway 1: thick out of Kalona, thinner toward Iowa City")
+	for d: float in [1.0, -1.0]:
+		var buggies := 0
+		var cars := 0
+		var tries := 200
+		r.park(near_kalona, RouteData.LANE)
+		for i in tries:
+			r.traffic._oncoming_timer = 0.0 if d < 0.0 else 99.0
+			r.traffic._same_timer = 0.0 if d > 0.0 else 99.0
+			r.traffic._spawn(0.0)
+			for v: Traffic.Vehicle in r.traffic.vehicles:
+				buggies += int(v.kind == "buggy" and v.direction == d)
+				cars += int(v.kind == "car" and v.direction == d)
+			r.traffic.reset()
+		check(buggies > tries * 0.4 and buggies < tries * 0.6, "%s: about half are buggies by Kalona (%d of %d)"
+			% ["going your way" if d > 0.0 else "coming at you", buggies, tries])
+		if d < 0.0:  # (the oncoming mix's shares: half of the rest are cars)
+			check(cars > tries * 0.15 and cars < tries * 0.35, "coming at you: the rest still in the mix's proportions (%d cars)" % cars)
+	r.destroy()
+	var back := Road.new("highway1_south")
+	check(back.traffic.buggy_odds_at(back.route.finish_station - 1000.0) == 0.5
+		and back.traffic.buggy_odds_at(back.route.start_station + 1000.0) == 0.15,
+		"the way back: thick coming into Kalona at the end, not out of Iowa City")
+	back.destroy()
+
+
+func test_the_lanes_traffic_drives_on_by() -> void:
+	var r := Road.new()
+	var s := r.route.start_station + 1500.0
+	r.park(s - 600.0, RouteData.LANE)
+	r.traffic._add("buggy", 1.0, s)
+	r.traffic._add("car", 1.0, s - 100.0)
+	var buggy: Traffic.Vehicle = r.traffic.vehicles[0]
+	var sedan: Traffic.Vehicle = r.traffic.vehicles[1]
+	check(r.traffic.leader(s - 100.0, 1.0, 150.0) == null, "nothing in the lane ahead of the car")
+	check(r.traffic.leader(s - 100.0, 1.0, 150.0, true, true) == buggy, "the buggy's on the shoulder ahead")
+	r.drive(12.0)
+	check(sedan.station > buggy.station + 20.0 and sedan.speed > sedan.cruise - 0.5,
+		"the car goes by at its own speed (%.1f of %.1f m/s, %.0f m past)" % [sedan.speed, sedan.cruise, sedan.station - buggy.station])
+	r.traffic.reset()
+	r.park(s - 200.0, RouteData.LANE)
+	r.traffic._add("buggy", -1.0, s)
+	check(r.traffic.oncoming_clear(s - 200.0, 500.0), "a buggy coming down the far shoulder doesn't stop you passing")
+	r.destroy()
+
+
+func test_the_shoulder_is_no_way_round() -> void:
+	var r := Road.new()
+	var s := r.route.start_station + 1500.0
+	# Coming down the shoulder at a buggy coming the other way: it stops, you steer.
+	r.traffic._add("buggy", -1.0, s + 20.0)
+	var buggy: Traffic.Vehicle = r.traffic.vehicles[0]
+	r.park(s, -Traffic.SHOULDER_LANE)
+	r.car.linear_velocity = -r.car.global_transform.basis.z * 25.0  # (on your way, not stopped)
+	r.drive(3.0)
+	var gap: float = buggy.station - Traffic.KINDS.buggy.length / 2.0 - r.car.station
+	check(buggy.speed < 0.5 and gap > 12.0 and absf(buggy.offset + Traffic.SHOULDER_LANE) < 0.01,
+		"it pulls up in front of you, on its shoulder (%.1f m/s, %.1f m off)" % [buggy.speed, gap])
+	# In your lane, it carries on.
+	r.park(s, -RouteData.LANE)
+	r.car.linear_velocity = -r.car.global_transform.basis.z * 25.0
+	r.drive(2.0)
+	check(buggy.speed > 3.0, "you in the lane: it carries on down its shoulder (%.1f m/s)" % buggy.speed)
+	r.destroy()
+
+
+func test_a_buggy_goes_round_a_deputy_on_the_shoulder() -> void:
+	var r := Road.new()
+	var s := r.route.start_station + 1500.0
+	r.park(s - 600.0, RouteData.LANE)
+	var cruiser := Car.new()
+	r.root.add_child(cruiser)
+	cruiser.setup(CarStats.preset("legend"), r.route)
+	cruiser.place_at(s + 40.0, 6.0)  # (where Cops parks one at a speed trap)
+	cruiser.station = s + 40.0
+	cruiser.lateral = 6.0
+	r.traffic.other_cars.append(cruiser)
+	r.traffic._add("buggy", 1.0, s)
+	var buggy: Traffic.Vehicle = r.traffic.vehicles[0]
+	var widest := 0.0
+	var inside := INF
+	for i in 60 * 30:
+		r.traffic._drive(buggy, DT)
+		if absf(buggy.station - cruiser.station) < 6.0:
+			inside = minf(inside, buggy.offset)
+		widest = maxf(widest, buggy.offset)
+	var gap: float = 6.0 - inside - (cruiser.stats.body_size.x + Traffic.KINDS.buggy.width) / 2.0
+	check(buggy.station > cruiser.station + 20.0, "it gets by (%.0f m past)" % (buggy.station - cruiser.station))
+	check(gap > 0.3, "pulled in round it with room to spare (%.2f m between them)" % gap)
+	check(absf(buggy.offset - Traffic.SHOULDER_LANE) < 0.01, "and back out on the shoulder after")
+	r.traffic.other_cars.clear()
+	r.destroy()
