@@ -59,6 +59,8 @@ var verge := Color(0.47, 0.57, 0.29)
 var stubble := Color(0.62, 0.55, 0.38)  ## a harvested field
 var harvested := 0.0  ## share of the corn fields already cut (no corn standing)
 var leaf := Color(0.25, 0.42, 0.17)  ## tree leaves; brown-gray is bare branches
+var fall := 0.0  ## the leaves turned, each tree its own color (yellow, orange, red; some still green)
+var bare := 0.0  ## the broadleaf trees bare: smaller, twiggy crowns (conifers keep their needles)
 var snow := 0.0  ## on roofs, trees and the ground
 var asphalt := Color(0.17, 0.17, 0.18)
 var gravel := Color(0.56, 0.51, 0.42)
@@ -113,6 +115,7 @@ static func preset(condition_id: String) -> Condition:
 			c.road_verge = Color(0.46, 0.45, 0.27)
 			c.harvested = 0.45
 			c.leaf = Color(0.72, 0.42, 0.16)
+			c.fall = 1.0
 			c.deer_rate = 1.6
 			c.same_direction = {"buggy": 0.0, "combine": 0.3, "tractor": 0.2, "grain_truck": 0.2, "car": 0.3}
 			c.oncoming = {"grain_truck": 0.3, "semi": 0.15, "pickup": 0.25, "car": 0.3}
@@ -198,6 +201,7 @@ static func preset(condition_id: String) -> Condition:
 			c.gravel = Color(0.76, 0.75, 0.73)
 			c.asphalt = Color(0.25, 0.25, 0.27)
 			c.leaf = Color(0.38, 0.33, 0.28)  # bare branches
+			c.bare = 1.0
 			c.snow = 0.85
 			c.grip = 0.82
 			c.ice_grip = 0.3

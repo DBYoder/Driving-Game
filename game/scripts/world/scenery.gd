@@ -167,8 +167,10 @@ func instance_count() -> int:
 
 
 ## The season's look: leaf color (green, fall colors, bare gray), snow on top, lit windows.
-func set_look(leaf: Color, snow: float, night: float) -> void:
+func set_look(leaf: Color, snow: float, night: float, fall := 0.0, bare := 0.0) -> void:
 	material.set_shader_parameter("leaf", leaf)
+	material.set_shader_parameter("fall", fall)
+	material.set_shader_parameter("bare", bare)
 	material.set_shader_parameter("snow", snow)
 	material.set_shader_parameter("night", night)
 	_night = night > 0.5
@@ -444,7 +446,9 @@ func _place_tree(by_kind: Dictionary, i: int) -> void:
 	var spin := _hash(i * 3 + 1) * TAU
 	var xf := Transform3D(Basis(Vector3.UP, spin) * Basis.from_scale(Vector3(crown, height, crown)), Vector3(x, ground - 0.3, z))
 	var shade := 0.85 + 0.3 * _hash(i * 7 + 2)
-	_append(by_kind[kind], xf, Color(shade, shade * (0.95 + 0.1 * _hash(i * 11)), shade * 0.9), Color(1, 1, 1, 1))
+	# (Custom red 0 marks a conifer: green all year, snow on its boughs. scenery.gdshader)
+	_append(by_kind[kind], xf, Color(shade, shade * (0.95 + 0.1 * _hash(i * 11)), shade * 0.9),
+		Color(0, 1, 1, 1) if kind == "conifer" else Color(1, 1, 1, 1))
 
 
 ## One multimesh per kind present in the block.

@@ -750,7 +750,7 @@ func apply_condition(c: Condition) -> void:
 	if harvest_changed:
 		corn.reset()
 		corn.warm_up()
-	scenery.set_look(c.leaf, c.snow, c.night)
+	scenery.set_look(c.leaf, c.snow, c.night, c.fall, c.bare)
 	lots.set_look(c.asphalt, c.snow)
 	landmarks.set_look(c.snow, c.night)
 	junction.apply_condition(c)

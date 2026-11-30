@@ -81,3 +81,8 @@ func test_each_condition_has_its_own_grade() -> void:
 	check(Condition.preset("storm").saturation < Condition.preset("summer").saturation - 0.2, "the storm's washed out")
 	check(Condition.preset("night").saturation < 1.0, "night's a little cold")
 	check(Condition.preset("night").sun_energy >= 0.2, "and the moon's bright enough to see the fields by")
+
+
+func test_the_trees_through_the_year() -> void:
+	check(Condition.preset("harvest").fall == 1.0 and Condition.preset("summer").fall == 0.0, "fall colors at harvest")
+	check(Condition.preset("winter").bare == 1.0 and Condition.preset("harvest").bare == 0.0, "bare branches in winter")

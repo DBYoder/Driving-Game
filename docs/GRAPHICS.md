@@ -84,8 +84,8 @@ Tested in this renderer:
 2. ~~Color per condition~~ (pass 3).
 3. ~~Paint and glass that catch the sky~~ (pass 3).
 4. ~~A brighter moon, and the towns' glow on the night sky~~ (pass 3).
-5. Tree variety: each tree its own fall color and crown shape (pass 4).
-6. Bare winter trees, with snow on the conifers (pass 4).
+5. ~~Tree variety: each tree its own fall color and crown shape~~ (pass 4).
+6. ~~Bare winter trees, with snow on the conifers~~ (pass 4).
 7. A wet road in the storm (pass 5).
 8. Road paint and signs that shine in the headlights (pass 5).
 9. Smoother asphalt up close (pass 6).
@@ -287,3 +287,35 @@ and the night's (the moon and the glow).
 
 **Tests:** `test_each_condition_has_its_own_grade` and
 `test_the_paint_catches_the_sky_till_its_scuffed`.
+
+### Iteration 4 (2026-11-30): each tree its own, through the year
+
+**What was wrong** (the review):
+- Every broadleaf tree was the same round crown in the same color.
+- At harvest every tree was the same orange.
+- In winter the trees were brown mushrooms: a full, round canopy under a cap of snow.
+- The conifers went brown with the rest and took the same snow.
+
+**What changed** (all in `scenery.gdshader`; the crowns are shaped where they're drawn, so
+the meshes and the bake are the same):
+- **Each crown its own shape.** Hashed from where the tree stands: a little narrower or
+  rounder, taller or shorter (0.88–1.2), with a lumpy outline. It's never wider than the
+  crown the bake keeps the buildings clear of (`tools/buildings.py`).
+- **Each tree its own green**, a few percent either way.
+- **Fall colors** (`Condition.fall`, at harvest): about a fifth of the trees still green, a
+  third yellow, a third the season's orange, and the rest red.
+- **Bare in winter** (`Condition.bare`):
+  - The broadleaf crowns are narrower (a vase of branches, not a canopy).
+  - Their color is a gray-brown tangle of twigs, from two crossing sets of streaks. A single
+    set read as ribs, like a pinecone.
+  - Snow sits lightly on them.
+- **Conifers stay green** with their needles and take the snow on their boughs. The scenery
+  marks them in the instance's custom data (`_place_tree`).
+
+**Shown:** `build/gfx/it4-before` (summer, harvest and winter) and `it4-after` (all five
+conditions; the next pass's before), compared in `it4-before-vs-it4-after/`. The most
+changed are the harvest's tree lines and the winter's.
+
+**Cost:** none. A few more shader instructions on the trees; no draw calls or meshes.
+
+**Test:** `test_the_trees_through_the_year`.
