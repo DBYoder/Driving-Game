@@ -3,7 +3,8 @@
 // the scenery's models are laid out.
 //
 // Per instance: COLOR tints the walls (it's already multiplied into the vertex colors);
-// INSTANCE_CUSTOM is the roof's color (rgb) and the eaves' share of the height (a): a
+// INSTANCE_CUSTOM is the roof's color (rgb) and the eaves' share of the height (a; plus 8
+// for a house's hip roof: its gable ends sloped back to the ridge, which ends short): a
 // model's walls (y 0 to 1) are fitted under the eaves, its roof (1 to 2) between them and
 // the ridge. Plus 2 for a roof sloping one way, up to the +z side (a lean-to, or half a
 // gable roof the lidar cut along its ridge), 4 up to the -z side: the ridge is moved to
@@ -32,6 +33,8 @@ uniform float night : hint_range(0.0, 1.0) = 0.0;  // lit windows
 uniform bool fitted = false;  // Scenery's instances: walls and roofs fitted to each building
 
 const float TWO_STORY_M = 4.4;  // eaves this high: a two-story house's windows and door
+const float HOUSE_EAVES = 0.05;  // a house's roof out past its walls (SceneryMeshes.HOUSE_EAVES)
+const float HOUSE_ENDS = 0.03;  // and past its ends (SceneryMeshes.HOUSE_ENDS)
 const float HOG_BARN_M = 36.0;  // a low steel shed this long (and 9-22 m wide) is a hog barn, with curtain sides
 
 // A wall's siding, as a shade on its color: a house's lap boards (a shadow line under each),
@@ -87,6 +90,8 @@ void vertex() {
 	if (fitted) {
 		vec3 scale = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
 		float ea = INSTANCE_CUSTOM.a;
+		float hip = step(7.0, ea);
+		ea -= 8.0 * hip;
 		float lean = ea > 3.0 ? -1.0 : (ea > 1.5 ? 1.0 : 0.0);
 		float e = clamp(ea - (lean > 0.5 ? 2.0 : (lean < -0.5 ? 4.0 : 0.0)), 0.05, 1.0);
 		float ridge = lean * 0.5;  // the ridge's z
@@ -103,7 +108,21 @@ void vertex() {
 			}
 		}
 		float y = VERTEX.y;
-		bool roofy = part == 1.0 || part == 2.0 || y > 1.0;
+		// A hip roof: its gable ends (UV2.y) slope back from the eaves, out over the ends'
+		// walls as far as the sides' are, to where the ridge ends, half the house's width
+		// in from each end (the same pitch all round); the barge boards go.
+		bool hip_end = hip > 0.5 && part == 0.0 && UV2.y > 0.5;
+		float hip_in = clamp(0.5 * scale.z / scale.x, 0.0, 0.5);  // (in the model's x)
+		if (hip_end && y < 1.5) {
+			y = 1.0 - 2.0 * HOUSE_EAVES;  // (the sides' eaves: the slope run on out past the wall)
+			VERTEX.x = sign(VERTEX.x) * (0.5 + HOUSE_ENDS);
+			VERTEX.z = abs(VERTEX.z) > 0.25 ? sign(VERTEX.z) * (0.5 + HOUSE_EAVES) : 0.0;
+		}
+		if (hip > 0.5 && ((part == 2.0 && abs(VERTEX.x) > 0.5 && abs(NORMAL.x) > 0.5)
+				|| (part == 0.0 && COLOR.a > 0.17 && y > 1.0 && !hip_end))) {
+			VERTEX = vec3(0.0);  // (nor the gables' attic windows)
+		}
+		bool roofy = part == 1.0 || part == 2.0 || y > 1.0 || hip_end;
 		float side = sign(NORMAL.z);
 		VERTEX.y = roofy ? e + (y - 1.0) * (1.0 - e) : y * e;
 		if (roofy) {  // each side of the ridge squeezed or stretched to meet it where it is
@@ -114,16 +133,26 @@ void vertex() {
 		} else if (lean != 0.0 && y > 0.999 && VERTEX.z * lean > 0.45 && abs(NORMAL.z) > 0.5) {
 			VERTEX.y = 1.0;  // a lean-to's high wall, up under the ridge (its ends: the gables)
 		}
+		if (hip > 0.5 && (part == 1.0 || hip_end) && y > 1.99) {
+			VERTEX.x = sign(VERTEX.x) * (0.5 - hip_in);  // the ridge's ends
+		}
 		if (part == 1.0) {
 			COLOR.rgb = INSTANCE_CUSTOM.rgb * UV.y;
 			NORMAL = vec3(0.0, UV2.x * (1.0 - 2.0 * ridge * side), side * UV2.y * (1.0 - e));
 		} else if (part >= 2.0) {
 			COLOR.rgb = vec3(UV2.x, UV2.y, UV.y);
+		} else if (hip_end) {
+			// Roofing, lit at its own pitch: run and rise in meters, times the scale (it's
+			// divided by the scale squared below).
+			COLOR.rgb = INSTANCE_CUSTOM.rgb;
+			float run = (HOUSE_ENDS + hip_in) * scale.x;
+			float rise = (1.0 + 2.0 * HOUSE_EAVES) * (1.0 - e) * scale.y;
+			NORMAL = vec3(sign(VERTEX.x) * rise, run, 0.0) * scale;
 		}
 		NORMAL = normalize(NORMAL / (scale * scale));
 		// Where on the wall (the walls; trees shade themselves): fragment() darkens it down by
 		// the ground and up under the eaves, where less of the sky's light reaches it.
-		if (part == 0.0 && COLOR.a < 0.1) {
+		if (part == 0.0 && COLOR.a < 0.1 && !hip_end) {
 			// (A gable end, up under the roof, has no eaves over it: its top's not shaded.)
 			wall = vec2(VERTEX.y, y > 1.0 ? 99.0 : e - VERTEX.y) * scale.y;
 			bool long_side = abs(NORMAL.z) > abs(NORMAL.x);

@@ -53,7 +53,7 @@ on the ground, rippling creeks, and the town's streets wet in the rain too. The 
 crop rows or corn among the trees). In the storm, rain beads on the windshield and the wipers
 sweep it off (the in-car view). The corn's top is rows, leaves and tassels from above, not a
 checkerboard. The walls have their siding (lap boards, barn boards, steel ribs, brick), and
-the hog barns their curtain sides.
+the hog barns their curtain sides. Some houses have hip roofs.
 
 **v0.9.8: room between the trees and the buildings.** Trees keep a yard's width (3 m) from
 every wall now, and their crowns a meter clear of it, so no more trees growing through

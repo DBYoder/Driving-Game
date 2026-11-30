@@ -64,6 +64,41 @@ func test_each_kind_has_its_siding() -> void:
 		"a house's, a barn's and a steel shed's differ")
 
 
+func test_some_houses_have_hip_roofs() -> void:
+	var scenery := Scenery.new()
+	scenery.route = hw1
+	var hips := 0
+	var houses := 0
+	var by_kind := {}
+	for b: Dictionary in hw1.buildings:
+		var c := scenery._roof(b, b.kind, Scenery.building_seed(b), 0.2, float(b.height) + 0.2)
+		var hip := c.a > 7.0
+		by_kind[b.kind] = by_kind.get(b.kind, 0) + int(hip)
+		if b.kind == "house" and str(b.get("roof", "gable")) == "gable":
+			houses += 1
+			hips += int(hip)
+			if hip:
+				check(c.a - 8.0 > 0.04 and c.a - 8.0 <= 1.0, "a hip roof's eaves are still its own (%.3f)" % (c.a - 8.0))
+	var share := float(hips) / maxf(houses, 1)
+	check(share > 0.15 and share < 0.5, "some of the houses have hip roofs (%d of %d)" % [hips, houses])
+	check(by_kind.get("barn", 0) == 0 and by_kind.get("shed", 0) == 0, "no barns or sheds: %s" % by_kind)
+	scenery.free()
+	# The model marks its gable ends for the shader, and the shader has the house's overhangs.
+	var arrays := SceneryMeshes.build("house", 0).surface_get_arrays(0)
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var uv2: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2]
+	var ends := 0
+	for i in verts.size():
+		if absf(uv[i].x - SceneryMeshes.WALLS) < 0.01 and uv2[i].y > 0.5:
+			ends += 1
+			check(absf(absf(verts[i].x) - 0.5) < 0.001 and verts[i].y >= 0.999, "a gable end is up under the roof at an end")
+	check(ends >= 6, "the house's gable ends are marked (%d)" % ends)
+	var code: String = preload("res://shaders/scenery.gdshader").code
+	check(code.contains("HOUSE_EAVES = %s;" % str(SceneryMeshes.HOUSE_EAVES)) and code.contains("HOUSE_ENDS = %s;" % str(SceneryMeshes.HOUSE_ENDS)),
+		"the shader's overhangs are the model's")
+
+
 func test_far_models_are_lighter() -> void:
 	for kind: String in Scenery.KINDS:
 		var near := SceneryMeshes.build(kind, 0).surface_get_array_len(0)

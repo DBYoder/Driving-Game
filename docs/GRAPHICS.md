@@ -22,7 +22,7 @@ item names where the fix lives. Done items move to the log.
    - A row of buildings becomes one 75 m "house".
 
    Fix: `tools/buildings.py`, called from the bake's `tidy()`.
-2. **Roof forms.** Barns have a gambrel and everything else a gable. Add hip roofs on some
+2. **Roof forms.** *Iteration 11: hip roofs on some houses.* Barns have a gambrel and everything else a gable. Add hip roofs on some
    houses, round-roofed quonsets, and low hog barns with curtain sides and a ridge vent.
    Give a gable to the plainer barns (machine-built ones aren't gambrels). Pick by kind,
    size and how near town, until the bake can read the roof's profile off the lidar.
@@ -105,12 +105,14 @@ cheap to draw. Done:
 - ~~Corn from above~~ (pass 9).
 - ~~Walls that look built~~ (pass 10, plan item 3): the siding, and the hog barns'
   curtain sides.
+- ~~Hip roofs~~ on some houses (pass 11, plan item 2), picked per house.
 
 Seen and not done yet:
 - **Summer greens.** The fields are a bright lime from above, the corn and the soybeans
   nearly the same.
-- **Hip roofs.** Every house is a gable. Telling a hip roof from the lidar needs the point
-  clouds again (a 1.5 GB download).
+- **Hip roofs from the lidar.** Pass 11 picks them per house. Reading them off the lidar
+  needs the point clouds again (a 1.5 GB download).
+- **The rest of plan item 2:** quonsets, and gables on the plainer barns.
 
 ## The loop
 
@@ -545,3 +547,40 @@ summer, harvest, night and the storm, and with `it7-after` for winter.
 **Cost:** none. A few instructions on the walls.
 
 **Test:** `test_each_kind_has_its_siding`.
+
+### Iteration 11 (2026-11-30): hip roofs on some houses
+
+**What was wrong:** every house had a gable roof. In Iowa a ranch house often has a hip
+roof, and so does a foursquare (the square two-story farmhouse).
+
+**What changed** (plan item 2):
+- **Which houses** (`Scenery.hipped`):
+  - 40% of one-story houses, 12% of two-story ones, and 30% more of either if it's near
+    square.
+  - Picked per house from where it stands: 837 of Highway 1's 2,189 gable-roofed houses.
+  - Reading hips off the lidar would need the point clouds again; the plan allows a pick
+    "by kind, size and how near town" until then.
+- **The flag:** a hip roof is +8 on the instance's eaves value (the custom data's alpha,
+  which already carries +2 or +4 for a lean-to).
+- **How it's drawn** (`scenery.gdshader`): from the gable model, with no new meshes.
+  - The model marks its gable ends (`SceneryMeshes.GABLE_END` in their UV2).
+  - On a hip roof the gable ends come down to the eaves and out over the end walls, as far
+    as the sides' eaves are. Their apex comes in to where the ridge now ends: half the
+    house's width in from each end, the same pitch all round, or a pyramid on a square
+    house.
+  - Those ends are colored and lit as roofing at their own pitch.
+  - The barge boards and the attic windows in the gables go.
+  - The shader and the model share the house's overhangs (`HOUSE_EAVES`, `HOUSE_ENDS`;
+    a test checks they agree).
+- **A new tour shot:** `hip-roof-house`.
+
+**Shown:** `build/gfx/it10-after` and `it11-after`, compared in
+`it10-after-vs-it11-after/`.
+
+**Cost:** none. The same meshes, and a few more instructions on the houses' vertices.
+
+**Test:** `test_some_houses_have_hip_roofs`:
+- a fair share of the houses have them, and no barns or sheds;
+- a hip roof keeps its own eaves;
+- the gable ends are marked;
+- the shader's overhangs are the model's.
