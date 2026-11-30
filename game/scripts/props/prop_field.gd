@@ -201,7 +201,8 @@ func generate(chunk: int) -> Array:
 
 func _hay_ground(p: Vector3) -> bool:
 	var crop := fields.crop_at(p.x, p.z)
-	return (crop == Fields.HAY or crop == Fields.PASTURE) and route.terrain.yard_distance_smooth(p.x, p.z) > 15.0
+	return (crop == Fields.HAY or crop == Fields.PASTURE) and route.terrain.yard_distance_smooth(p.x, p.z) > 15.0 \
+		and route.terrain.woods_smooth(p.x, p.z) < CornField.WOODS_EDGE
 
 
 func _weighted(rng: RandomNumberGenerator, weights: Array) -> int:

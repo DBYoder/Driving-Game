@@ -191,7 +191,8 @@ storm; a cool night), glossy car paint with the sky in it, a brighter moon and t
 glow on the night sky. Each tree its own shape and color: fall colors at harvest, bare
 branches in winter, the pines green all year. A wet road in the storm, and the road's lines
 and the signs shining back in your headlights at night. Smoother asphalt up close,
-rippling creeks, and the streets in town wet in the rain too.
+rippling creeks, and the streets in town wet in the rain too. The woods have their own
+floor, and no corn grows among the trees.
 
 v0.9.8: the trees keep their distance: a yard's width from every wall, and no more
 trees growing through barns and houses.

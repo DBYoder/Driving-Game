@@ -49,7 +49,8 @@ brighter moon and the towns' glow on the night sky, each tree its own shape and 
 colors at harvest, bare branches in winter, the conifers staying green). The graphics
 loop's passes 3 and on (docs/GRAPHICS.md). A wet road in the storm, and road paint and signs
 that shine back in your headlights at night. Smoother asphalt up close, buildings that sit
-on the ground, rippling creeks, and the town's streets wet in the rain too.
+on the ground, rippling creeks, and the town's streets wet in the rain too. The woods have their floor (no
+crop rows or corn among the trees).
 
 **v0.9.8: room between the trees and the buildings.** Trees keep a yard's width (3 m) from
 every wall now, and their crowns a meter clear of it, so no more trees growing through

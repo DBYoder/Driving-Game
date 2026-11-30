@@ -468,16 +468,19 @@ def woods_cover(route: dict, trees: np.ndarray) -> np.ndarray:
     return out
 
 
-def write_woods(route: dict, trees: np.ndarray) -> None:
+WOODS_EDGE = 0.35  # more of the ground than this under the crowns is the woods (CornField.WOODS_EDGE)
+
+
+def write_yards(route: dict, structures: list[dict], trees: np.ndarray) -> None:
+    """yard_dist.bin and woods.bin."""
     woods = woods_cover(route, trees)
     woods.tofile(config.OUT_DIR / "woods.bin")
     print(f"woods: {(woods > 128).sum()} terrain vertices mostly under trees")
-
-
-def write_yards(route: dict, structures: list[dict]) -> None:
     yards = yard_distances(route, structures + landmark_footprints())
     yards[in_towns(route)] = 0  # all lawns in town: no crops
-    yards[along_streams(route)] = 0  # nor on the creeks' banks
+    # Nor on the creeks' banks: grass, or the woods' floor where they're wooded (a lawn's
+    # mown, so it's drawn over the woods' floor).
+    yards[along_streams(route) & (woods <= WOODS_EDGE * 255)] = 0
 
     yards.tofile(config.OUT_DIR / "yard_dist.bin")
     print(f"yards: {(yards < 30).sum()} terrain vertices within 30 m of a building")
@@ -561,8 +564,8 @@ def main():
         return
     if "--yards" in sys.argv:
         route = json.loads((out_dir / "route.json").read_text())
-        write_yards(route, json.loads((out_dir / "structures.json").read_text())["buildings"])
-        write_woods(route, np.fromfile(out_dir / "trees.bin", dtype="<f4").reshape(-1, 5))
+        write_yards(route, json.loads((out_dir / "structures.json").read_text())["buildings"],
+                    np.fromfile(out_dir / "trees.bin", dtype="<f4").reshape(-1, 5))
         return
     route = json.loads((out_dir / "route.json").read_text())
     o = route["origin"]
@@ -882,8 +885,7 @@ def write_structures(out_dir, structures: list[dict], arr: np.ndarray, route: di
         "buildings": structures,
     }, separators=(",", ":")))
     arr.astype("<f4").tofile(out_dir / "trees.bin")
-    write_yards(route, structures)
-    write_woods(route, arr)
+    write_yards(route, structures, arr)
     kinds = {k: sum(1 for s in structures if s["kind"] == k) for k in ("house", "barn", "shed", "bin")}
     print(f"buildings: {len(structures)} {kinds}")
     print(f"trees: {len(arr)}, {int(arr[:, 4].sum()) if len(arr) else 0} conifers")

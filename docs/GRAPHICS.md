@@ -91,8 +91,10 @@ Tested in this renderer:
 9. ~~Smoother asphalt up close~~ (pass 6).
 10. ~~Contact shading: the walls darker at their foot and under the eaves~~ (pass 6).
 11. ~~Water: muddy, rippling, the sky in it~~ (pass 6).
-12. The woods' floor: no crop rows under the trees, muddy creek banks (pass 7, baked).
-13. Shading baked into the models' vertex colors (pass 7).
+12. ~~The woods' floor: no crop rows under the trees~~ (pass 7, baked). Muddy creek banks are
+    left for later.
+13. ~~Shading baked into the models' vertex colors~~: the trees had it already, and the walls'
+    is per pixel (pass 6). See iteration 7.
 
 ## The loop
 
@@ -387,3 +389,51 @@ material.
 is one small mesh per bridge.
 
 **Test:** the water's shader and its freezing (`test_bridges`, `test_the_bridge_is_built`).
+
+### Iteration 7 (2026-11-30): the woods' floor, and no corn in the woods
+
+**What was wrong** (the review):
+- Under a woodlot or along a wooded creek, the ground was whatever field the grid put
+  there: soybean rows, stubble, hay swaths or a mown lawn.
+- The 3D corn grew right in among the trees.
+
+**What changed:**
+- **The woods, baked** (`tools/bake_lidar.py` `woods_cover`, written as `woods.bin` with
+  the yards by `--yards`):
+  - For each terrain vertex, the share of the ground around it (24 m across) that's under
+    the trees' crowns, as the game draws them.
+  - A lone tree in a field is a little shade (about 0.15); a woodlot is most of it (0.8 and
+    up).
+  - Highway 1 has 72,004 vertices mostly under trees, and Highway 22 has 59,814.
+- **The woods' floor** (`terrain.gdshader`, from the mesh's UV2, which was unused):
+  - It's drawn from a sixth under the crowns, and fully from a third. It's shaded: last
+    year's leaves, with the odd patch of grass, and snow a little shaded in winter.
+  - A yard's lawn is still drawn over it (it's mown, trees or not).
+  - The creeks' banks were all lawn. Now they're lawn only where they're open, and the
+    woods' floor where they're wooded.
+- **No corn in the woods:** `CornField.clearance` stops the corn (its clumps, its canopy and
+  its walls) where a third of the ground is under the trees (`WOODS_EDGE`). The hay bales
+  stay out too.
+
+**Item 13** (shading baked into the models): there was nothing left to bake.
+- The trees' crowns already shade themselves in their vertex colors: lighter on top,
+  darker underneath (`SceneryMeshes._crown`, `_blob`).
+- A building's wall is one quad from the ground to the eaves, so a vertex color can only
+  be a gradient up the whole wall. The contact shading pass 6 added is per pixel instead.
+
+**Shown:** `build/gfx/it6-after` and `it7-after`, compared in `it6-after-vs-it7-after/`.
+The creek under the Old Mans Creek bridge shows it best.
+
+**Cost:**
+- Drawing: none. The terrain already had a UV2 to fill, and its shader does a few more
+  instructions.
+- Data: `woods.bin` is a byte per terrain vertex (1.3 MB for Highway 1, 0.7 MB for
+  Highway 22), loaded with the terrain.
+
+**Tests:**
+- `test_the_woods_floor_is_where_the_crowns_are` (the bake).
+- `test_no_crops_in_the_woods`: a vertex deep in a woods has no corn and is drawn as the
+  woods' floor.
+
+**Left for later:** muddy creek banks. They need the distance to the water, which only the
+bridges' creek courses know.

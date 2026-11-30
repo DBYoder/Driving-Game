@@ -94,6 +94,31 @@ func test_no_crops_in_town() -> void:
 		check(CornField.clearance(route.terrain, p.x, p.z) < CornField.VERGE, "so no corn grows there")
 
 
+func test_no_crops_in_the_woods() -> void:
+	var t := route.terrain
+	check(t.woods.size() == t.heights.size(), "the woods are baked for every terrain vertex (woods.bin)")
+	# The first vertex well inside a woods, out of the yards (they're lawns anyway) and in
+	# the corn's reach of the road (255: past it).
+	var at := -1
+	for k in range(0, t.woods.size(), 7):
+		if t.woods[k] > 230 and t.yard_distance[k] > 60 and t.road_distance[k] > 60 and t.road_distance[k] < 200:
+			at = k
+			break
+	check(at >= 0, "there are woods along the route")
+	if at < 0:
+		return
+	var n := t.grid * t.grid
+	var tile := at / n
+	var row := (at % n) / t.grid
+	var col := at % t.grid
+	var x := t.coords[tile].x * t.size + col * t.step
+	var z := t.coords[tile].y * t.size + row * t.step
+	check(t.woods_smooth(x, z) > 0.85, "deep in the woods (%.2f)" % t.woods_smooth(x, z))
+	check(CornField.clearance(t, x, z) < CornField.VERGE, "so no corn grows there")
+	var uv2: PackedVector2Array = t.build_mesh(tile).surface_get_arrays(0)[Mesh.ARRAY_TEX_UV2]
+	check(uv2[row * t.grid + col].x > 0.85, "and the ground there's drawn as the woods' floor")
+
+
 func test_power_lines_follow_the_road() -> void:
 	var lines := PowerLines.new()
 	lines.setup(route, Streets.new(route))

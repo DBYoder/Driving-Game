@@ -16,6 +16,8 @@ extends Node3D
 const SPACING := 1.6  ## meters between clumps
 const VERGE := 26.0  ## corn starts this far from the road centerline, past the fence and a grass strip
 const YARD := 24.0  ## and this far from any building: farmyards and lawns
+const WOODS_EDGE := 0.35  ## and not where more of the ground than this is under the trees
+const WOODS_SLOPE := 40.0  ## (meters of clearance per share of woods, so the line's smooth)
 const CELLS_PER_BLOCK := 40
 const BLOCK := SPACING * CELLS_PER_BLOCK  ## meters per side of a square of clumps
 const BUILD_RADIUS := 120.0  ## blocks with any part this close to the car are built...
@@ -116,12 +118,14 @@ func standing_clumps_touching(c: Car) -> int:
 ## Meters from the road as far as the corn's concerned: it grows where this is VERGE or
 ## more. Near a building it's cut short so the corn stops YARD meters from it, which
 ## gives every farmstead a yard with walls of corn around it (CornCanopy builds its
-## walls on this line too).
+## walls on this line too); and it stops at the woods' edge (WOODS_EDGE of the ground
+## under the crowns, where the terrain draws the woods' floor).
 static func clearance(terrain: TerrainTiles, x: float, z: float) -> float:
 	var road := terrain.road_distance_smooth(x, z)
 	if road >= 255.0:
 		return road
-	return minf(road, VERGE + terrain.yard_distance_smooth(x, z) - YARD)
+	var woods := VERGE + (WOODS_EDGE - terrain.woods_smooth(x, z)) * WOODS_SLOPE
+	return minf(minf(road, VERGE + terrain.yard_distance_smooth(x, z) - YARD), woods)
 
 
 func _physics_process(delta: float) -> void:
