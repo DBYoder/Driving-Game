@@ -70,8 +70,10 @@ void fragment() {
 		col = g_gravel(gravel * 0.98, wp, px) * mix(0.93, 1.07, tracks);
 	}
 	col = on_road ? col : g_grass(verge * 0.97, wp, px);
+	float soaked = on_road && info.x < 0.5 ? g_soaked(wp) : 0.0;  // (wet: the paved streets)
+	col *= 1.0 - WET_DARK * soaked;
 	ALBEDO = col;
 	// (The sky's reflection, as the sun's fix needs to know it: shaders/sun.gdshaderinc.)
 	SPECULAR = 0.0;
-	EMISSION = g_emission(ALBEDO, world_pos, 1.0);
+	EMISSION = sun_encode(sun_decode(g_emission(ALBEDO, world_pos, 1.0)) + g_wet_shine(soaked, NORMAL, VIEW));
 }

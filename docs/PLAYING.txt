@@ -190,7 +190,8 @@ v0.9.9: snow on the lawns in winter, a color for each condition (a gray, washed-
 storm; a cool night), glossy car paint with the sky in it, a brighter moon and the towns'
 glow on the night sky. Each tree its own shape and color: fall colors at harvest, bare
 branches in winter, the pines green all year. A wet road in the storm, and the road's lines
-and the signs shining back in your headlights at night.
+and the signs shining back in your headlights at night. Smoother asphalt up close,
+rippling creeks, and the streets in town wet in the rain too.
 
 v0.9.8: the trees keep their distance: a yard's width from every wall, and no more
 trees growing through barns and houses.

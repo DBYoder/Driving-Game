@@ -25,7 +25,6 @@ uniform float gravel_half_width = 6.5;
 // Black ice (winter): 1 along the stations where it is, a texel per ICE_STEP meters.
 uniform sampler2D ice_mask : filter_linear, repeat_disable;
 uniform float ice_length = 1.0;  // meters the mask covers; 0 = no ice
-uniform float wet : hint_range(0.0, 1.0) = 0.0;  // rain on the road: darker, the sky's haze mirrored in it
 
 varying float lateral;
 varying float station;
@@ -129,16 +128,13 @@ void fragment() {
 	ice *= 1.0 - smoothstep(paved_half_width - 0.3, paved_half_width + 0.3, a);
 	col = mix(col, vec3(0.10, 0.12, 0.15), ice * 0.65);
 	// Wet: darker, in patches where the water lies (the paved part; the gravel soaks it up).
-	float soaked = wet * (1.0 - smoothstep(paved_half_width, paved_half_width + 0.4, a))
-		* (0.6 + 0.4 * g_noise(wp / 6.0)) * (1.0 - ice);
-	col *= 1.0 - 0.32 * soaked;
+	float soaked = g_soaked(wp) * (1.0 - smoothstep(paved_half_width, paved_half_width + 0.4, a)) * (1.0 - ice);
+	col *= 1.0 - WET_DARK * soaked;
 	ALBEDO = col;
 	retro = max(center_lines, edge_line) * (1.0 - ice);
 	// (The sky's reflection, as the sun's fix needs to know it: shaders/sun.gdshaderinc. Ice
 	// keeps the renderer's own: it's a mirror.)
 	ROUGHNESS = mix(1.0, 0.12, ice);
 	SPECULAR = 0.9 * ice;
-	// (Wet, the haze mirrored in the water at a glancing look: the road ahead shines.)
-	float glance = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 5.0);
-	EMISSION = sun_encode(sun_decode(g_emission(ALBEDO, world_pos, 1.0 - ice)) + haze_color * glance * soaked * 0.7);
+	EMISSION = sun_encode(sun_decode(g_emission(ALBEDO, world_pos, 1.0 - ice)) + g_wet_shine(soaked, NORMAL, VIEW));
 }

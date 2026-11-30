@@ -9,6 +9,7 @@
 // m: g_pixel(world position), once per fragment.
 
 global uniform float ground_detail;  // 0: only the broad patches (Low), 1: all of it
+global uniform float ground_wet;  // rain on the paving, 0-1 (Condition.rain)
 // At night, the lamps and headlights nearest the camera (NightLamps): a column each, rows
 // (position, reach), (light, 0 for a lamp / 1 for headlights), (headlights' direction,
 // spread, length).
@@ -76,10 +77,11 @@ vec3 g_grass(vec3 base, vec2 p, float px) {
 	return c * (1.0 + shade);
 }
 
-// Asphalt: a fine grain up close, and broad patches where it's newer or older.
+// Asphalt: a fine grain up close (smooth noise: hashed squares read as tiles at a low
+// look), and broad patches where it's newer or older.
 vec3 g_asphalt(vec3 base, vec2 p, float px) {
 	float broad = g_noise(p / 9.0 + 2.3);
-	float grain = g_hash(floor(p * 9.0)) + g_hash(floor(p * 9.0) + 17.0) - 1.0;
+	float grain = (g_noise(p * 9.0) + g_noise(p * 23.0 + 17.0) - 1.0) * 1.3;
 	return base * (1.0 + (broad - 0.5) * 0.14 + grain * 0.10 * g_fine(0.11, px));
 }
 
@@ -133,4 +135,17 @@ vec3 g_lamps(vec3 world) {
 vec3 g_emission(vec3 albedo, vec3 world, float sheen) {
 	vec3 lamps = night_lamp_count > 0 ? sun_decode(albedo) * g_lamps(world) : vec3(0.0);
 	return sun_encode(sky_sheen * sheen + lamps);
+}
+
+// Rain on paving: how soaked it is at `p`, in patches where the water lies (0: dry). A
+// soaked surface is darker (times 1 - WET_DARK * soaked)...
+const float WET_DARK = 0.32;
+float g_soaked(vec2 p) {
+	return ground_wet * (0.6 + 0.4 * g_noise(p / 6.0));
+}
+
+// ...and mirrors the haze at a glancing look, so the paving ahead shines: added to the
+// EMISSION (linear: before sun_encode).
+vec3 g_wet_shine(float soaked, vec3 normal, vec3 view) {
+	return haze_color * pow(1.0 - clamp(dot(normal, view), 0.0, 1.0), 5.0) * soaked * 0.7;
 }

@@ -195,7 +195,6 @@ func apply_condition(c: Condition) -> void:
 	_road_material.set_shader_parameter("asphalt", c.asphalt)
 	_road_material.set_shader_parameter("gravel", c.gravel)
 	_road_material.set_shader_parameter("verge", c.road_verge)
-	_road_material.set_shader_parameter("wet", c.rain)
 	for pair: Array in [["asphalt", c.asphalt], ["gravel", c.gravel], ["verge", c.road_verge]]:
 		_street_material.set_shader_parameter(pair[0], pair[1])
 	if fields.harvested != c.harvested:

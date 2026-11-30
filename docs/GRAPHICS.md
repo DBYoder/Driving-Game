@@ -88,9 +88,9 @@ Tested in this renderer:
 6. ~~Bare winter trees, with snow on the conifers~~ (pass 4).
 7. ~~A wet road in the storm~~ (pass 5).
 8. ~~Road paint and signs that shine in the headlights~~ (pass 5).
-9. Smoother asphalt up close (pass 6).
-10. Contact shading: the ground darker right around buildings (pass 6).
-11. Water: muddy, rippling, the sky in it (pass 6).
+9. ~~Smoother asphalt up close~~ (pass 6).
+10. ~~Contact shading: the walls darker at their foot and under the eaves~~ (pass 6).
+11. ~~Water: muddy, rippling, the sky in it~~ (pass 6).
 12. The woods' floor: no crop rows under the trees, muddy creek banks (pass 7, baked).
 13. Shading baked into the models' vertex colors (pass 7).
 
@@ -349,3 +349,41 @@ material.
 
 **Test:** the sign faces are reflective and the posts aren't (`test_routes`,
 `test_highway_22_starts_in_the_4_way_stop_pointed_west`).
+
+### Iteration 6 (2026-11-30): asphalt up close, walls on the ground, water, all the paving wet
+
+**What was wrong:**
+- From the review:
+  - Up close the asphalt was a checkerboard: its grain was hashed squares 11 cm across,
+    which read as tiles at a low look.
+  - The buildings floated: a wall was as light at the ground as up under the eaves.
+  - The creeks were a flat gray strip.
+- Seen in pass 5's storm: only the highway got wet. The town's streets, the 4-way stop's
+  concrete and the parking lots stayed dry under the rain.
+
+**What changed:**
+- **The asphalt's grain** (`g_asphalt` in `ground.gdshaderinc`) is two layers of smooth
+  noise, and so is the concrete's at the junction.
+- **Contact shading** (`scenery.gdshader`), worked out per pixel:
+  - The walls are darker at the foot, to 0.64 at the ground and full by 1.5 m. It's by the
+    meter, so a barn and a shed get the same foot.
+  - They're also a little darker just under the eaves.
+  - A wall is one quad from the ground to the eaves, so the old vertex shade was a gradient
+    up the whole wall, not a foot.
+- **Water** (`water.gdshader`, on the creeks under the bridges):
+  - Muddy, with two layers of ripples drifting their own ways.
+  - Smooth enough to mirror the sky at a glancing look; looking down, you see the water's
+    own color.
+  - Frozen over in winter.
+- **All the paving wet** in the rain:
+  - One global, `ground_wet` (`Condition.rain`), and two helpers in `ground.gdshaderinc`:
+    `g_soaked` (where the water lies) and `g_wet_shine` (the haze mirrored in it).
+  - Used by the road (in place of pass 5's own uniform), the streets, the junction's
+    concrete and the lots.
+
+**Shown:** `build/gfx/it5-after` and `it6-after`, compared in `it5-after-vs-it6-after/`.
+
+**Cost:** none. A few more instructions in shaders that were already drawing; the water's
+is one small mesh per bridge.
+
+**Test:** the water's shader and its freezing (`test_bridges`, `test_the_bridge_is_built`).

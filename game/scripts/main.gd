@@ -718,6 +718,7 @@ func _apply_light() -> void:
 	RenderingServer.global_shader_parameter_set("haze_color", Vector3(haze.r, haze.g, haze.b))
 	RenderingServer.global_shader_parameter_set("haze_range", Vector2(condition.fog_begin, condition.fog_end))
 	RenderingServer.global_shader_parameter_set("sky_sheen", condition.sky_sheen)
+	RenderingServer.global_shader_parameter_set("ground_wet", condition.rain)
 	if light.shadows:
 		sun.shadow_opacity = condition.shadow
 		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if Settings.shadow_splits() >= 4 \

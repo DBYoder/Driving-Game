@@ -34,7 +34,7 @@ uniform bool fitted = false;  // Scenery's instances: walls and roofs fitted to 
 const float TWO_STORY_M = 4.4;  // eaves this high: a two-story house's windows and door
 
 varying float up;
-varying float shade;
+varying vec2 wall;  // a wall's meters up from the ground and down from the eaves (99: not a wall)
 varying float tree_hash;  // a tree's own number, from where it stands (0 for anything else)
 varying float evergreen;  // a conifer (Scenery marks its instances: custom red 0)
 varying vec3 crown;  // where in its crown a leaf face is (model space, from the crown's middle)
@@ -50,7 +50,7 @@ float h01(vec2 p) {
 }
 
 void vertex() {
-	shade = 1.0;
+	wall = vec2(99.0);
 	if (fitted) {
 		vec3 scale = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
 		float ea = INSTANCE_CUSTOM.a;
@@ -88,9 +88,10 @@ void vertex() {
 			COLOR.rgb = vec3(UV2.x, UV2.y, UV.y);
 		}
 		NORMAL = normalize(NORMAL / (scale * scale));
-		// A little darker down by the ground (the walls; trees shade themselves).
+		// Where on the wall (the walls; trees shade themselves): fragment() darkens it down by
+		// the ground and up under the eaves, where less of the sky's light reaches it.
 		if (part == 0.0 && COLOR.a < 0.1) {
-			shade = mix(0.8, 1.0, clamp(VERTEX.y / e * 1.5, 0.0, 1.0));
+			wall = vec2(VERTEX.y, e - VERTEX.y) * scale.y;
 		}
 	}
 	// A tree's leaves (vertex alpha 1): each crown its own shape, taller or shorter and more
@@ -119,7 +120,8 @@ void vertex() {
 
 void fragment() {
 	sun_dist = length(VERTEX);
-	vec3 base = COLOR.rgb * shade;
+	float contact = mix(0.64, 1.0, smoothstep(0.1, 1.5, wall.x)) * mix(0.84, 1.0, smoothstep(0.05, 0.7, wall.y));
+	vec3 base = COLOR.rgb * contact;
 	float a = COLOR.a;
 	float leafy = step(0.83, a);
 	float lamp = step(0.5, a) * (1.0 - leafy);
