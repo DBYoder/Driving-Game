@@ -1,7 +1,7 @@
 # Graphics: the work list for the next session
 
 Written at the end of iteration 21 (2026-12-01), to be handed to another model or person
-and read cold. **Done since:** A1 (iteration 22), B1 and B2 (iteration 23), B3 (24), B4 (25), B5 (26), B6's silos (27); each item says so
+and read cold. **Done since:** A1 (iteration 22), B1 and B2 (iteration 23), B3 (24), B4 (25), B5 (26), B6's silos (27), B7 (28); each item says so
 where it stands. **`docs/GRAPHICS.md`** is the history (the plan, the loop, a log of every
 iteration and why). This is what's left, in the order to do it, with enough to start each
 item without asking. Where an item needs the owner to decide, it says so: ask, don't guess.
@@ -234,7 +234,8 @@ kind (a model; add it to `Scenery.KINDS`, which is one more multimesh per block:
 calls) or, cheaper, pick the dome and the stave siding in the shader by the bin's proportions
 (height over width above about 3 means a silo), no new kind.
 
-**B7. Quonset huts.** *M.* Round-roofed sheds. Pick some low machine sheds by rule (like
+**B7. Quonset huts.** *M.* **Done (iteration 28),** at +1.9% triangles on High (none measurable on
+Low or Medium); a Quonset model of its own would make it free but for a draw call where one stands (C4). Round-roofed sheds. Pick some low machine sheds by rule (like
 `Scenery.hipped` picks hips: kind, size, a hash of the position), draw the roof as a half
 cylinder: in `scenery.gdshader`'s `vertex()` the roof's vertices are already moved by
 `y = ...` per kind of roof (the steel-barn gable is a good example: it straightens the

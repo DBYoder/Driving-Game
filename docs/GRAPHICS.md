@@ -1175,3 +1175,32 @@ silo's vertices. A bin's roof has 14 more triangles (a quad where there was a tr
 
 **Tests:** `test_silos_are_silos_not_tall_bins` (the ring's on the cone's line, the shader and model
 agree, both routes have silos) and `test_the_game_reads_silos_as_the_bake_does` (Python).
+
+### Iteration 28 (2026-12-01): Quonsets
+
+Item B7. **What was wrong:** every shed had a pitched roof; the round-roofed Quonset, common on
+Iowa farms, wasn't there.
+
+**What changed:**
+- `Scenery.quonset` picks about one in seven of the sheds that could be one: 8 to 18 m across, no
+  longer than 36 m (longer is a hog barn's shape) and gable-roofed; 5 on Highway 1, 9 on Highway 22.
+  Flagged +32 on the instance's eaves value.
+- A shed's near model has a point part way down each slope of its gable (`SceneryMeshes.SHED_GABLE`),
+  in line with it, so every other shed looks as it did; `scenery.gdshader` lifts it onto an arch for
+  a Quonset (the roof round from the eaves over the top, the gable ends and barge boards with it), lit
+  as an arch, not as two slopes. The far model keeps its plain gable.
+- Pinned: `quonset-mile-4` (Highway 1, by the pinned silo) and `quonset-near-kalona` (Highway 22).
+
+**Cost, as measured, and a choice to make:** the first try put three points down each slope of every
+shed's near and far models: the benchmark's triangles a frame went up 3.4% at High and 4% at Medium,
+and Medium ran slower in all three pairs. A thousand sheds are in view at a time, nearly all far off,
+for 14 Quonsets. With one point, near models only: Low 134k triangles a frame both ways, Medium 300k
+against 301k (three pairs, frame times either way round), High 506k against 515k (+1.9%: near models
+reach 800 m there and four shadow splits draw them again), frame times the same. Draw calls unchanged.
+The way to make it free everywhere but at a Quonset is a model of its own: one more draw call (and its
+shadow's) in the blocks that have one. That's item C4's call for the owner, so it's written down, not
+done.
+
+**Tests:** `test_some_sheds_are_quonsets` (the profile's in line with the gable; only sheds, never a
+hog barn's length, picked by `Scenery.quonset`, a share of the ones that could be; the shader reads the
+flag); `test_steel_barns_have_plain_gables` allows the Quonset's own flag.

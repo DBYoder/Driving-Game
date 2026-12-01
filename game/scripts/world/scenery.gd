@@ -44,6 +44,9 @@ const MIN_WALL_M := 2.2
 const HIP_ONE_STORY := 0.4  ## of the one-story houses, this share have hip roofs...
 const HIP_TWO_STORY := 0.12  ## ...of the two-story ones, this...
 const HIP_SQUARE := 0.3  ## ...and this more, if the house is near square
+const QUONSET := 0.15  ## of the sheds that could be (QUONSET_SPAN wide, no longer than QUONSET_MAX), this share are Quonsets
+const QUONSET_SPAN := Vector2(8.0, 18.0)
+const QUONSET_MAX := 36.0  ## (longer, it's a hog barn's shape: scenery.gdshader HOG_BARN_M)
 ## Roofs a building has no photo of: dark shingles on houses; steel, mostly, on the rest.
 const HOUSE_ROOFS: Array[Color] = [Color(0.27, 0.26, 0.26), Color(0.22, 0.21, 0.22), Color(0.33, 0.27, 0.22),
 	Color(0.30, 0.31, 0.33), Color(0.24, 0.30, 0.26)]
@@ -437,7 +440,17 @@ func _roof(b: Dictionary, kind: String, i: int, below: float, height: float) -> 
 		color.a += 8.0  # a hip roof (the shader slopes the gable ends back)
 	elif kind == "barn" and shape == "gable" and steel_barn(_building_color(kind, i)):
 		color.a += 16.0  # a plain gable, not a gambrel (the shader straightens the roof)
+	elif kind == "shed" and shape == "gable" and quonset(b, i):
+		color.a += 32.0  # a round roof (the shader bends the gable into an arch)
 	return color
+
+
+## Is this shed a Quonset, its roof an arch? Picked per shed, among the ones the right size
+## (the lidar could tell, but only from the point clouds).
+static func quonset(b: Dictionary, seed: int) -> bool:
+	var span := minf(float(b.length), float(b.width))
+	var long := maxf(float(b.length), float(b.width))
+	return span >= QUONSET_SPAN.x and span <= QUONSET_SPAN.y and long <= QUONSET_MAX and _hash(seed * 43 + 11) < QUONSET
 
 
 ## A barn painted white or gray is a machine-built steel one: a plain gable roof, not

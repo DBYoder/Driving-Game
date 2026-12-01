@@ -5,7 +5,8 @@
 // Per instance: COLOR tints the walls (it's already multiplied into the vertex colors);
 // INSTANCE_CUSTOM is the roof's color (rgb) and the eaves' share of the height (a; plus 8
 // for a house's hip roof: its gable ends sloped back to the ridge, which ends short; plus
-// 16 for a steel barn's plain gable: its gambrel straightened): a
+// 16 for a steel barn's plain gable: its gambrel straightened; plus 32 for a Quonset: a
+// shed's gable bent into an arch): a
 // model's walls (y 0 to 1) are fitted under the eaves, its roof (1 to 2) between them and
 // the ridge. Plus 2 for a roof sloping one way, up to the +z side (a lean-to, or half a
 // gable roof the lidar cut along its ridge), 4 up to the -z side: the ridge is moved to
@@ -142,6 +143,8 @@ void vertex() {
 	if (fitted) {
 		vec3 scale = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
 		float ea = INSTANCE_CUSTOM.a;
+		float quonset = step(31.0, ea);
+		ea -= 32.0 * quonset;
 		float plain = step(15.0, ea);
 		ea -= 16.0 * plain;
 		float hip = step(7.0, ea);
@@ -204,6 +207,12 @@ void vertex() {
 			float gambrel = az > 0.37 ? 1.0 + (0.5 - az) / 0.13 * 0.6 : 1.6 + (0.37 - az) / 0.37 * 0.4;
 			y += (1.0 + (0.5 - az) * 2.0) - gambrel;
 		}
+		if (quonset > 0.5 && roofy) {
+			// A Quonset: the shed's gable (SceneryMeshes.SHED_GABLE: points along each slope)
+			// bent out into an arch from the eaves, round over the top; the ends with it.
+			float az = min(abs(VERTEX.z), 0.5);
+			y += sqrt(max(1.0 - 4.0 * az * az, 0.0)) - (0.5 - az) * 2.0;
+		}
 		float side = sign(NORMAL.z);
 		VERTEX.y = roofy ? e + (y - 1.0) * (1.0 - e) : y * e;
 		if (roofy) {  // each side of the ridge squeezed or stretched to meet it where it is
@@ -220,6 +229,10 @@ void vertex() {
 		if (part == 1.0) {
 			COLOR.rgb = INSTANCE_CUSTOM.rgb * UV.y;
 			vec2 slope = plain > 0.5 ? vec2(0.5, 1.0) : UV2;  // (run, rise: a gable's)
+			if (quonset > 0.5) {  // (the arch's, where this vertex is on it: smooth over the top)
+				float az = min(abs(VERTEX.z), 0.5);
+				slope = vec2(sqrt(max(1.0 - 4.0 * az * az, 0.0)), 4.0 * az);
+			}
 			NORMAL = vec3(0.0, slope.x * (1.0 - 2.0 * ridge * side), side * slope.y * (1.0 - e));
 		} else if (part >= 2.0) {
 			COLOR.rgb = vec3(UV2.x, UV2.y, UV.y);

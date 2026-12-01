@@ -71,6 +71,10 @@ const SHED_TRIM := Color(0.86, 0.86, 0.85)
 ## Roof profiles, from the eaves on the +z side up to the ridge (z, y).
 const GABLE: Array[Vector2] = [Vector2(0.5, 1.0), Vector2(0.0, 2.0)]
 const GAMBREL: Array[Vector2] = [Vector2(0.5, 1.0), Vector2(0.37, 1.6), Vector2(0.0, 2.0)]  ## (scenery.gdshader straightens it for a steel barn)
+## A shed's gable, with a point part way along each slope in line with it: scenery.gdshader
+## bends them into an arch for a Quonset. (One point, and only up close: every shed carries
+## it, and there are a thousand sheds in view, most of them far off.)
+const SHED_GABLE: Array[Vector2] = [Vector2(0.5, 1.0), Vector2(0.3, 1.4), Vector2(0.0, 2.0)]
 
 
 static var _siding := 0.0  ## the walls' siding in the model being built
@@ -191,7 +195,7 @@ static func _barn(st: SurfaceTool, lod: int) -> void:
 ## side, an overhead door in the end, a walk door.
 static func _shed(st: SurfaceTool, lod: int) -> void:
 	_walls(st)
-	_roof(st, GABLE, 0.02, 0.015, lod == 0, SHED_TRIM)
+	_roof(st, SHED_GABLE if lod == 0 else GABLE, 0.02, 0.015, lod == 0, SHED_TRIM)
 	_part(st, WALLS)
 	_patch(st, Vector3(-0.05, 0.42, 0.5), Vector2(0.32, 0.84), Vector3(0, 0, 1), Color(0.8, 0.8, 0.8, 0.0))
 	if lod != 0:

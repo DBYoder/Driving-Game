@@ -31,6 +31,7 @@
    {"name": "barn-one-slope-mile-3", "building_at": [-1134.5, 4652.5]},
    {"name": "house-strip-75m", "building_at": [-1167.3, 5595.9]},
    {"name": "silo-read-as-shed", "building_at": [-1185.5, 6360.5]},
+   {"name": "quonset-mile-4", "building_at": [-1178.5, 6403.5]},
    {"name": "house-one-slope-mile-1", "building_at": [-1093.5, 1805.0]},
    {"name": "shed-one-slope-40m", "building_at": [7293.5, -3723.0]},
    {"name": "house-one-slope-strip", "building_at": [7375.0, -3881.5]},
@@ -64,7 +65,8 @@
    {"name": "shed-strip-116m", "building_at": [3704.0, -1231.0]},
    {"name": "house-strip-44m", "building_at": [-6343.7, 1152.5]},
    {"name": "trees-at-farmhouse-mile-1", "building_at": [2914.57, -1104.55]},
-   {"name": "trees-at-farmhouse-mile-2", "building_at": [2434.5, -1126.5]}
+   {"name": "trees-at-farmhouse-mile-2", "building_at": [2434.5, -1126.5]},
+   {"name": "quonset-near-kalona", "building_at": [-4858.0, 1072.5]}
   ]
  }
 }
