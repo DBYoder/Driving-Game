@@ -300,3 +300,148 @@ def tree_crowding(buildings: list[dict], trees) -> dict[int, list[tuple[str, flo
             if int(j) not in out or bad[1] > out[int(j)][1]:
                 out[int(j)] = bad
     return {j: [v] for j, v in out.items()}
+
+
+# Buildings beside each other, as farmsteads and towns are built: none touching another or
+# into it, and room between them (to walk round a house, to drive a tractor between a barn
+# and a shed). The exceptions are built that way: a lean-to's high side against the wall
+# it's built onto (shapes.built_onto), a row of stores in town sharing their side walls,
+# and a co-op's bins and elevator, joined by their legs and conveyors.
+GAP = 4.0               # m between two farm buildings' walls at least
+HOUSE_GAP = 3.0         # a house and whatever's beside it (a town's side yards; a garage)
+BIN_GAP = 1.0           # two bins in a row
+BIN_YARD_GAP = 2.0      # a bin and a shed or a barn (the dryer and the auger run between)
+TOWER_GAP = 0.5         # a co-op's bins and its elevator
+ALIGNED = math.radians(4.0)  # (walls this near parallel: a row of stores, a piece cut back)
+OVERLAP_SLACK = 0.5     # m² of overlap that's only the rounding
+MIN_SIDE = 3.0          # a building cut back keeps at least this much of each side...
+KEEP_AREA = 0.6         # ...and this share of its footprint (a big one, rather than left out,
+KEEP_BIG = 0.35         # this share, if it's at least BIG_M2)
+BIG_M2 = 100.0
+
+
+def footprint_poly(b: dict):
+    import shapely
+    return shapely.Polygon(corners(b))
+
+
+def aligned(a: dict, b: dict) -> bool:
+    d = abs(a["yaw"] - b["yaw"]) % (math.pi / 2)
+    return min(d, math.pi / 2 - d) < ALIGNED
+
+
+def attached(a: dict, b: dict) -> bool:
+    """Is one built onto the other (a lean-to against a taller wall)?"""
+    return (a.get("roof") == "lean" and built_onto(a, [b])) or (b.get("roof") == "lean" and built_onto(b, [a]))
+
+
+def building_gap(a: dict, b: dict) -> float:
+    """How far apart two buildings' walls are built at least (0: they may touch)."""
+    kinds = {a["kind"], b["kind"]}
+    if attached(a, b) or kinds == {"store"}:  # (a town's shops share their side walls)
+        return 0.0
+    if kinds <= {"bin", "elevator"}:
+        return BIN_GAP if kinds == {"bin"} else TOWER_GAP
+    if "house" in kinds:
+        return HOUSE_GAP
+    return BIN_YARD_GAP if "bin" in kinds else GAP
+
+
+def spacing(a: dict, b: dict, pa=None, pb=None) -> tuple[float, float, float]:
+    """(the gap between their walls, the area they overlap, the gap they need)."""
+    pa = pa if pa is not None else footprint_poly(a)
+    pb = pb if pb is not None else footprint_poly(b)
+    inter = pa.intersection(pb).area if pa.intersects(pb) else 0.0
+    return (0.0 if inter > 0.0 else pa.distance(pb)), inter, building_gap(a, b)
+
+
+def crowds(gap: float, overlap: float, need: float) -> bool:
+    return overlap > OVERLAP_SLACK or gap < need - 0.05
+
+
+def building_crowding(buildings: list[dict], near: list[list[int]] | None = None) -> dict[int, list[tuple[str, float]]]:
+    """For each building too close to another: [("building into it", "touching another" or
+    "building too close", how bad)], the worst, on the smaller of each pair."""
+    polys = [footprint_poly(b) for b in buildings]
+    near = near if near is not None else neighbors(buildings, 150.0)
+    out: dict[int, tuple[str, float]] = {}
+    for i, a in enumerate(buildings):
+        for j in near[i]:
+            if j <= i or not polys[i].dwithin(polys[j], GAP):
+                continue
+            gap, overlap, need = spacing(a, buildings[j], polys[i], polys[j])
+            if not crowds(gap, overlap, need):
+                continue
+            small = i if polys[i].area <= polys[j].area else j
+            if overlap > OVERLAP_SLACK:
+                bad = ("building into it", 2.0 + overlap / max(polys[small].area, 1.0))
+            elif gap < 0.3:
+                bad = ("touching another", 1.5)
+            else:
+                bad = ("building too close", 1.0 + (need - gap) / need)
+            if small not in out or bad[1] > out[small][1]:
+                out[small] = bad
+    return {k: [v] for k, v in out.items()}
+
+
+def keep_pitch(b: dict) -> dict:
+    """No steeper than it's built (MAX_PITCH), after its width changes."""
+    roof = b.get("roof", "gable")
+    if roof in MAX_PITCH and pitch(b) > MAX_PITCH[roof] + PITCH_SLACK:
+        run = b["width"] if roof == "lean" else b["width"] / 2
+        b["eave"] = min(max(math.ceil((b["height"] - MAX_PITCH[roof] * run) * 100.0) / 100.0, MIN_EAVE), b["height"])
+    return b
+
+
+def cut_back(b: dict, o: dict, need: float, keep: float = KEEP_AREA) -> dict | None:
+    """`b` with its wall facing `o` brought in until they're `need` m apart (the far walls
+    stay where the lidar has them), along whichever of its sides that takes least; None if
+    that would leave a side shorter than MIN_SIDE or less than `keep` of it (or it's a
+    bin: round)."""
+    if b["kind"] == "bin":
+        return None
+    (ax, az), (cx, cz) = axes(b)
+    us = [(x - b["x"]) * ax + (z - b["z"]) * az for x, z in corners(o)]
+    vs = [(x - b["x"]) * cx + (z - b["z"]) * cz for x, z in corners(o)]
+    best = None
+    for key, lo, hi, half, (dx, dz) in (("length", min(us), max(us), b["length"] / 2, (ax, az)),
+                                         ("width", min(vs), max(vs), b["width"] / 2, (cx, cz))):
+        if (lo + hi) / 2 >= 0.0:  # o's on this side: our wall there comes back to lo - need
+            cut, side = half - (lo - need), 1.0
+        else:
+            cut, side = (hi + need) + half, -1.0
+        if cut <= 0.0 or 2 * half - cut < MIN_SIDE:
+            continue
+        if best is None or cut < best[1]:
+            best = (key, cut, side, dx, dz)
+    if best is None:
+        return None
+    key, cut, side, dx, dz = best
+    out = dict(b)
+    out[key] = round(b[key] - cut, 2)
+    out["x"] = round(b["x"] - dx * side * cut / 2, 2)
+    out["z"] = round(b["z"] - dz * side * cut / 2, 2)
+    if out["length"] * out["width"] < keep * b["length"] * b["width"] or is_sliver(out) or tower_kind(out):
+        return None  # (too little left, or what's left reads as a strip or a tower)
+    return keep_pitch(out)
+
+
+def push_away(b: dict, o: dict, need: float, most: float, step: float = 0.5) -> dict | None:
+    """`b` moved straight out from `o`, a little at a time, till they're `need` m apart;
+    None if that's more than `most` m."""
+    po = footprint_poly(o)
+    moved = 0.0
+    out = dict(b)
+    while moved <= most:
+        pb = footprint_poly(out)
+        gap, overlap, _ = spacing(out, o, pb, po)
+        if not crowds(gap, overlap, need):
+            return out
+        near = po.exterior.interpolate(po.exterior.project(pb.centroid)) if not po.contains(pb.centroid) else po.centroid
+        dx, dz = pb.centroid.x - near.x, pb.centroid.y - near.y
+        d = math.hypot(dx, dz)
+        if d < 1e-6:
+            dx, dz, d = b["x"] - o["x"] + 1e-3, b["z"] - o["z"], math.hypot(b["x"] - o["x"] + 1e-3, b["z"] - o["z"])
+        out = dict(out, x=round(out["x"] + dx / d * step, 2), z=round(out["z"] + dz / d * step, 2))
+        moved += step
+    return None

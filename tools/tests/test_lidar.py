@@ -362,6 +362,34 @@ def test_trees_keep_a_yards_width_from_the_buildings(tmp_path, monkeypatch):
     assert abs(shade[2] - 24.0) < 0.01 and shapely.Point(shade[0], shade[1]).distance(polys[1]) >= shapes.TRUNK_GAP - 0.01
 
 
+def test_buildings_are_given_room_in_the_bake(tmp_path, monkeypatch):
+    import json
+    import config
+    monkeypatch.setattr(config, "OUT_DIR", tmp_path)
+    (tmp_path / "landmarks.json").write_text(json.dumps({"landmarks": []}))
+    def b(**kw):
+        out = {"x": 0.0, "z": 0.0, "length": 14.0, "width": 9.0, "yaw": 0.0, "height": 7.0, "eave": 4.5,
+               "roof": "gable", "kind": "house"}
+        out.update(kw)
+        return out
+    farm = [
+        b(),                                                                     # the farmhouse
+        b(x=10.0, length=6.0, width=6.0, height=4.0, eave=2.6, kind="shed"),     # its garage, against its end wall
+        b(x=100.0, length=24.0, width=14.0, height=10.0, eave=4.0, kind="barn"),  # the barn...
+        b(x=120.0, length=20.0, width=10.0, height=5.0, eave=3.0, kind="shed"),  # ...and a shed run into it
+        b(x=100.0, z=9.5, length=16.0, width=5.0, height=4.0, eave=2.4, roof="lean", high=-1, kind="shed"),  # a lean-to on it
+    ]
+    out, _ = bl.tidy(farm, np.zeros((0, 5), dtype="<f4"), tmp_path, np.array([[5000.0, -5000.0], [5000.0, 5000.0]]))
+    assert len(out) == 5, "all of them kept: cut back or moved, not left out"
+    assert shapes.building_crowding(out) == {}, "none into another or too close"
+    barn = [o for o in out if o["kind"] == "barn"][0]
+    assert (barn["x"], barn["length"]) == (100.0, 24.0), "the biggest stays where it is"
+    lean = [o for o in out if o.get("roof") == "lean"][0]
+    assert shapes.built_onto(lean, [barn]), "the lean-to's still built onto the barn"
+    again, _ = bl.tidy(out, np.zeros((0, 5), dtype="<f4"), tmp_path, np.array([[5000.0, -5000.0], [5000.0, 5000.0]]))
+    assert again == out, "and tidying again changes nothing"
+
+
 def test_a_tree_is_not_moved_onto_a_parking_lot(tmp_path, monkeypatch):
     import json
     import config

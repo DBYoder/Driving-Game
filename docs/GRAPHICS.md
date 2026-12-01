@@ -22,6 +22,8 @@ item names where the fix lives. Done items move to the log.
    - A row of buildings becomes one 75 m "house".
 
    Fix: `tools/buildings.py`, called from the bake's `tidy()`.
+- ~~**Room between the buildings.**~~ Done in iteration 12 (the owner: "some buildings
+  collide... buildings should not touch, and should also have logical separation").
 2. **Roof forms.** *Iteration 11: hip roofs on some houses.* Barns have a gambrel and everything else a gable. Add hip roofs on some
    houses, round-roofed quonsets, and low hog barns with curtain sides and a ridge vent.
    Give a gable to the plainer barns (machine-built ones aren't gambrels). Pick by kind,
@@ -584,3 +586,68 @@ roof, and so does a foursquare (the square two-story farmhouse).
 - a hip roof keeps its own eaves;
 - the gable ends are marked;
 - the shader's overhangs are the model's.
+
+### Iteration 12 (2026-12-01): room between the buildings
+
+**What was wrong** (the owner: "there are some buildings that collide as well. Buildings
+should not touch, and should also have logical separation as some are grouped closer
+together than buildings normally are"):
+- **How it happens:** the lidar's roof patches are cut into rectangles. A house with its
+  garage, a barn with its sheds, or a row of hog barns comes out as boxes jammed
+  together, each with its own roof and color.
+- **The fit:** the rectangles fit loosely, so neighbors overlap a little or stand a meter
+  apart where the real ones have a yard between them.
+- **The audit:** it now counts these (`buildings.building_crowding`). Highway 1 had 1,122
+  buildings crowded:
+  - 53 into another;
+  - 617 touching another;
+  - 452 closer than buildings are built.
+
+**The rule** (`tools/buildings.py` `building_gap`):
+
+| Between | Gap |
+|---|---|
+| Farm buildings | 4 m between their walls (room to drive a tractor between) |
+| A house and anything | 3 m (a town's side yards, a farmhouse and its garage) |
+| A bin and a shed or a barn | 2 m |
+| Two bins | 1 m |
+| A co-op's bins and its elevator | 0.5 m |
+
+Built to touch, and still never overlapping:
+- a lean-to's high side against the wall it's built onto (`built_onto`);
+- a town's shops, which share their side walls.
+
+**The fix** (the bake's `tidy()`, re-applied to both routes with `--tidy`):
+- Biggest first: the big buildings stay where the lidar has them.
+- A smaller one crowding a bigger one is cut back from it: its near wall comes in until
+  they're far enough apart, and its far walls stay where the lidar has them. That's only
+  if each side keeps 3 m and the building keeps 60% of its footprint, and it doesn't
+  leave a strip or a tower.
+- Otherwise it's moved straight out from the bigger one, 6 m at most. It's not moved onto
+  a street, a lot or a landmark, nor nearer the road, and a lean-to stays built onto its
+  wall.
+- Otherwise a big one (100 m² and up) is cut back further, to 35% of its footprint.
+- Otherwise it's left out.
+- Tidying twice changes nothing.
+
+| Route | Cut back | Moved apart | Left out |
+|---|---|---|---|
+| Highway 1 (of 4,727) | 531 | 463 | 118 (mostly sheds and garages of 25–100 m²) |
+| Highway 22 (of 2,519) | 222 | 203 | 53 |
+
+The trees are tidied after, around the new footprints.
+
+**Shown:** `build/gfx/it12-before` and `it12-after` (summer), compared in
+`it12-before-vs-it12-after/`. There are six new pinned shots of the worst ones: barns
+into each other at mile 1, houses into each other in Iowa City, a house into a shed at
+mile 12, sheds too close in Kalona, a garage against a house at mile 3, and sheds against
+a house in Iowa City.
+
+**Cost:** none. The same buildings, a few fewer.
+
+**Tests:**
+- `test_buildings_are_built_apart`;
+- `test_a_building_too_close_is_cut_back_or_moved`;
+- `test_buildings_are_given_room_in_the_bake`: a farmstead with a garage against the
+  house, a shed run into the barn and a lean-to on it. All are kept, none crowded, the
+  lean-to still on its barn, and tidying again changes nothing.

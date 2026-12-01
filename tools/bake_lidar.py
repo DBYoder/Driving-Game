@@ -78,6 +78,7 @@ SLIVER_M = 3.0            # narrower than this, a piece is what was left cutting
 OVERLAP_DROP = 0.2        # a building this much inside a bigger one is part of it (or a misread): left out
 STREET_CLEAR_M = 1.0      # buildings and tree trunks keep this far off a street's edge...
 STREET_SHIFT_M = 4.0      # ...a building moved up to this far to (the lidar's edges are a meter or two out)
+BUILDING_SHIFT_M = 6.0    # a building crowding a bigger one is moved this far out at most (buildings.building_gap)
 TREE_SHIFT_M = 6.0        # a tree too close to a building is moved this far out at most (buildings.tree_room)...
 MIN_TREE_M = 4.0          # ...or made smaller where it stood, if that leaves a tree this tall...
 MIN_CROWN_M = 1.5         # ...with a crown this wide (radius); or left out
@@ -673,6 +674,12 @@ def tidy(structures: list[dict], trees: np.ndarray, out_dir: Path, route_xz: np.
       landmark's rectangles are left out (the landmark stands there);
     - a building mostly inside a bigger one (OVERLAP_DROP) is left out, as is a sliver
       narrower than SLIVER_M (what was left over cutting a roof patch up);
+    - a building into a bigger one, touching it or closer than buildings are built
+      (buildings.building_gap: 4 m between farm buildings, 3 m beside a house; a lean-to
+      built onto a wall, a row of stores and a co-op's bins excepted) is cut back from it
+      (its far walls where the lidar has them), or moved out from it (BUILDING_SHIFT_M at
+      most, not onto a street, a lot or a landmark, nor nearer the road), or, a big one,
+      cut back further; or left out;
     - a tree stands a yard's width from a building's walls, its crown clear of them by a
       meter unless it's all up over the ridge (buildings.tree_room: the lidar puts a tree
       where its crown is, and a crown hangs over a roof from a trunk in the yard): moved
@@ -712,18 +719,86 @@ def tidy(structures: list[dict], trees: np.ndarray, out_dir: Path, route_xz: np.
                 counts["street"] += 1
                 continue
         kept.append(b)
-    # Biggest first: a smaller one mostly inside a bigger one goes.
+    # Biggest first: a smaller one mostly inside a bigger one goes; one crowding a bigger
+    # one is cut back from it, or moved out from it, or goes.
     kept.sort(key=lambda b: -b["length"] * b["width"])
     out: list[dict] = []
     polys: list[shapely.Polygon] = []
+    cells: dict[tuple[int, int], list[int]] = {}  # (100 m squares: what's been placed near)
+    lots = lot_area(out_dir)
+    counts.update({"cut back": 0, "moved apart": 0, "crowded": 0})
+
+    def placed_near(b: dict) -> list[int]:
+        cx, cz = int(b["x"] // 100), int(b["z"] // 100)
+        return [j for dx in (-1, 0, 1) for dz in (-1, 0, 1) for j in cells.get((cx + dx, cz + dz), [])]
+
+    def fits(b: dict, orig: dict) -> bool:
+        if b.get("roof") == "lean":  # (a lean-to stays built onto what it was)
+            beside = [out[j] for j in placed_near(b)]
+            if shapes.lone_lean(b, beside) and not shapes.lone_lean(orig, beside):
+                return False
+        poly = footprint(b)
+        if streets.intersects(poly) and streets.intersection(poly).area > 1.0:
+            return False
+        if lots.intersects(poly) and lots.intersection(poly).area > 1.0 > lots.intersection(footprint(orig)).area:
+            return False
+        if lm.intersects(poly) and lm.intersection(poly).area > 1.0:
+            return False
+        road = lambda o: route_tree.query([o["x"], o["z"]])[0] - math.hypot(o["length"], o["width"]) / 2
+        return road(b) >= min(ROAD_CLEAR_M, road(orig))
+
+    def make_room(b: dict) -> tuple[dict | None, str]:
+        orig, how = b, ""
+        for _ in range(6):
+            poly = footprint(b)
+            worst = None
+            for j in placed_near(b):
+                if not polys[j].dwithin(poly, shapes.GAP):
+                    continue
+                gap, overlap, need = shapes.spacing(b, out[j], poly, polys[j])
+                if shapes.crowds(gap, overlap, need):
+                    bad = overlap + need - gap
+                    if worst is None or bad > worst[0]:
+                        worst = (bad, j, need)
+            if worst is None:
+                return b, how
+            _, j, need = worst
+            cut = shapes.cut_back(b, out[j], need)
+            if cut is not None and fits(cut, orig) and not shapes.crowds(*shapes.spacing(cut, out[j])):
+                b, how = cut, how or "cut back"
+                continue
+            pushed = shapes.push_away(b, out[j], need, BUILDING_SHIFT_M)
+            if pushed is not None and math.hypot(pushed["x"] - orig["x"], pushed["z"] - orig["z"]) <= BUILDING_SHIFT_M \
+                    and fits(pushed, orig):
+                b, how = pushed, "moved apart"
+                continue
+            cut = shapes.cut_back(b, out[j], need, shapes.KEEP_BIG) if b["length"] * b["width"] >= shapes.BIG_M2 else None
+            if cut is not None and fits(cut, orig) and not shapes.crowds(*shapes.spacing(cut, out[j])):
+                b, how = cut, how or "cut back"
+                continue
+            return None, "crowded"
+        return None, "crowded"
+
     for b in kept:
         poly = footprint(b)
-        inside = sum(poly.intersection(q).area for q in polys if q.intersects(poly))
+        inside = sum(poly.intersection(polys[j]).area for j in placed_near(b) if polys[j].intersects(poly))
         if inside > OVERLAP_DROP * poly.area:
             counts["inside another"] += 1
             continue
+        b, how = make_room(b)
+        if how:
+            counts[how] += 1
+        if b is None:
+            continue
         out.append(b)
-        polys.append(poly)
+        polys.append(footprint(b))
+        cells.setdefault((int(b["x"] // 100), int(b["z"] // 100)), []).append(len(out) - 1)
+    # (A lean-to whose wall went is a gable now, as reshape makes one; the same footprints.
+    # And biggest first again, as they'll be sorted next time: a re-run changes nothing.)
+    order = sorted(range(len(out)), key=lambda k: -out[k]["length"] * out[k]["width"])
+    out, polys = [out[k] for k in order], [polys[k] for k in order]
+    out, again = shapes.reshape(out)
+    assert not again["lean-to pairs made gables"] and not again["slivers left out"], again
     index = shapely.STRtree(polys)
     moved = shrunk = dropped = 0
     tree_out = []
@@ -740,7 +815,6 @@ def tidy(structures: list[dict], trees: np.ndarray, out_dir: Path, route_xz: np.
                 return int(j), need
         return None
 
-    lots = lot_area(out_dir)
     for x, z, h, r, conifer in trees.astype(float):
         con = conifer > 0.5
         orig = (x, z)

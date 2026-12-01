@@ -42,7 +42,9 @@ gas, brake, boost, handbrake and horn on the right), tappable menus and garage, 
 phone's own keyboard for the leaderboard name, sideways full screen, and lighter graphics
 to start with. The web build is single-threaded now, so it runs on iPhones too.
 
-**v0.9.9: better looking, at no cost.** From a review of the graphics, improvements that
+**v0.9.9: better looking, at no cost.** Buildings no longer touch or run into each other:
+each has room around it (4 m between farm buildings, 3 m beside a house), with a lean-to on
+its barn and a town's row of shops excepted. From a review of the graphics, improvements that
 add nothing to draw: snow on the lawns in winter (they stayed green), a color grade for
 each condition (a washed-out storm, a cool night), glossy car paint with the sky in it, a
 brighter moon and the towns' glow on the night sky, each tree its own shape and color (fall
