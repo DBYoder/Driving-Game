@@ -1228,3 +1228,11 @@ plain white box with a smaller box on top, seams and all: nothing said it held g
 elevator (15 of them on both routes).
 
 **Test:** `test_a_coop_elevator_is_its_bins_and_its_leg`.
+
+### Iteration 33 (2026-12-01): foundations
+
+Item B5's other half, in part. A house's and a barn's siding ran straight into the grass; now 0.45 m of
+concrete foundation shows under it (`scenery.gdshader`, `FOUNDATION_M`, its top edge smoothed by how
+much a pixel covers). Taken `--still` against iteration 26's capture: the band and nothing else.
+Cost: a comparison and a mix on house and barn walls. A porch on more sides is still open.
+`test_houses_windows_are_drawn_by_the_meter` checks the shader has it.

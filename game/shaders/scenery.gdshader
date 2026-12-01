@@ -60,6 +60,7 @@ const float BIN_ROOF_RING = 0.55;
 const float COLUMNAR = 0.1;  // of the broadleaf trees, this share columnar (Scenery.COLUMNAR)...
 const float SPREADING = 0.1;  // ...and this share spreading, flat-topped (Scenery.SPREADING)
 const float WINDOW_HEAD = 0.45;  // the upper floor's window tops, meters under the eaves
+const float FOUNDATION_M = 0.45;  // a house's or barn's foundation shows this high
 
 // How much of a box reaching `reach` either side of 0 covers a pixel `px` wide at `d` (0 to
 // 1: its edges smoothed, so a window far off goes soft, not jagged).
@@ -316,6 +317,12 @@ void fragment() {
 	float contact = mix(0.64, 1.0, smoothstep(0.1, 1.5, wall.x)) * mix(0.84, 1.0, smoothstep(0.05, 0.7, wall.y));
 	vec2 px = vec2(fwidth(siding.x), fwidth(siding.y));  // (meters a pixel: outside every branch)
 	vec3 base = COLOR.rgb * contact * siding_shade(siding, px, facade.x);
+	// A house's and a barn's foundation: concrete showing under the siding, its top edge
+	// smoothed by how much a pixel covers.
+	if (siding.z > 0.5 && siding.z < 2.5) {
+		float footing = 1.0 - smoothstep(FOUNDATION_M - px.y, FOUNDATION_M + px.y, wall.x);
+		base = mix(base, vec3(0.56, 0.55, 0.52) * contact * (0.94 + 0.08 * fract(siding.x * 0.37)), footing);
+	}
 	// A house's windows, by the meter: white frames, two sashes of dark glass with the sky a
 	// little in their tops, each on its floor; most lit at night. (wall.x is siding.y.)
 	float glass = 0.0;

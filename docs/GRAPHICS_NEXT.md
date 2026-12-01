@@ -1,7 +1,7 @@
 # Graphics: the work list for the next session
 
 Written at the end of iteration 21 (2026-12-01), to be handed to another model or person
-and read cold. **Done since:** A1 (iteration 22), B1 and B2 (iteration 23), B3 (24), B4 (25), B5 (26), B6's silos (27), B7 (28), B8 (29); B9 and B11 looked at, nothing to fix (30); B13 partly (30); B10's sidewalks (31); B6's co-ops (32); each item says so
+and read cold. **Done since:** A1 (iteration 22), B1 and B2 (iteration 23), B3 (24), B4 (25), B5 (26), B6's silos (27), B7 (28), B8 (29); B9 and B11 looked at, nothing to fix (30); B13 partly (30); B10's sidewalks (31); B6's co-ops (32); B5's foundations (33); each item says so
 where it stands. **`docs/GRAPHICS.md`** is the history (the plan, the loop, a log of every
 iteration and why). This is what's left, in the order to do it, with enough to start each
 item without asking. Where an item needs the owner to decide, it says so: ask, don't guess.
@@ -206,7 +206,7 @@ rump? color by season (winter coat is grayer)? Fix what's weak.
   Python and Godot tests pass; a pinned shot is added.
 
 **B5. Windows that stretch on long walls, and plain house fronts.** *L.* **Done (iteration 26)**,
-the windows; a porch on more sides and a foundation line are still open.
+the windows; the foundation line in iteration 33; a porch on more sides is still open.
 - Why: the house model's windows are fixed fractions along the wall (`scenery_meshes.gd`
   `_house`, x at -0.34, -0.1, 0.12 and 0.34 of its length), so a 30 m house has 4 m-wide windows and a
   9 m one has narrow ones. Houses also lack a porch on most sides, and any foundation line.

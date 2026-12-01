@@ -77,6 +77,8 @@ func test_houses_windows_are_drawn_by_the_meter() -> void:
 			["WINDOW_DOOR = ", SceneryMeshes.WINDOW_DOOR], ["DOOR_X = ", SceneryMeshes.DOOR_X]]:
 		check(code.contains(pair[0] + str(pair[1])), "the shader draws them the same way (%s%s)" % pair)
 	check(code.contains("vec2 WINDOW_SIZE = vec2(%.1f, %.1f)" % [SceneryMeshes.WINDOW_SIZE.x, SceneryMeshes.WINDOW_SIZE.y]), "the same size")
+	check(code.contains("const float FOUNDATION_M = 0.45;") and code.contains("if (siding.z > 0.5 && siding.z < 2.5) {"),
+		"and a foundation showing under a house's and a barn's siding")
 
 
 func test_silos_are_silos_not_tall_bins() -> void:
