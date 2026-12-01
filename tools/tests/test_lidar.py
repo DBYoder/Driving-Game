@@ -88,6 +88,21 @@ def test_yard_distance_measures_to_the_footprint():
     assert d[0, 0, 0] > 150                       # the far corner
 
 
+def test_the_woods_floor_is_where_the_crowns_are():
+    route = {"terrain": {"tile_size_m": 256.0, "grid": 33, "tiles": [[0, 0, 0.0], [1, 0, 0.0]]}}
+    # A woodlot: trees every 8 m over the tile's middle (x, z, height, crown radius, conifer)...
+    lot = [(x, z, 14.0, 5.0, 0.0) for x in np.arange(96.0, 161.0, 8.0) for z in np.arange(96.0, 161.0, 8.0)]
+    # ...and one tree alone in a field, by the next tile's edge (its crown reaches over).
+    trees = np.array(lot + [(254.0, 40.0, 14.0, 5.0, 0.0)], dtype=np.float32)
+    w = bl.woods_cover(route, trees)
+    assert w.shape == (2, 33, 33)
+    assert w[0, 16, 16] > 180                     # the middle of the woods: under the crowns (some sky between)
+    assert w[0, 2, 2] == 0                        # the field
+    assert 0 < w[0, 5, 32] < 100                  # by the lone tree: a little shade, not woods
+    assert w[1, 5, 0] == w[0, 5, 32]              # the same vertex, seen from the next tile
+    assert w[0, 16, 10] < 40                      # 16 m out from the woods' edge
+
+
 def test_crossings_and_merging():
     route = shapely.LineString([(0, 0), (0, 1000)])
     creek = shapely.LineString([(-50, 300), (50, 310), (-50, 320)])  # crosses twice
@@ -345,6 +360,34 @@ def test_trees_keep_a_yards_width_from_the_buildings(tmp_path, monkeypatch):
     # The shade tree's crown may spread over the low shed's roof: only its trunk moved out.
     (shade,) = [t for t in kept if t[0] > 150]
     assert abs(shade[2] - 24.0) < 0.01 and shapely.Point(shade[0], shade[1]).distance(polys[1]) >= shapes.TRUNK_GAP - 0.01
+
+
+def test_buildings_are_given_room_in_the_bake(tmp_path, monkeypatch):
+    import json
+    import config
+    monkeypatch.setattr(config, "OUT_DIR", tmp_path)
+    (tmp_path / "landmarks.json").write_text(json.dumps({"landmarks": []}))
+    def b(**kw):
+        out = {"x": 0.0, "z": 0.0, "length": 14.0, "width": 9.0, "yaw": 0.0, "height": 7.0, "eave": 4.5,
+               "roof": "gable", "kind": "house"}
+        out.update(kw)
+        return out
+    farm = [
+        b(),                                                                     # the farmhouse
+        b(x=10.0, length=6.0, width=6.0, height=4.0, eave=2.6, kind="shed"),     # its garage, against its end wall
+        b(x=100.0, length=24.0, width=14.0, height=10.0, eave=4.0, kind="barn"),  # the barn...
+        b(x=120.0, length=20.0, width=10.0, height=5.0, eave=3.0, kind="shed"),  # ...and a shed run into it
+        b(x=100.0, z=9.5, length=16.0, width=5.0, height=4.0, eave=2.4, roof="lean", high=-1, kind="shed"),  # a lean-to on it
+    ]
+    out, _ = bl.tidy(farm, np.zeros((0, 5), dtype="<f4"), tmp_path, np.array([[5000.0, -5000.0], [5000.0, 5000.0]]))
+    assert len(out) == 5, "all of them kept: cut back or moved, not left out"
+    assert shapes.building_crowding(out) == {}, "none into another or too close"
+    barn = [o for o in out if o["kind"] == "barn"][0]
+    assert (barn["x"], barn["length"]) == (100.0, 24.0), "the biggest stays where it is"
+    lean = [o for o in out if o.get("roof") == "lean"][0]
+    assert shapes.built_onto(lean, [barn]), "the lean-to's still built onto the barn"
+    again, _ = bl.tidy(out, np.zeros((0, 5), dtype="<f4"), tmp_path, np.array([[5000.0, -5000.0], [5000.0, 5000.0]]))
+    assert again == out, "and tidying again changes nothing"
 
 
 def test_a_tree_is_not_moved_onto_a_parking_lot(tmp_path, monkeypatch):

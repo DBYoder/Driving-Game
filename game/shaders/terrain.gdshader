@@ -32,6 +32,7 @@ const float FENCE_ROW_M = 2.6;  // the rough grass between fields
 varying vec3 world_pos;
 varying float road_dist;
 varying float yard_dist;
+varying float woods;
 
 // 32-bit integer hash of a field cell to [0, 1). Must match Fields.cell_hash() in
 // scripts/world/fields.gd so game logic (corn to plow) agrees with what's drawn.
@@ -47,6 +48,7 @@ void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	road_dist = UV.x;
 	yard_dist = UV.y;
+	woods = UV2.x;
 }
 
 void fragment() {
@@ -93,8 +95,20 @@ void fragment() {
 	// The fence row between fields: rougher grass, a couple of meters either side.
 	vec2 edge = min(fract(local), 1.0 - fract(local)) * field_size;
 	float fence = 1.0 - smoothstep(FENCE_ROW_M - 0.8, FENCE_ROW_M + 0.8 + px, min(edge.x, edge.y));
-	crop = mix(crop, g_grass(verge * vec3(0.92, 0.95, 0.88), wp, px), fence * 0.85);
-	vec3 lawn = g_grass(verge * vec3(0.92, 1.08, 0.86), wp, px);
+	// (A lawn's greener than the verge and a fence row rougher; under snow they're as white
+	// as it is: the tint goes with how colorful the verge is.)
+	float verge_sat = (max(verge.r, max(verge.g, verge.b)) - min(verge.r, min(verge.g, verge.b)))
+		/ max(max(verge.r, max(verge.g, verge.b)), 0.01);
+	float tinted = smoothstep(0.1, 0.3, verge_sat);
+	crop = mix(crop, g_grass(verge * mix(vec3(1.0), vec3(0.92, 0.95, 0.88), tinted), wp, px), fence * 0.85);
+	vec3 lawn = g_grass(verge * mix(vec3(1.0), vec3(0.92, 1.08, 0.86), tinted), wp, px);
+	// The woods' floor, under the trees (UV2.x: how much of the ground's under the crowns;
+	// all of it by a third, where the corn stops: CornField.WOODS_EDGE): shaded, last year's leaves and the
+	// odd patch of grass; under snow, snow a little shaded. (A yard's mown, trees or not.)
+	vec3 litter = verge * mix(vec3(0.86), vec3(0.62, 0.55, 0.42), tinted) * (0.88 + 0.24 * g_noise(wp / 2.7));
+	vec3 understory = mix(litter, g_grass(verge * mix(vec3(0.86), vec3(0.7, 0.74, 0.6), tinted), wp, px),
+		smoothstep(0.55, 0.8, g_noise(wp / 7.0 + 5.1)));
+	crop = mix(crop, understory, smoothstep(0.16, 0.32, woods));
 	crop = mix(lawn, crop, smoothstep(yard_width - 8.0, yard_width, yard_dist));
 	ALBEDO = mix(g_grass(verge, wp, px), crop, smoothstep(verge_width - 3.0, verge_width + 3.0, road_dist));
 	// (The sky's reflection, as the sun's fix needs to know it: shaders/sun.gdshaderinc.)

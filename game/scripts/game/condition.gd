@@ -5,6 +5,9 @@ extends RefCounted
 ## hands it to the systems it touches. Each has its own records.
 
 const IDS := ["summer", "harvest", "night", "storm", "winter"]
+## [saturation, contrast, brightness] per condition (see `saturation`).
+const GRADES := {"summer": [1.04, 1.03, 1.0], "harvest": [1.06, 1.04, 1.0], "night": [0.85, 1.0, 1.03],
+	"storm": [0.66, 1.05, 0.96], "winter": [0.88, 1.03, 1.0]}
 
 var id := "summer"
 var display_name := "Summer afternoon"
@@ -38,6 +41,12 @@ var shadow_ambient := 0.85  ## of ambient_energy
 ## draw it themselves (shaders/sun.gdshaderinc: the shadows' fix has to know it).
 var sky_sheen := Vector3(0.0043, 0.0080, 0.0134)
 var clock := 16 * 60 + 12  ## the time on the dash clock (minutes after midnight) as the run starts
+## The picture's color, graded per condition (the Environment's adjustments, done in the
+## tonemapping pass the renderer runs anyway): how colorful, how contrasty, how bright.
+## A storm's washed out, night's a little cold, a summer afternoon's crisp.
+var saturation := 1.0
+var contrast := 1.0
+var brightness := 1.0
 
 # The land
 var corn_leaf := Color(0.20, 0.40, 0.12)
@@ -50,6 +59,8 @@ var verge := Color(0.47, 0.57, 0.29)
 var stubble := Color(0.62, 0.55, 0.38)  ## a harvested field
 var harvested := 0.0  ## share of the corn fields already cut (no corn standing)
 var leaf := Color(0.25, 0.42, 0.17)  ## tree leaves; brown-gray is bare branches
+var fall := 0.0  ## the leaves turned, each tree its own color (yellow, orange, red; some still green)
+var bare := 0.0  ## the broadleaf trees bare: smaller, twiggy crowns (conifers keep their needles)
 var snow := 0.0  ## on roofs, trees and the ground
 var asphalt := Color(0.17, 0.17, 0.18)
 var gravel := Color(0.56, 0.51, 0.42)
@@ -104,6 +115,7 @@ static func preset(condition_id: String) -> Condition:
 			c.road_verge = Color(0.46, 0.45, 0.27)
 			c.harvested = 0.45
 			c.leaf = Color(0.72, 0.42, 0.16)
+			c.fall = 1.0
 			c.deer_rate = 1.6
 			c.same_direction = {"buggy": 0.0, "combine": 0.3, "tractor": 0.2, "grain_truck": 0.2, "car": 0.3}
 			c.oncoming = {"grain_truck": 0.3, "semi": 0.15, "pickup": 0.25, "car": 0.3}
@@ -118,7 +130,7 @@ static func preset(condition_id: String) -> Condition:
 			c.ambient_energy = 0.12
 			c.sun_rotation = Vector3(-35.0, 140.0, 0.0)  # the moon
 			c.sun_color = Color(0.55, 0.62, 0.85)
-			c.sun_energy = 0.12
+			c.sun_energy = 0.28  # (a bright one: the fields and the barns' shapes stand out from the dark)
 			c.shadow = 0.0
 			c.sky_sheen = Vector3.ZERO
 			c.fog_begin = 250.0
@@ -189,12 +201,17 @@ static func preset(condition_id: String) -> Condition:
 			c.gravel = Color(0.76, 0.75, 0.73)
 			c.asphalt = Color(0.25, 0.25, 0.27)
 			c.leaf = Color(0.38, 0.33, 0.28)  # bare branches
+			c.bare = 1.0
 			c.snow = 0.85
 			c.grip = 0.82
 			c.ice_grip = 0.3
 			c.snowfall = 1.0
 			c.same_direction = {"buggy": 0.0, "snowplow": 0.12, "tractor": 0.05, "car": 0.83}
 			c.oncoming = {"snowplow": 0.08, "semi": 0.17, "pickup": 0.35, "car": 0.4}
+	var grade: Array = GRADES.get(condition_id, [1.0, 1.0, 1.0])
+	c.saturation = grade[0]
+	c.contrast = grade[1]
+	c.brightness = grade[2]
 	return c
 
 

@@ -31,16 +31,15 @@ var route: RouteData
 var rail_runs := 0  ## both sides of each bridge (for tests)
 var markers := 0
 var waters: Array[MeshInstance3D] = []  ## the water under each open bridge with a named creek
-var _water_material: StandardMaterial3D
+var _water_material: ShaderMaterial
 
 
 func setup(r: RouteData) -> void:
 	route = r
-	_water_material = StandardMaterial3D.new()
-	_water_material.albedo_color = WATER
-	_water_material.roughness = 0.12
-	_water_material.metallic_specular = 0.8
-	_water_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_water_material = ShaderMaterial.new()  # (rippling, the sky in it: shaders/water.gdshader)
+	_water_material.shader = preload("res://shaders/water.gdshader")
+	_water_material.set_shader_parameter("water", WATER)
+	_water_material.set_shader_parameter("ice", ICE)
 	var marker_material := _marker_material()
 	# Each bridge its own meshes, so each fades out with its own distance.
 	for b: Array in r.decks:
@@ -70,8 +69,7 @@ func setup(r: RouteData) -> void:
 ## Frozen over in winter.
 func set_look(snow: float) -> void:
 	if _water_material:
-		_water_material.albedo_color = ICE if snow > 0.5 else WATER
-		_water_material.roughness = 0.35 if snow > 0.5 else 0.12
+		_water_material.set_shader_parameter("frozen", 1.0 if snow > 0.5 else 0.0)
 
 
 ## Where deer cross the road near a bridge's creek: at a culvert, over it; at a real

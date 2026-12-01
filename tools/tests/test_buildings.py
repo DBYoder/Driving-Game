@@ -105,6 +105,35 @@ def test_reshaping_twice_changes_nothing():
     assert once == twice
 
 
+def test_buildings_are_built_apart():
+    farmhouse = house()
+    garage = house(x=10.0, length=6.0, width=6.0, height=4.0, eave=2.6, kind="shed")  # (touching its end wall)
+    barn = house(x=40.0, length=20.0, width=12.0, height=10.0, eave=4.0, kind="barn")
+    shed = house(x=58.0, length=10.0, width=8.0, height=4.0, eave=3.0, kind="shed")  # 3 m off the barn
+    assert B.building_gap(farmhouse, garage) == B.HOUSE_GAP and B.building_gap(barn, shed) == B.GAP
+    assert B.building_gap(house(kind="bin"), house(kind="bin")) == B.BIN_GAP
+    assert B.building_gap(house(kind="store"), house(kind="store", yaw=0.1)) == 0.0, "a row of shops shares its walls"
+    lean = house(x=40.0, z=8.5, length=12.0, width=5.0, height=4.0, eave=2.4, roof="lean", high=-1, kind="shed")
+    assert B.building_gap(barn, lean) == 0.0, "a lean-to is built onto the barn"
+    crowded = B.building_crowding([farmhouse, garage, barn, shed, lean])
+    assert crowded == {1: [("touching another", 1.5)], 3: [crowded[3][0]]} and crowded[3][0][0] == "building too close"
+
+
+def test_a_building_too_close_is_cut_back_or_moved():
+    farmhouse = house()
+    garage = house(x=10.0, length=6.0, width=6.0, height=4.0, eave=2.6, kind="shed")
+    long_shed = house(x=40.0, length=30.0, width=12.0, height=6.0, eave=3.5, kind="shed")
+    cut = B.cut_back(long_shed, house(x=22.0, length=4.0, width=12.0, kind="shed"), B.GAP)
+    assert cut is not None and math.isclose(cut["length"], 27.0) and math.isclose(cut["x"] - cut["length"] / 2, 28.0), \
+        "its near wall brought back to 4 m off, its far wall where it was"
+    assert B.cut_back(garage, farmhouse, B.HOUSE_GAP) is None, "a garage cut back by half is too little left"
+    moved = B.push_away(garage, farmhouse, B.HOUSE_GAP, 6.0)
+    gap, overlap, _ = B.spacing(moved, farmhouse)
+    assert overlap == 0.0 and B.HOUSE_GAP - 0.05 <= gap <= B.HOUSE_GAP + 0.6 and moved["x"] > garage["x"]
+    assert B.push_away(garage, farmhouse, B.HOUSE_GAP, 1.0) is None, "not that far"
+    assert B.cut_back(house(kind="bin", length=6.0, width=6.0), farmhouse, B.BIN_YARD_GAP) is None, "a bin's round"
+
+
 def test_a_building_is_framed_from_the_road():
     pts = np.column_stack([np.zeros(200), np.zeros(200), np.arange(200) * 2.0])  # the road along +z at x=0
     b = house(x=60.0, z=200.0)

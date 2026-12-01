@@ -64,17 +64,18 @@ def trees(route: str) -> np.ndarray:
 
 
 def audit(route: str) -> list[dict]:
-    """Every building with something implausible about it (its shape, or trees crowding
-    it), worst first: its index, what's wrong, a score (how bad times how much it's seen)
-    and where it is."""
+    """Every building with something implausible about it (its shape, trees crowding it, or
+    another building into it or too close), worst first: its index, what's wrong, a score
+    (how bad times how much it's seen) and where it is."""
     pts, spacing, r = route_points(route)
     road = cKDTree(pts[:, [0, 2]])
     bs = structures(route)
     near = buildings.neighbors(bs)
     crowded = buildings.tree_crowding(bs, trees(route))
+    jammed = buildings.building_crowding(bs, buildings.neighbors(bs, 150.0))
     out = []
     for i, b in enumerate(bs):
-        found = buildings.problems(b, [bs[j] for j in near[i]]) + crowded.get(i, [])
+        found = buildings.problems(b, [bs[j] for j in near[i]]) + crowded.get(i, []) + jammed.get(i, [])
         if not found:
             continue
         d, k = road.query([b["x"], b["z"]])

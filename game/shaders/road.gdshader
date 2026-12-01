@@ -9,6 +9,7 @@
 // shoulders are loose stones, the grass in patches.
 shader_type spatial;
 render_mode diffuse_lambert, specular_disabled;
+#define RETROREFLECTIVE
 #include "res://shaders/sun.gdshaderinc"
 #include "res://shaders/ground.gdshaderinc"
 
@@ -126,10 +127,14 @@ void fragment() {
 	float ice = ice_length > 0.0 ? texture(ice_mask, vec2(station / ice_length, 0.5)).r : 0.0;
 	ice *= 1.0 - smoothstep(paved_half_width - 0.3, paved_half_width + 0.3, a);
 	col = mix(col, vec3(0.10, 0.12, 0.15), ice * 0.65);
+	// Wet: darker, in patches where the water lies (the paved part; the gravel soaks it up).
+	float soaked = g_soaked(wp) * (1.0 - smoothstep(paved_half_width, paved_half_width + 0.4, a)) * (1.0 - ice);
+	col *= 1.0 - WET_DARK * soaked;
 	ALBEDO = col;
+	retro = max(center_lines, edge_line) * (1.0 - ice);
 	// (The sky's reflection, as the sun's fix needs to know it: shaders/sun.gdshaderinc. Ice
 	// keeps the renderer's own: it's a mirror.)
 	ROUGHNESS = mix(1.0, 0.12, ice);
 	SPECULAR = 0.9 * ice;
-	EMISSION = g_emission(ALBEDO, world_pos, 1.0 - ice);
+	EMISSION = sun_encode(sun_decode(g_emission(ALBEDO, world_pos, 1.0 - ice)) + g_wet_shine(soaked, NORMAL, VIEW));
 }

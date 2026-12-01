@@ -24,6 +24,13 @@
 // (This renderer keeps colors in sRGB through fragment() and makes them linear afterwards:
 // ALBEDO and EMISSION are written in sRGB there, and read back linear in light().)
 
+#ifdef RETROREFLECTIVE
+// Road paint and sign faces send a headlight's light straight back toward it (glass beads
+// and sheeting): from just behind the lights they shine. Set per pixel in fragment(), 0-1.
+varying float retro;
+const float RETRO_GAIN = 7.0;
+#endif
+
 global uniform float sun_shadow_scale;  // 0: no shadows, one pass; else what the sun's energy is turned down by
 global uniform vec3 sky_light_drawn;  // the sky's light the first pass is drawn with (linear)...
 global uniform vec3 sky_light_full;  // ...and what it is without shadows
@@ -78,5 +85,10 @@ void light() {
 		DIFFUSE_LIGHT += sun_tonemap_inverse(sun_decode(more)) / (max(1.0 - fog, 0.002) * max(ALBEDO, vec3(0.0005)));
 	} else {
 		DIFFUSE_LIGHT += lit;
+#ifdef RETROREFLECTIVE
+		if (!LIGHT_IS_DIRECTIONAL) {  // (a headlight: lit back toward it, and so toward you)
+			DIFFUSE_LIGHT += lit * retro * RETRO_GAIN * pow(clamp(dot(LIGHT, VIEW), 0.0, 1.0), 12.0);
+		}
+#endif
 	}
 }

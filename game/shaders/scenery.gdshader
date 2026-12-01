@@ -3,14 +3,15 @@
 // the scenery's models are laid out.
 //
 // Per instance: COLOR tints the walls (it's already multiplied into the vertex colors);
-// INSTANCE_CUSTOM is the roof's color (rgb) and the eaves' share of the height (a): a
+// INSTANCE_CUSTOM is the roof's color (rgb) and the eaves' share of the height (a; plus 8
+// for a house's hip roof: its gable ends sloped back to the ridge, which ends short): a
 // model's walls (y 0 to 1) are fitted under the eaves, its roof (1 to 2) between them and
 // the ridge. Plus 2 for a roof sloping one way, up to the +z side (a lean-to, or half a
 // gable roof the lidar cut along its ridge), 4 up to the -z side: the ridge is moved to
 // that side. Trees, bins and the rest have a = 1 and nothing over y = 1.
 // UV.x is the part (walls, roof, roof trim, wall trim; +10/+20/+30 for a house's lower
 // and upper rows of windows and its door: moved to suit a one-story house), UV.y and UV2
-// its color or the roof's slope.
+// its color or the roof's slope; a wall's UV2.x its siding (SceneryMeshes.SIDING).
 // Vertex alpha says what a face is: 0 plain, 1/3 a window (glows warm at night), 2/3 a
 // lamp (a yard light, glows white), 1 leaves (the season's color: green, fall colors,
 // bare branches). Snow settles on whatever faces up.
@@ -23,21 +24,81 @@ render_mode cull_back, diffuse_lambert, specular_disabled;
 #include "res://shaders/sun.gdshaderinc"
 
 uniform vec3 leaf : source_color = vec3(0.25, 0.42, 0.17);
+uniform float fall : hint_range(0.0, 1.0) = 0.0;  // the leaves turned: each tree its own color
+uniform float bare : hint_range(0.0, 1.0) = 0.0;  // winter: broadleaf crowns bare, twiggy branches
+uniform vec3 needles : source_color = vec3(0.13, 0.24, 0.13);  // a conifer's, all year round
 uniform float snow : hint_range(0.0, 1.0) = 0.0;
 uniform vec3 snow_color : source_color = vec3(0.90, 0.92, 0.96);
 uniform float night : hint_range(0.0, 1.0) = 0.0;  // lit windows
 uniform bool fitted = false;  // Scenery's instances: walls and roofs fitted to each building
 
 const float TWO_STORY_M = 4.4;  // eaves this high: a two-story house's windows and door
+const float HOUSE_EAVES = 0.05;  // a house's roof out past its walls (SceneryMeshes.HOUSE_EAVES)
+const float HOUSE_ENDS = 0.03;  // and past its ends (SceneryMeshes.HOUSE_ENDS)
+const float HOG_BARN_M = 36.0;  // a low steel shed this long (and 9-22 m wide) is a hog barn, with curtain sides
+
+// A wall's siding, as a shade on its color: a house's lap boards (a shadow line under each),
+// a barn's vertical boards and battens, a steel shed's ribs (a light and a dark edge), a
+// store's brick courses, a bin's corrugated steel (the ripples, and a seam between each
+// ring of sheets); each fading out as it gets too fine to see. `at` is meters along the
+// wall and up it.
+float siding_shade(vec3 at) {
+	float along = at.x;
+	float up = at.y;
+	float fa = fwidth(along);
+	float fu = fwidth(up);
+	if (at.z < 0.5) {
+		return 1.0;
+	} else if (at.z < 1.5) {
+		float board = fract(up / 0.2);
+		return 1.0 - 0.13 * smoothstep(0.78, 1.0, board) * (1.0 - smoothstep(0.02, 0.06, fu));
+	} else if (at.z < 2.5) {
+		float batten = abs(fract(along / 0.4) - 0.5) * 0.4;  // meters from the batten
+		return 1.0 - 0.14 * (1.0 - smoothstep(0.025, 0.035, batten)) * (1.0 - smoothstep(0.03, 0.08, fa));
+	} else if (at.z < 3.5) {
+		float rib = fract(along / 0.23);
+		return 1.0 + (smoothstep(0.0, 0.08, rib) - smoothstep(0.08, 0.16, rib) - 0.6 * (smoothstep(0.16, 0.2, rib)
+			- smoothstep(0.2, 0.26, rib))) * 0.14 * (1.0 - smoothstep(0.02, 0.06, fa));
+	}
+	if (at.z < 4.5) {
+		float course = fract(up / 0.2);
+		float bricks = abs(fract(along / 0.4 + step(0.5, fract(up / 0.4)) * 0.5) - 0.5);
+		float mortar = max(1.0 - smoothstep(0.0, 0.08, min(course, 1.0 - course)), 1.0 - smoothstep(0.0, 0.03, 0.5 - bricks));
+		return 1.0 - 0.12 * mortar * (1.0 - smoothstep(0.02, 0.05, max(fa, fu)));
+	}
+	float ring = fract(up / 0.82);
+	float seam = 1.0 - smoothstep(0.0, 0.05, min(ring, 1.0 - ring));
+	return 1.0 - 0.2 * seam * (1.0 - smoothstep(0.04, 0.12, fu))
+		+ 0.08 * cos(TAU * up / 0.068) * (1.0 - smoothstep(0.012, 0.03, fu));
+}
 
 varying float up;
-varying float shade;
+varying vec2 wall;  // a wall's meters up from the ground and down from the eaves (99: not a wall)
+varying vec3 siding;  // a wall's meters along it and up it, and its siding (0: none)
+varying float curtain;  // 1 on a hog barn's long walls: curtain sides
+varying float tree_hash;  // a tree's own number, from where it stands (0 for anything else)
+varying float evergreen;  // a conifer (Scenery marks its instances: custom red 0)
+varying vec3 crown;  // where in its crown a leaf face is (model space, from the crown's middle)
+
+// An integer hash of a lattice cell to [0, 1) (no sin(): the trees stand 15 km out).
+float h01(vec2 p) {
+	uvec2 c = uvec2(ivec2(floor(p)) + ivec2(1 << 20));
+	uint h = (c.x * 0x27d4eb2du) ^ (c.y * 0x165667b1u);
+	h ^= h >> 15u;
+	h *= 0x2c1b3c6du;
+	h ^= h >> 12u;
+	return float(h & 0xFFFFFFu) / 16777216.0;
+}
 
 void vertex() {
-	shade = 1.0;
+	wall = vec2(99.0);
+	siding = vec3(0.0);
+	curtain = 0.0;
 	if (fitted) {
 		vec3 scale = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
 		float ea = INSTANCE_CUSTOM.a;
+		float hip = step(7.0, ea);
+		ea -= 8.0 * hip;
 		float lean = ea > 3.0 ? -1.0 : (ea > 1.5 ? 1.0 : 0.0);
 		float e = clamp(ea - (lean > 0.5 ? 2.0 : (lean < -0.5 ? 4.0 : 0.0)), 0.05, 1.0);
 		float ridge = lean * 0.5;  // the ridge's z
@@ -54,7 +115,21 @@ void vertex() {
 			}
 		}
 		float y = VERTEX.y;
-		bool roofy = part == 1.0 || part == 2.0 || y > 1.0;
+		// A hip roof: its gable ends (UV2.y) slope back from the eaves, out over the ends'
+		// walls as far as the sides' are, to where the ridge ends, half the house's width
+		// in from each end (the same pitch all round); the barge boards go.
+		bool hip_end = hip > 0.5 && part == 0.0 && UV2.y > 0.5;
+		float hip_in = clamp(0.5 * scale.z / scale.x, 0.0, 0.5);  // (in the model's x)
+		if (hip_end && y < 1.5) {
+			y = 1.0 - 2.0 * HOUSE_EAVES;  // (the sides' eaves: the slope run on out past the wall)
+			VERTEX.x = sign(VERTEX.x) * (0.5 + HOUSE_ENDS);
+			VERTEX.z = abs(VERTEX.z) > 0.25 ? sign(VERTEX.z) * (0.5 + HOUSE_EAVES) : 0.0;
+		}
+		if (hip > 0.5 && ((part == 2.0 && abs(VERTEX.x) > 0.5 && abs(NORMAL.x) > 0.5)
+				|| (part == 0.0 && COLOR.a > 0.17 && y > 1.0 && !hip_end))) {
+			VERTEX = vec3(0.0);  // (nor the gables' attic windows)
+		}
+		bool roofy = part == 1.0 || part == 2.0 || y > 1.0 || hip_end;
 		float side = sign(NORMAL.z);
 		VERTEX.y = roofy ? e + (y - 1.0) * (1.0 - e) : y * e;
 		if (roofy) {  // each side of the ridge squeezed or stretched to meet it where it is
@@ -65,30 +140,95 @@ void vertex() {
 		} else if (lean != 0.0 && y > 0.999 && VERTEX.z * lean > 0.45 && abs(NORMAL.z) > 0.5) {
 			VERTEX.y = 1.0;  // a lean-to's high wall, up under the ridge (its ends: the gables)
 		}
+		if (hip > 0.5 && (part == 1.0 || hip_end) && y > 1.99) {
+			VERTEX.x = sign(VERTEX.x) * (0.5 - hip_in);  // the ridge's ends
+		}
 		if (part == 1.0) {
 			COLOR.rgb = INSTANCE_CUSTOM.rgb * UV.y;
 			NORMAL = vec3(0.0, UV2.x * (1.0 - 2.0 * ridge * side), side * UV2.y * (1.0 - e));
 		} else if (part >= 2.0) {
 			COLOR.rgb = vec3(UV2.x, UV2.y, UV.y);
+		} else if (hip_end) {
+			// Roofing, lit at its own pitch: run and rise in meters, times the scale (it's
+			// divided by the scale squared below).
+			COLOR.rgb = INSTANCE_CUSTOM.rgb;
+			float run = (HOUSE_ENDS + hip_in) * scale.x;
+			float rise = (1.0 + 2.0 * HOUSE_EAVES) * (1.0 - e) * scale.y;
+			NORMAL = vec3(sign(VERTEX.x) * rise, run, 0.0) * scale;
 		}
 		NORMAL = normalize(NORMAL / (scale * scale));
-		// A little darker down by the ground (the walls; trees shade themselves).
-		if (part == 0.0 && COLOR.a < 0.1) {
-			shade = mix(0.8, 1.0, clamp(VERTEX.y / e * 1.5, 0.0, 1.0));
+		// Where on the wall (the walls; trees shade themselves): fragment() darkens it down by
+		// the ground and up under the eaves, where less of the sky's light reaches it.
+		if (part == 0.0 && COLOR.a < 0.1 && !hip_end) {
+			// (A gable end, up under the roof, has no eaves over it: its top's not shaded.)
+			wall = vec2(VERTEX.y, y > 1.0 ? 99.0 : e - VERTEX.y) * scale.y;
+			bool long_side = abs(NORMAL.z) > abs(NORMAL.x);
+			// (A bin's cone roof is no wall.)
+			siding = vec3(long_side ? VERTEX.x * scale.x : VERTEX.z * scale.z, VERTEX.y * scale.y,
+				UV2.x > 4.5 && abs(NORMAL.y) > 0.3 ? 0.0 : UV2.x);
+			// A hog barn: a long, low, gable-roofed steel shed as wide as a confinement barn
+			// (its long walls are curtains, rolled up and down for the air). Its shape, not
+			// its eaves: the lidar reads those high.
+			curtain = float(long_side && abs(UV2.x - 3.0) < 0.5 && scale.x > HOG_BARN_M && scale.z > 9.0
+				&& scale.z < 22.0 && scale.y < 6.6 && e < 0.97);
 		}
+	}
+	// A tree's leaves (vertex alpha 1): each crown its own shape, taller or shorter and more
+	// or less round, never wider than the tree's drawn (the bake keeps buildings clear of
+	// that: tools/buildings.py), smaller and sparser when bare.
+	tree_hash = 0.0;
+	evergreen = 0.0;
+	crown = vec3(0.0);
+	if (fitted && COLOR.a > 0.83) {
+		vec2 at = MODEL_MATRIX[3].xz * 3.0;
+		tree_hash = h01(at);
+		evergreen = step(INSTANCE_CUSTOM.r, 0.5);
+		vec3 middle = vec3(0.0, 0.6, 0.0);  // (SceneryMeshes' crowns)
+		vec3 p = VERTEX - middle;
+		if (evergreen < 0.5) {
+			float narrow = mix(0.82, 1.0, h01(at + 17.0));
+			float lump = min(1.0 + (h01(at + VERTEX.xz * 37.0 + VERTEX.y * 11.0) - 0.5) * 0.18, 1.0 / narrow);
+			p.xz *= narrow * lump * mix(1.0, 0.62, bare);  // (bare, a vase of branches, not a canopy)
+			p.y *= mix(0.88, 1.2, h01(at + 41.0));
+			VERTEX = middle + p;
+		}
+		crown = p;
 	}
 	up = normalize(mat3(MODEL_MATRIX) * NORMAL).y;
 }
 
 void fragment() {
 	sun_dist = length(VERTEX);
-	vec3 base = COLOR.rgb * shade;
+	float contact = mix(0.64, 1.0, smoothstep(0.1, 1.5, wall.x)) * mix(0.84, 1.0, smoothstep(0.05, 0.7, wall.y));
+	vec3 base = COLOR.rgb * contact * siding_shade(siding);
+	// A hog barn's curtain sides: a band of tarp from a meter up to under the eaves,
+	// sagging a little between the posts (every 3 m).
+	float band = curtain * step(0.9, wall.x) * step(0.35, wall.y);
+	float post = 1.0 - smoothstep(0.06, 0.1, abs(fract(siding.x / 3.0 + 0.5) - 0.5) * 3.0);
+	float sag = 0.5 + 0.5 * cos(TAU * siding.x / 3.0);
+	base = mix(base, vec3(0.80, 0.78, 0.66) * (0.9 + 0.1 * sag) * (1.0 - 0.45 * post), band);
 	float a = COLOR.a;
 	float leafy = step(0.83, a);
 	float lamp = step(0.5, a) * (1.0 - leafy);
 	float window = step(0.17, a) * (1.0 - step(0.5, a));
-	vec3 c = mix(base, leaf * base.g * 2.4, leafy);
-	float s = snow * smoothstep(0.3, 0.7, up) * (1.0 - lamp - window);
+	// The leaves: the season's color, each tree a little its own; in the fall each turns its
+	// own way (still green, yellow, orange, red); a conifer's needles stay green all year.
+	float vary = 1.0 - 0.6 * bare;  // (bare branches are all much the same gray-brown)
+	vec3 own = leaf * (1.0 + vec3((tree_hash - 0.5) * 0.18, (fract(tree_hash * 7.3) - 0.5) * 0.1,
+		(fract(tree_hash * 3.1) - 0.5) * 0.3) * vary);
+	vec3 turned = tree_hash < 0.18 ? vec3(0.30, 0.40, 0.14) : tree_hash < 0.48 ? vec3(0.68, 0.55, 0.14)
+		: tree_hash < 0.85 ? leaf : vec3(0.58, 0.17, 0.08);
+	own = mix(mix(own, turned, fall), needles, evergreen);
+	vec3 c = mix(base, own * base.g * 2.4, leafy);
+	// Bare branches: a tangle of darker twigs running up and out through the crown (two
+	// crossing sets, so it doesn't read as ribs).
+	float spin = atan(crown.z, crown.x) + tree_hash * 6.3;
+	float twig = abs(sin(spin * 13.0 + crown.y * 9.0)) * abs(sin(spin * 7.0 - crown.y * 17.0));
+	float twiggy = leafy * bare * (1.0 - evergreen);
+	c *= mix(1.0, 0.74 + 0.4 * twig, twiggy);
+	// Snow on whatever faces up, and on a conifer's boughs (not on bare twigs).
+	float settle = mix(smoothstep(0.3, 0.7, up), smoothstep(0.12, 0.5, up) * 0.8, evergreen * leafy);
+	float s = snow * settle * (1.0 - lamp - window) * (1.0 - 0.75 * twiggy);
 	ALBEDO = mix(c, snow_color, s);
 	ROUGHNESS = 0.9;
 	// (The sky's reflection, as the sun's fix needs to know it: shaders/sun.gdshaderinc.)

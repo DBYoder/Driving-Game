@@ -48,6 +48,8 @@ extends Node3D
 
 const SPAWN_BEHIND_START := 3.0  ## stopped with the bumper at the start line in Kalona
 const LOST_SECONDS := 2.0  ## off the edge of the world this long -> towed back
+const TOWN_GLOW := {"Iowa City": 1.0, "Kalona": 0.45, "Wellman": 0.35}  ## each town's lights on the night sky
+const GLOW_REAIM_M := 400.0
 const FOG_BEGIN := 450.0
 const FOG_END := 3000.0  ## nothing past this is visible
 
@@ -102,6 +104,7 @@ var _pending_run := {}  ## the run on its way to the leaderboard
 var _default_spawn := 0.0  ## where a run starts (just behind the Kalona line, or --station)
 var _testing := false
 var _spawn_station := 0.0
+var _glow_at := Vector3.INF  ## where the car was when the towns' glow was last aimed
 var _lost_time := 0.0
 var _seed := 0  ## where the speed traps and deer are this run (fixed in tests, random otherwise)
 var challenge: Challenge  ## the daily challenge being driven, or null
@@ -407,6 +410,7 @@ func _pick_driver(args: Dictionary) -> DriftDriver:
 func _physics_process(delta: float) -> void:
 	streamer.focus = car.global_position
 	scenery.focus = car.global_position
+	_aim_town_glow()
 	# The title screen's car: off again from Kalona if it wrecks or gets to the finish.
 	if menus.title.visible and (tracker.over() or car.driver == null):
 		_demo_wait += delta
@@ -714,6 +718,7 @@ func _apply_light() -> void:
 	RenderingServer.global_shader_parameter_set("haze_color", Vector3(haze.r, haze.g, haze.b))
 	RenderingServer.global_shader_parameter_set("haze_range", Vector2(condition.fog_begin, condition.fog_end))
 	RenderingServer.global_shader_parameter_set("sky_sheen", condition.sky_sheen)
+	RenderingServer.global_shader_parameter_set("ground_wet", condition.rain)
 	if light.shadows:
 		sun.shadow_opacity = condition.shadow
 		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if Settings.shadow_splits() >= 4 \
@@ -726,12 +731,17 @@ func apply_condition(c: Condition) -> void:
 	var harvest_changed := condition == null or condition.harvested != c.harvested
 	condition = c
 	Cockpit.clock_start = c.clock
+	Cockpit.rain = c.rain
 	Cockpit.clock_since = Time.get_ticks_msec()
 	for pair: Array in [["sky_top_color", c.sky_top], ["sky_horizon_color", c.sky_horizon],
 			["ground_horizon_color", c.haze], ["ground_bottom_color", c.haze], ["cloud_cover", c.cloud_cover],
 			["cloud_color", c.cloud_color], ["cloud_shade", c.cloud_shade], ["stars", c.stars]]:
 		sky_material.set_shader_parameter(pair[0], pair[1])
 	environment.ambient_light_color = c.ambient
+	environment.adjustment_enabled = true
+	environment.adjustment_saturation = c.saturation
+	environment.adjustment_contrast = c.contrast
+	environment.adjustment_brightness = c.brightness
 	environment.fog_light_color = c.haze
 	environment.fog_depth_begin = c.fog_begin
 	environment.fog_depth_end = c.fog_end
@@ -742,7 +752,7 @@ func apply_condition(c: Condition) -> void:
 	if harvest_changed:
 		corn.reset()
 		corn.warm_up()
-	scenery.set_look(c.leaf, c.snow, c.night)
+	scenery.set_look(c.leaf, c.snow, c.night, c.fall, c.bare)
 	lots.set_look(c.asphalt, c.snow)
 	landmarks.set_look(c.snow, c.night)
 	junction.apply_condition(c)
@@ -763,6 +773,7 @@ func apply_condition(c: Condition) -> void:
 	run.car_changed()
 	hud.condition_name = c.display_name
 	_apply_light()  # (after the weather's had the condition: it flashes the sky's light)
+	_aim_town_glow(true)
 	RenderingServer.global_shader_parameter_set("lamp_glow", c.night)
 	night_lamps.set_lit(c.night > 0.5)
 
@@ -952,6 +963,29 @@ func _gallery(path: String) -> void:
 		print("gallery ", file, " -> ", error_string(err))
 		failed += int(err != OK)
 	get_tree().quit(1 if failed > 0 else 0)
+
+
+## The towns at each end of the route, lighting the haze over them at night: a glow along
+## the horizon toward each in the sky (sky.gdshader), brighter the bigger and nearer the
+## town, fading out as you drive into it (you're among its lights then). Aimed again only
+## when the car's come GLOW_REAIM_M on (the sky's lighting is drawn again when it changes),
+## and never by day.
+func _aim_town_glow(force := false) -> void:
+	if condition == null or car == null:
+		return
+	var here := car.global_position
+	if not force and (condition.night <= 0.0 or here.distance_to(_glow_at) < GLOW_REAIM_M):
+		return
+	_glow_at = here
+	var ends := [[String(route.info.get("from", "")), route.position_at(route.start_station)],
+		[String(route.info.get("to", "")), route.position_at(route.road_end)]]
+	for k in 2:
+		var away := Vector2(ends[k][1].x - here.x, ends[k][1].z - here.z)
+		var dist := maxf(away.length(), 1.0)
+		var strength := condition.night * float(TOWN_GLOW.get(ends[k][0], 0.3)) \
+			* clampf(2500.0 / dist, 0.5, 1.5) * clampf(dist / 600.0, 0.0, 1.0)
+		sky_material.set_shader_parameter("glow_a" if k == 0 else "glow_b",
+			Vector4(away.x / dist, away.y / dist, strength, 0.0))
 
 
 ## A point `up` meters over the ground at [x, z] (over the road's height where there's no

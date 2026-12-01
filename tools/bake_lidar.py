@@ -3,9 +3,11 @@
     python tools/bake_lidar.py [--route=<id>]      (after bake_route.py and bake_places.py)
 
 Writes game/data/routes/<id>/structures.json (one footprint, height and kind per building),
-trees.bin, and yard_dist.bin (meters from the nearest building at every terrain tile
-vertex, so the game keeps corn out of farmyards; 0 everywhere in town, from places.json).
-`--yards` redoes only the last from structures.json. `--extend OLD_ROUTE.json` re-bakes
+trees.bin, yard_dist.bin (meters from the nearest building at every terrain tile
+vertex, so the game keeps corn out of farmyards; 0 everywhere in town, from places.json)
+and woods.bin (how much of the ground around each vertex is under the trees' crowns: the
+woods' floor, not a field, and no corn). `--yards` redoes the last two from
+structures.json and trees.bin. `--extend OLD_ROUTE.json` re-bakes
 only the tiles near road added past the end of an older route.json and swaps them in.
 The point clouds come from the 2019 eastern Iowa flight (leaf-off, in spring), read
 from the public Entwine copy on AWS and cached in tools/.cache/ept/. The
@@ -76,6 +78,7 @@ SLIVER_M = 3.0            # narrower than this, a piece is what was left cutting
 OVERLAP_DROP = 0.2        # a building this much inside a bigger one is part of it (or a misread): left out
 STREET_CLEAR_M = 1.0      # buildings and tree trunks keep this far off a street's edge...
 STREET_SHIFT_M = 4.0      # ...a building moved up to this far to (the lidar's edges are a meter or two out)
+BUILDING_SHIFT_M = 6.0    # a building crowding a bigger one is moved this far out at most (buildings.building_gap)
 TREE_SHIFT_M = 6.0        # a tree too close to a building is moved this far out at most (buildings.tree_room)...
 MIN_TREE_M = 4.0          # ...or made smaller where it stood, if that leaves a tree this tall...
 MIN_CROWN_M = 1.5         # ...with a crown this wide (radius); or left out
@@ -425,10 +428,60 @@ def along_streams(route: dict) -> np.ndarray:
     return out
 
 
-def write_yards(route: dict, structures: list[dict]) -> None:
+WOODS_RES_M = 2.0     # the crowns are drawn on a grid this fine...
+WOODS_AROUND_M = 24.0  # ...and each terrain vertex takes the share under them this far across (a
+#                        lone tree in a field is a little shade, a woodlot most of it)
+
+
+def woods_cover(route: dict, trees: np.ndarray) -> np.ndarray:
+    """Per terrain tile vertex, in the layout of terrain.bin: the share (0-255) of the
+    ground around it that's under the trees' crowns, as the game draws them (game trees:
+    x, z, height, lidar crown radius, conifer)."""
+    t = route["terrain"]
+    size, grid = t["tile_size_m"], t["grid"]
+    step = size / (grid - 1)
+    out = np.zeros((len(t["tiles"]), grid, grid), dtype=np.uint8)
+    if len(trees) == 0:
+        return out
+    radii = np.array([shapes.crown(h, r, bool(c))[0] for h, r, c in trees[:, 2:5]])
+    index = cKDTree(trees[:, :2])
+    margin = radii.max() + WOODS_AROUND_M
+    n = int(round((size + 2 * margin) / WOODS_RES_M))
+    centers = (np.arange(n) + 0.5) * WOODS_RES_M - margin  # cell centers, from the tile's corner
+    window = int(round(WOODS_AROUND_M / WOODS_RES_M))
+    at = np.round((np.arange(grid) * step + margin) / WOODS_RES_M - 0.5).astype(int)
+    for k, (a, b, _) in enumerate(t["tiles"]):
+        near = index.query_ball_point([(a + 0.5) * size, (b + 0.5) * size], size * 0.71 + margin)
+        if not near:
+            continue
+        under = np.zeros((n, n), dtype=bool)  # row = z, col = x
+        for i in near:
+            x, z = trees[i, 0] - a * size, trees[i, 1] - b * size
+            r = radii[i]
+            c0, c1 = np.searchsorted(centers, [x - r, x + r])
+            r0, r1 = np.searchsorted(centers, [z - r, z + r])
+            if c0 >= c1 or r0 >= r1:
+                continue
+            dx, dz = centers[c0:c1] - x, centers[r0:r1] - z
+            under[r0:r1, c0:c1] |= dz[:, None] ** 2 + dx[None, :] ** 2 <= r * r
+        share = ndimage.uniform_filter(under.astype(np.float32), size=window, mode="constant")
+        out[k] = np.clip(np.round(share[np.ix_(at, at)] * 255), 0, 255).astype(np.uint8)
+    return out
+
+
+WOODS_EDGE = 0.35  # more of the ground than this under the crowns is the woods (CornField.WOODS_EDGE)
+
+
+def write_yards(route: dict, structures: list[dict], trees: np.ndarray) -> None:
+    """yard_dist.bin and woods.bin."""
+    woods = woods_cover(route, trees)
+    woods.tofile(config.OUT_DIR / "woods.bin")
+    print(f"woods: {(woods > 128).sum()} terrain vertices mostly under trees")
     yards = yard_distances(route, structures + landmark_footprints())
     yards[in_towns(route)] = 0  # all lawns in town: no crops
-    yards[along_streams(route)] = 0  # nor on the creeks' banks
+    # Nor on the creeks' banks: grass, or the woods' floor where they're wooded (a lawn's
+    # mown, so it's drawn over the woods' floor).
+    yards[along_streams(route) & (woods <= WOODS_EDGE * 255)] = 0
 
     yards.tofile(config.OUT_DIR / "yard_dist.bin")
     print(f"yards: {(yards < 30).sum()} terrain vertices within 30 m of a building")
@@ -512,7 +565,8 @@ def main():
         return
     if "--yards" in sys.argv:
         route = json.loads((out_dir / "route.json").read_text())
-        write_yards(route, json.loads((out_dir / "structures.json").read_text())["buildings"])
+        write_yards(route, json.loads((out_dir / "structures.json").read_text())["buildings"],
+                    np.fromfile(out_dir / "trees.bin", dtype="<f4").reshape(-1, 5))
         return
     route = json.loads((out_dir / "route.json").read_text())
     o = route["origin"]
@@ -620,6 +674,12 @@ def tidy(structures: list[dict], trees: np.ndarray, out_dir: Path, route_xz: np.
       landmark's rectangles are left out (the landmark stands there);
     - a building mostly inside a bigger one (OVERLAP_DROP) is left out, as is a sliver
       narrower than SLIVER_M (what was left over cutting a roof patch up);
+    - a building into a bigger one, touching it or closer than buildings are built
+      (buildings.building_gap: 4 m between farm buildings, 3 m beside a house; a lean-to
+      built onto a wall, a row of stores and a co-op's bins excepted) is cut back from it
+      (its far walls where the lidar has them), or moved out from it (BUILDING_SHIFT_M at
+      most, not onto a street, a lot or a landmark, nor nearer the road), or, a big one,
+      cut back further; or left out;
     - a tree stands a yard's width from a building's walls, its crown clear of them by a
       meter unless it's all up over the ridge (buildings.tree_room: the lidar puts a tree
       where its crown is, and a crown hangs over a roof from a trunk in the yard): moved
@@ -659,18 +719,86 @@ def tidy(structures: list[dict], trees: np.ndarray, out_dir: Path, route_xz: np.
                 counts["street"] += 1
                 continue
         kept.append(b)
-    # Biggest first: a smaller one mostly inside a bigger one goes.
+    # Biggest first: a smaller one mostly inside a bigger one goes; one crowding a bigger
+    # one is cut back from it, or moved out from it, or goes.
     kept.sort(key=lambda b: -b["length"] * b["width"])
     out: list[dict] = []
     polys: list[shapely.Polygon] = []
+    cells: dict[tuple[int, int], list[int]] = {}  # (100 m squares: what's been placed near)
+    lots = lot_area(out_dir)
+    counts.update({"cut back": 0, "moved apart": 0, "crowded": 0})
+
+    def placed_near(b: dict) -> list[int]:
+        cx, cz = int(b["x"] // 100), int(b["z"] // 100)
+        return [j for dx in (-1, 0, 1) for dz in (-1, 0, 1) for j in cells.get((cx + dx, cz + dz), [])]
+
+    def fits(b: dict, orig: dict) -> bool:
+        if b.get("roof") == "lean":  # (a lean-to stays built onto what it was)
+            beside = [out[j] for j in placed_near(b)]
+            if shapes.lone_lean(b, beside) and not shapes.lone_lean(orig, beside):
+                return False
+        poly = footprint(b)
+        if streets.intersects(poly) and streets.intersection(poly).area > 1.0:
+            return False
+        if lots.intersects(poly) and lots.intersection(poly).area > 1.0 > lots.intersection(footprint(orig)).area:
+            return False
+        if lm.intersects(poly) and lm.intersection(poly).area > 1.0:
+            return False
+        road = lambda o: route_tree.query([o["x"], o["z"]])[0] - math.hypot(o["length"], o["width"]) / 2
+        return road(b) >= min(ROAD_CLEAR_M, road(orig))
+
+    def make_room(b: dict) -> tuple[dict | None, str]:
+        orig, how = b, ""
+        for _ in range(6):
+            poly = footprint(b)
+            worst = None
+            for j in placed_near(b):
+                if not polys[j].dwithin(poly, shapes.GAP):
+                    continue
+                gap, overlap, need = shapes.spacing(b, out[j], poly, polys[j])
+                if shapes.crowds(gap, overlap, need):
+                    bad = overlap + need - gap
+                    if worst is None or bad > worst[0]:
+                        worst = (bad, j, need)
+            if worst is None:
+                return b, how
+            _, j, need = worst
+            cut = shapes.cut_back(b, out[j], need)
+            if cut is not None and fits(cut, orig) and not shapes.crowds(*shapes.spacing(cut, out[j])):
+                b, how = cut, how or "cut back"
+                continue
+            pushed = shapes.push_away(b, out[j], need, BUILDING_SHIFT_M)
+            if pushed is not None and math.hypot(pushed["x"] - orig["x"], pushed["z"] - orig["z"]) <= BUILDING_SHIFT_M \
+                    and fits(pushed, orig):
+                b, how = pushed, "moved apart"
+                continue
+            cut = shapes.cut_back(b, out[j], need, shapes.KEEP_BIG) if b["length"] * b["width"] >= shapes.BIG_M2 else None
+            if cut is not None and fits(cut, orig) and not shapes.crowds(*shapes.spacing(cut, out[j])):
+                b, how = cut, how or "cut back"
+                continue
+            return None, "crowded"
+        return None, "crowded"
+
     for b in kept:
         poly = footprint(b)
-        inside = sum(poly.intersection(q).area for q in polys if q.intersects(poly))
+        inside = sum(poly.intersection(polys[j]).area for j in placed_near(b) if polys[j].intersects(poly))
         if inside > OVERLAP_DROP * poly.area:
             counts["inside another"] += 1
             continue
+        b, how = make_room(b)
+        if how:
+            counts[how] += 1
+        if b is None:
+            continue
         out.append(b)
-        polys.append(poly)
+        polys.append(footprint(b))
+        cells.setdefault((int(b["x"] // 100), int(b["z"] // 100)), []).append(len(out) - 1)
+    # (A lean-to whose wall went is a gable now, as reshape makes one; the same footprints.
+    # And biggest first again, as they'll be sorted next time: a re-run changes nothing.)
+    order = sorted(range(len(out)), key=lambda k: -out[k]["length"] * out[k]["width"])
+    out, polys = [out[k] for k in order], [polys[k] for k in order]
+    out, again = shapes.reshape(out)
+    assert not again["lean-to pairs made gables"] and not again["slivers left out"], again
     index = shapely.STRtree(polys)
     moved = shrunk = dropped = 0
     tree_out = []
@@ -687,7 +815,6 @@ def tidy(structures: list[dict], trees: np.ndarray, out_dir: Path, route_xz: np.
                 return int(j), need
         return None
 
-    lots = lot_area(out_dir)
     for x, z, h, r, conifer in trees.astype(float):
         con = conifer > 0.5
         orig = (x, z)
@@ -832,7 +959,7 @@ def write_structures(out_dir, structures: list[dict], arr: np.ndarray, route: di
         "buildings": structures,
     }, separators=(",", ":")))
     arr.astype("<f4").tofile(out_dir / "trees.bin")
-    write_yards(route, structures)
+    write_yards(route, structures, arr)
     kinds = {k: sum(1 for s in structures if s["kind"] == k) for k in ("house", "barn", "shed", "bin")}
     print(f"buildings: {len(structures)} {kinds}")
     print(f"trees: {len(arr)}, {int(arr[:, 4].sum()) if len(arr) else 0} conifers")

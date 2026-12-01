@@ -41,6 +41,9 @@ const STRIDE := 20  ## floats an instance takes in a MultiMesh buffer: transform
 const EAVES := {"house": 0.6, "barn": 0.45, "shed": 0.75, "store": 1.0}
 const PARAPET_M := 0.7  ## a store's parapet stands this far over its roof
 const MIN_WALL_M := 2.2
+const HIP_ONE_STORY := 0.4  ## of the one-story houses, this share have hip roofs...
+const HIP_TWO_STORY := 0.12  ## ...of the two-story ones, this...
+const HIP_SQUARE := 0.3  ## ...and this more, if the house is near square
 ## Roofs a building has no photo of: dark shingles on houses; steel, mostly, on the rest.
 const HOUSE_ROOFS: Array[Color] = [Color(0.27, 0.26, 0.26), Color(0.22, 0.21, 0.22), Color(0.33, 0.27, 0.22),
 	Color(0.30, 0.31, 0.33), Color(0.24, 0.30, 0.26)]
@@ -167,8 +170,10 @@ func instance_count() -> int:
 
 
 ## The season's look: leaf color (green, fall colors, bare gray), snow on top, lit windows.
-func set_look(leaf: Color, snow: float, night: float) -> void:
+func set_look(leaf: Color, snow: float, night: float, fall := 0.0, bare := 0.0) -> void:
 	material.set_shader_parameter("leaf", leaf)
+	material.set_shader_parameter("fall", fall)
+	material.set_shader_parameter("bare", bare)
 	material.set_shader_parameter("snow", snow)
 	material.set_shader_parameter("night", night)
 	_night = night > 0.5
@@ -428,7 +433,19 @@ func _roof(b: Dictionary, kind: String, i: int, below: float, height: float) -> 
 	color.a = clampf((eave + below) / height, 0.05, 1.0)
 	if shape == "lean":  # one slope, up to its high side (+z or -z)
 		color.a += 2.0 if float(b.get("high", 1)) > 0.0 else 4.0
+	elif kind == "house" and shape == "gable" and hipped(b, i, eave):
+		color.a += 8.0  # a hip roof (the shader slopes the gable ends back)
 	return color
+
+
+## Does this house have a hip roof? Picked per house (the lidar can tell a hip from a gable,
+## but only from the point clouds): a ranch house often, a square one (a foursquare) more
+## often still, an old two-story farmhouse seldom.
+static func hipped(b: Dictionary, seed: int, eave: float) -> bool:
+	var share := HIP_ONE_STORY if eave < 4.4 else HIP_TWO_STORY
+	if float(b.length) < float(b.width) * 1.3:
+		share += HIP_SQUARE
+	return _hash(seed * 31 + 7) < share
 
 
 func _place_tree(by_kind: Dictionary, i: int) -> void:
@@ -444,7 +461,9 @@ func _place_tree(by_kind: Dictionary, i: int) -> void:
 	var spin := _hash(i * 3 + 1) * TAU
 	var xf := Transform3D(Basis(Vector3.UP, spin) * Basis.from_scale(Vector3(crown, height, crown)), Vector3(x, ground - 0.3, z))
 	var shade := 0.85 + 0.3 * _hash(i * 7 + 2)
-	_append(by_kind[kind], xf, Color(shade, shade * (0.95 + 0.1 * _hash(i * 11)), shade * 0.9), Color(1, 1, 1, 1))
+	# (Custom red 0 marks a conifer: green all year, snow on its boughs. scenery.gdshader)
+	_append(by_kind[kind], xf, Color(shade, shade * (0.95 + 0.1 * _hash(i * 11)), shade * 0.9),
+		Color(0, 1, 1, 1) if kind == "conifer" else Color(1, 1, 1, 1))
 
 
 ## One multimesh per kind present in the block.

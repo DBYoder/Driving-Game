@@ -14,6 +14,7 @@ var stations := PackedFloat32Array()  ## station of the road point nearest each 
 var heights := PackedFloat32Array()
 var road_distance := PackedByteArray()  ## meters from the centerline, per vertex
 var yard_distance := PackedByteArray()  ## meters from the nearest building, per vertex (may be empty)
+var woods := PackedByteArray()  ## how much of the ground's under the trees' crowns (0-255), per vertex (may be empty)
 var _by_coord := {}
 var _indices := {}  ## vertices per side -> PackedInt32Array
 
@@ -34,13 +35,20 @@ static func load_from(dir: String, desc: Dictionary) -> TerrainTiles:
 	if t.heights.size() != expected or t.road_distance.size() != expected:
 		push_error("terrain data has %d heights, expected %d" % [t.heights.size(), expected])
 		return null
-	var yards := dir.path_join("yard_dist.bin")
-	if FileAccess.file_exists(yards):
-		t.yard_distance = FileAccess.get_file_as_bytes(yards)
-		if t.yard_distance.size() != expected:
-			push_error("yard_dist.bin doesn't match the terrain tiles; ignoring it")
-			t.yard_distance = PackedByteArray()
+	t.yard_distance = _per_vertex(dir.path_join("yard_dist.bin"), expected)
+	t.woods = _per_vertex(dir.path_join("woods.bin"), expected)
 	return t
+
+
+## A byte per terrain vertex from `path` (empty if it's not there or doesn't match).
+static func _per_vertex(path: String, expected: int) -> PackedByteArray:
+	if not FileAccess.file_exists(path):
+		return PackedByteArray()
+	var values := FileAccess.get_file_as_bytes(path)
+	if values.size() != expected:
+		push_error("%s doesn't match the terrain tiles; ignoring it" % path.get_file())
+		return PackedByteArray()
+	return values
 
 
 ## Station of the road point nearest the tile under (x, z), or -1 off the corridor: a
@@ -105,6 +113,14 @@ func yard_distance_smooth(x: float, z: float) -> float:
 	return _smooth(yard_distance, x, z)
 
 
+## How much of the ground's under the trees' crowns, 0-1 (the woods' floor past about a
+## third: no crops, no corn), interpolated the same way; 0 = none, or outside the corridor.
+func woods_smooth(x: float, z: float) -> float:
+	if woods.is_empty() or not _by_coord.has(Vector2i(floori(x / size), floori(z / size))):
+		return 0.0
+	return _smooth(woods, x, z) / 255.0
+
+
 func _smooth(values: PackedByteArray, x: float, z: float) -> float:
 	var c := Vector2i(floori(x / size), floori(z / size))
 	if not _by_coord.has(c):
@@ -134,8 +150,10 @@ func build_mesh(i: int, lod := 0) -> ArrayMesh:
 	var oz := coords[i].y * size
 	var verts := PackedVector3Array()
 	var uvs := PackedVector2Array()
+	var shade := PackedVector2Array()  ## (UV2.x: the woods, 0-1)
 	verts.resize(n * n)
 	uvs.resize(n * n)
+	shade.resize(n * n)
 	for row in n:
 		for col in n:
 			var fr := row * skip
@@ -148,12 +166,14 @@ func build_mesh(i: int, lod := 0) -> ArrayMesh:
 			verts[row * n + col] = Vector3(ox + fc * step, h, oz + fr * step)
 			var yard := 255.0 if yard_distance.is_empty() else float(yard_distance[base + fr * grid + fc])
 			uvs[row * n + col] = Vector2(road_distance[base + fr * grid + fc], yard)
+			shade[row * n + col] = Vector2(0.0 if woods.is_empty() else woods[base + fr * grid + fc] / 255.0, 0.0)
 
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = verts
 	arrays[Mesh.ARRAY_NORMAL] = grid_normals(verts, n)
 	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_TEX_UV2] = shade
 	arrays[Mesh.ARRAY_INDEX] = _grid_indices(n)
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)

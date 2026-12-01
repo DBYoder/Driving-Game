@@ -42,6 +42,21 @@ gas, brake, boost, handbrake and horn on the right), tappable menus and garage, 
 phone's own keyboard for the leaderboard name, sideways full screen, and lighter graphics
 to start with. The web build is single-threaded now, so it runs on iPhones too.
 
+**v0.9.9: better looking, at no cost.** Buildings no longer touch or run into each other:
+each has room around it (4 m between farm buildings, 3 m beside a house), with a lean-to on
+its barn and a town's row of shops excepted. From a review of the graphics, improvements that
+add nothing to draw: snow on the lawns in winter (they stayed green), a color grade for
+each condition (a washed-out storm, a cool night), glossy car paint with the sky in it, a
+brighter moon and the towns' glow on the night sky, each tree its own shape and color (fall
+colors at harvest, bare branches in winter, the conifers staying green). The graphics
+loop's passes 3 and on (docs/GRAPHICS.md). A wet road in the storm, and road paint and signs
+that shine back in your headlights at night. Smoother asphalt up close, buildings that sit
+on the ground, rippling creeks, and the town's streets wet in the rain too. The woods have their floor (no
+crop rows or corn among the trees). In the storm, rain beads on the windshield and the wipers
+sweep it off (the in-car view). The corn's top is rows, leaves and tassels from above, not a
+checkerboard. The walls have their siding (lap boards, barn boards, steel ribs, brick), and
+the hog barns their curtain sides. Some houses have hip roofs, and the bins are corrugated steel.
+
 **v0.9.8: room between the trees and the buildings.** Trees keep a yard's width (3 m) from
 every wall now, and their crowns a meter clear of it, so no more trees growing through
 barns or pressed against farmhouses; a tall shade tree may still spread over a low shed's

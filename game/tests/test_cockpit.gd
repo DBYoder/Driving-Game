@@ -239,6 +239,35 @@ func test_the_eyes_are_inside_the_cabin() -> void:
 		cockpit.free()
 
 
+func test_rain_on_the_windshield() -> void:
+	var car := Car.new()
+	car.stats = CarStats.preset("legend")
+	car.route = route
+	car.station = 2000.0
+	for id: String in CARS:
+		var cockpit := Cockpit.new()
+		cockpit.build(CarStats.preset(id))
+		var glass: Mesh = cockpit._rain.mesh
+		var box := glass.get_aabb()
+		var cabin := CarModel.cabin_points(CarStats.preset(id))
+		check(glass.get_faces().size() >= 6, "%s: the windshield's there to rain on" % id)
+		check(box.position.x < -0.4 and box.end.x > 0.4, "%s: all the way across (%.2f to %.2f)" % [id, box.position.x, box.end.x])
+		check(box.end.z < float(cabin.roof_front.x) + 0.05 and box.position.z > float(cabin.windshield_base.x) - 0.05,
+			"%s: and only the windshield (z %.2f to %.2f)" % [id, box.position.z, box.end.z])
+		Cockpit.rain = 0.0
+		cockpit._read(car, 30.0, 1.0 / 60.0)
+		check(not cockpit._rain.visible, "%s: nothing on it when it's dry" % id)
+		Cockpit.rain = 1.0
+		cockpit._read(car, 30.0, 1.0 / 60.0)
+		cockpit._read(car, 30.0, 1.0 / 60.0)
+		var m := cockpit._rain.material_override as ShaderMaterial
+		check(cockpit._rain.visible and float(m.get_shader_parameter("wiper_time")) > 0.03,
+			"%s: in the rain, drops and the wipers going" % id)
+		cockpit.free()
+	Cockpit.rain = 0.0
+	car.free()
+
+
 func test_the_gauges_follow_the_car() -> void:
 	var car := Car.new()
 	car.stats = CarStats.preset("legend")

@@ -45,7 +45,7 @@ void fragment() {
 	if (info.y < 0.25) {
 		// Each slab a shade of its own, a fine grain in it.
 		float slab = g_hash(floor(vec2(ia1.x / 3.66, ia1.y / 4.6)) + 3.0);
-		col = concrete * (0.96 + 0.08 * slab) * (1.0 + (g_hash(floor(wp * 9.0)) - 0.5) * 0.08 * g_fine(0.11, px))
+		col = concrete * (0.96 + 0.08 * slab) * (1.0 + (g_noise(wp * 9.0) + g_noise(wp * 23.0 + 17.0) - 1.0) * 0.1 * g_fine(0.11, px))
 			* (1.0 + (g_noise(wp / 3.0) - 0.5) * 0.06);
 		// Joints along the lanes and across every 4.6 m, the way the slabs were poured.
 		float axis = info.x * 3.0;
@@ -58,8 +58,10 @@ void fragment() {
 	} else {
 		col = g_grass(verge * 0.97, wp, px);
 	}
+	float soaked = info.y < 0.25 ? g_soaked(wp) : 0.0;  // (wet: the concrete)
+	col *= 1.0 - WET_DARK * soaked;
 	ALBEDO = col;
 	// (The sky's reflection, as the sun's fix needs to know it: shaders/sun.gdshaderinc.)
 	SPECULAR = 0.0;
-	EMISSION = g_emission(ALBEDO, world_pos, 1.0);
+	EMISSION = sun_encode(sun_decode(g_emission(ALBEDO, world_pos, 1.0)) + g_wet_shine(soaked, NORMAL, VIEW));
 }

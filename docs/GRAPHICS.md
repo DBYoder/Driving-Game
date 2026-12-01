@@ -22,15 +22,17 @@ item names where the fix lives. Done items move to the log.
    - A row of buildings becomes one 75 m "house".
 
    Fix: `tools/buildings.py`, called from the bake's `tidy()`.
-2. **Roof forms.** Barns have a gambrel and everything else a gable. Add hip roofs on some
+- ~~**Room between the buildings.**~~ Done in iteration 12 (the owner: "some buildings
+  collide... buildings should not touch, and should also have logical separation").
+2. **Roof forms.** *Iteration 11: hip roofs on some houses.* Barns have a gambrel and everything else a gable. Add hip roofs on some
    houses, round-roofed quonsets, and low hog barns with curtain sides and a ridge vent.
    Give a gable to the plainer barns (machine-built ones aren't gambrels). Pick by kind,
    size and how near town, until the bake can read the roof's profile off the lidar.
    Fix: `scenery_meshes.gd`, `shaders/scenery.gdshader`.
-3. **Walls that look built.** Long walls are blank or carry a few stretched windows. Space
+3. **Walls that look built.** *Iteration 10: the siding and the hog barns' curtains.* Long walls are blank or carry a few stretched windows. Space
    windows and doors to the wall's length, give machine sheds sliding doors, steel sheds
    their panel lines, houses a porch and a foundation line. Fix: `scenery.gdshader`.
-4. **Bins and silos.**
+4. **Bins and silos.** *Iteration 13: the bins' corrugated steel.*
    - Bins: corrugated steel with cone roofs.
    - Silos: concrete stave with a dome.
    - Co-ops: bins in groups, with legs and catwalks.
@@ -67,6 +69,54 @@ item names where the fix lives. Done items move to the log.
 
 13. **Anti-aliasing on Medium** (FXAA or 2x MSAA in the Compatibility renderer). Watch the
     pop-in distances (the QA drive reports them).
+
+### From the review (2026-11-30): improvements that cost nothing to draw
+
+The owner asked for improvements that don't cost performance. Each of these adds no draw
+calls, models, textures or passes: only values, a few instructions in shaders that already
+run, or data worked out at bake time.
+
+Tested in this renderer:
+- Color adjustments work, and they're done in the tonemapping pass it runs anyway.
+- Sky reflections work, and the sky is still, so its reflection is drawn once.
+- FXAA doesn't exist here (switching it on changed nothing), so anti-aliasing on Medium
+  would be 2× MSAA. That has a real cost: leave it on High.
+
+1. ~~Snow on the lawns~~ (pass 3).
+2. ~~Color per condition~~ (pass 3).
+3. ~~Paint and glass that catch the sky~~ (pass 3).
+4. ~~A brighter moon, and the towns' glow on the night sky~~ (pass 3).
+5. ~~Tree variety: each tree its own fall color and crown shape~~ (pass 4).
+6. ~~Bare winter trees, with snow on the conifers~~ (pass 4).
+7. ~~A wet road in the storm~~ (pass 5).
+8. ~~Road paint and signs that shine in the headlights~~ (pass 5).
+9. ~~Smoother asphalt up close~~ (pass 6).
+10. ~~Contact shading: the walls darker at their foot and under the eaves~~ (pass 6).
+11. ~~Water: muddy, rippling, the sky in it~~ (pass 6).
+12. ~~The woods' floor: no crop rows under the trees~~ (pass 7, baked). Muddy creek banks are
+    left for later.
+13. ~~Shading baked into the models' vertex colors~~: the trees had it already, and the walls'
+    is per pixel (pass 6). See iteration 7.
+
+### After the list: what the loop finds next
+
+With the 13 done, each pass looks at the latest capture for the most visible thing left,
+cheap to draw. Done:
+- ~~Rain on the windshield, and the wipers~~ (pass 8). The in-car view in the storm had
+  the world's rain streaks but nothing on the glass.
+- ~~Corn from above~~ (pass 9).
+- ~~Walls that look built~~ (pass 10, plan item 3): the siding, and the hog barns'
+  curtain sides.
+- ~~Hip roofs~~ on some houses (pass 11, plan item 2), picked per house.
+- ~~Room between the buildings~~ (iteration 12, the owner's report).
+- ~~Corrugated bins~~ (iteration 13, plan item 4).
+
+Seen and not done yet:
+- **Summer greens.** The fields are a bright lime from above, the corn and the soybeans
+  nearly the same.
+- **Hip roofs from the lidar.** Pass 11 picks them per house. Reading them off the lidar
+  needs the point clouds again (a 1.5 GB download).
+- **The rest of plan item 2:** quonsets, and gables on the plainer barns.
 
 ## The loop
 
@@ -213,3 +263,410 @@ Highway 1 and 657 on Highway 22.
 
 **Left for later:** trees against each other. A moved tree can now crowd its neighbors in a
 grove, which reads as one canopy and is fine for now.
+
+### Iteration 3 (2026-11-30): snow on the lawns, color per condition, glossy paint, moonlight
+
+**What was wrong** (the review):
+- In winter the lawns around farms and in town stayed mint green.
+- The storm's fields were sunny green under a black sky.
+- The car paint was flat.
+- Night was murky past the headlights, with no glow from the towns.
+
+**What changed.**
+- **Snow on the lawns** (`terrain.gdshader`): a lawn is the verge's color tinted greener,
+  and a snowy verge tinted green is mint. The tint now goes with how colorful the verge is,
+  so it's none at all under snow.
+- **Color per condition** (`Condition.GRADES`, applied as the Environment's adjustments in
+  `apply_condition`):
+
+  | Condition | Saturation | Contrast | Brightness |
+  |---|---|---|---|
+  | Storm | 0.66 | 1.05 | 0.96 |
+  | Night | 0.85 | 1.0 | 1.03 |
+  | Winter | 0.88 | 1.03 | 1.0 |
+  | Summer | 1.04 | 1.03 | 1.0 |
+  | Harvest | 1.06 | 1.04 | 1.0 |
+
+  An extra contrast at night (1.06) was tried and dropped: it crushed the dash to black.
+- **Paint that catches the sky** (`car_model.gd`):
+  - The player's paint: roughness 0.42 → 0.12, metallic 0.15 → 0.45, specular 0.7. It goes
+    dull (0.65) as the car's beaten up.
+  - Glass: roughness 0.2 → 0.06.
+  - Traffic's cars and trucks: 0.3 and 0.2 (`TrafficModels.GLOSSY`).
+- **Night:**
+  - The moon: 0.12 → 0.28.
+  - The towns' glow on the haze (`sky.gdshader` `town_glow`, aimed by `main.gd`
+    `_aim_town_glow`): a sodium-orange glow low on the horizon toward each end of the route.
+    Iowa City is brightest; it fades as you drive into a town.
+  - It's aimed again only every 400 m, and only at night, since the sky's reflection is
+    redrawn when it changes.
+
+**Shown:** `build/gfx/it3-before` and `it3-after`, compared in
+`it3-before-vs-it3-after/`. That's 112 shots of Highway 1 in summer, night, storm and
+winter, the tour now including the in-car view, the hood over the corn, the car up close
+and the creek under the Old Mans Creek bridge. The most changed are the storm's (the grade)
+and the night's (the moon and the glow).
+
+**Cost:** none. No draw calls, models or textures; the grade rides on the tonemap pass.
+
+**Tests:** `test_each_condition_has_its_own_grade` and
+`test_the_paint_catches_the_sky_till_its_scuffed`.
+
+### Iteration 4 (2026-11-30): each tree its own, through the year
+
+**What was wrong** (the review):
+- Every broadleaf tree was the same round crown in the same color.
+- At harvest every tree was the same orange.
+- In winter the trees were brown mushrooms: a full, round canopy under a cap of snow.
+- The conifers went brown with the rest and took the same snow.
+
+**What changed** (all in `scenery.gdshader`; the crowns are shaped where they're drawn, so
+the meshes and the bake are the same):
+- **Each crown its own shape.** Hashed from where the tree stands: a little narrower or
+  rounder, taller or shorter (0.88–1.2), with a lumpy outline. It's never wider than the
+  crown the bake keeps the buildings clear of (`tools/buildings.py`).
+- **Each tree its own green**, a few percent either way.
+- **Fall colors** (`Condition.fall`, at harvest): about a fifth of the trees still green, a
+  third yellow, a third the season's orange, and the rest red.
+- **Bare in winter** (`Condition.bare`):
+  - The broadleaf crowns are narrower (a vase of branches, not a canopy).
+  - Their color is a gray-brown tangle of twigs, from two crossing sets of streaks. A single
+    set read as ribs, like a pinecone.
+  - Snow sits lightly on them.
+- **Conifers stay green** with their needles and take the snow on their boughs. The scenery
+  marks them in the instance's custom data (`_place_tree`).
+
+**Shown:** `build/gfx/it4-before` (summer, harvest and winter) and `it4-after` (all five
+conditions; the next pass's before), compared in `it4-before-vs-it4-after/`. The most
+changed are the harvest's tree lines and the winter's.
+
+**Cost:** none. A few more shader instructions on the trees; no draw calls or meshes.
+
+**Test:** `test_the_trees_through_the_year`.
+
+### Iteration 5 (2026-11-30): a wet road, and paint and signs that shine back at night
+
+**What was wrong** (the review):
+- In the storm the road was as dry as in summer under the rain.
+- At night the lane lines past the headlights' pool were as dim as the asphalt, and the
+  signs were dark. Real road paint has glass beads in it, and signs are sheeting: both
+  send a headlight's light back toward it, so from the driver's seat they shine.
+
+**What changed:**
+- **A wet road** (`road.gdshader` `wet`, from `Condition.rain`):
+  - The paved part is darker, in patches where the water lies. The gravel soaks it up, and
+    ice stays ice.
+  - At a glancing look the haze is mirrored in it, so the road ahead shines gray-white
+    toward the horizon.
+- **Retroreflection** (`sun.gdshaderinc`, for a shader that `#define`s RETROREFLECTIVE):
+  - A headlight's light comes back toward it: up to 7 times as bright where you look along
+    the beam. In the chase view the camera's just behind the lights.
+  - It's for the road's lines (center and edge; not under ice) and for the signs' faces,
+    which now have their own shader (`sign.gdshader`; `Roadside._material(color, true)`).
+  - The sun and the moon don't do it: it's only for the lights that aren't directional.
+
+**Shown:** `build/gfx/it4-after` and `it5-after`, compared in `it4-after-vs-it5-after/`.
+The most changed are the storm's (the road) and the night's (the lines far up the beam).
+
+**Cost:** none. A few instructions on the road; the signs' shader is as plain as their old
+material.
+
+**Test:** the sign faces are reflective and the posts aren't (`test_routes`,
+`test_highway_22_starts_in_the_4_way_stop_pointed_west`).
+
+### Iteration 6 (2026-11-30): asphalt up close, walls on the ground, water, all the paving wet
+
+**What was wrong:**
+- From the review:
+  - Up close the asphalt was a checkerboard: its grain was hashed squares 11 cm across,
+    which read as tiles at a low look.
+  - The buildings floated: a wall was as light at the ground as up under the eaves.
+  - The creeks were a flat gray strip.
+- Seen in pass 5's storm: only the highway got wet. The town's streets, the 4-way stop's
+  concrete and the parking lots stayed dry under the rain.
+
+**What changed:**
+- **The asphalt's grain** (`g_asphalt` in `ground.gdshaderinc`) is two layers of smooth
+  noise, and so is the concrete's at the junction.
+- **Contact shading** (`scenery.gdshader`), worked out per pixel:
+  - The walls are darker at the foot, to 0.64 at the ground and full by 1.5 m. It's by the
+    meter, so a barn and a shed get the same foot.
+  - They're also a little darker just under the eaves.
+  - A wall is one quad from the ground to the eaves, so the old vertex shade was a gradient
+    up the whole wall, not a foot.
+- **Water** (`water.gdshader`, on the creeks under the bridges):
+  - Muddy, with two layers of ripples drifting their own ways.
+  - Smooth enough to mirror the sky at a glancing look; looking down, you see the water's
+    own color.
+  - Frozen over in winter.
+- **All the paving wet** in the rain:
+  - One global, `ground_wet` (`Condition.rain`), and two helpers in `ground.gdshaderinc`:
+    `g_soaked` (where the water lies) and `g_wet_shine` (the haze mirrored in it).
+  - Used by the road (in place of pass 5's own uniform), the streets, the junction's
+    concrete and the lots.
+
+**Shown:** `build/gfx/it5-after` and `it6-after`, compared in `it5-after-vs-it6-after/`.
+
+**Cost:** none. A few more instructions in shaders that were already drawing; the water's
+is one small mesh per bridge.
+
+**Test:** the water's shader and its freezing (`test_bridges`, `test_the_bridge_is_built`).
+
+### Iteration 7 (2026-11-30): the woods' floor, and no corn in the woods
+
+**What was wrong** (the review):
+- Under a woodlot or along a wooded creek, the ground was whatever field the grid put
+  there: soybean rows, stubble, hay swaths or a mown lawn.
+- The 3D corn grew right in among the trees.
+
+**What changed:**
+- **The woods, baked** (`tools/bake_lidar.py` `woods_cover`, written as `woods.bin` with
+  the yards by `--yards`):
+  - For each terrain vertex, the share of the ground around it (24 m across) that's under
+    the trees' crowns, as the game draws them.
+  - A lone tree in a field is a little shade (about 0.15); a woodlot is most of it (0.8 and
+    up).
+  - Highway 1 has 72,004 vertices mostly under trees, and Highway 22 has 59,814.
+- **The woods' floor** (`terrain.gdshader`, from the mesh's UV2, which was unused):
+  - It's drawn from a sixth under the crowns, and fully from a third. It's shaded: last
+    year's leaves, with the odd patch of grass, and snow a little shaded in winter.
+  - A yard's lawn is still drawn over it (it's mown, trees or not).
+  - The creeks' banks were all lawn. Now they're lawn only where they're open, and the
+    woods' floor where they're wooded.
+- **No corn in the woods:** `CornField.clearance` stops the corn (its clumps, its canopy and
+  its walls) where a third of the ground is under the trees (`WOODS_EDGE`). The hay bales
+  stay out too.
+
+**Item 13** (shading baked into the models): there was nothing left to bake.
+- The trees' crowns already shade themselves in their vertex colors: lighter on top,
+  darker underneath (`SceneryMeshes._crown`, `_blob`).
+- A building's wall is one quad from the ground to the eaves, so a vertex color can only
+  be a gradient up the whole wall. The contact shading pass 6 added is per pixel instead.
+
+**Shown:** `build/gfx/it6-after` and `it7-after`, compared in `it6-after-vs-it7-after/`.
+The creek under the Old Mans Creek bridge shows it best.
+
+**Cost:**
+- Drawing: none. The terrain already had a UV2 to fill, and its shader does a few more
+  instructions.
+- Data: `woods.bin` is a byte per terrain vertex (1.3 MB for Highway 1, 0.7 MB for
+  Highway 22), loaded with the terrain.
+
+**Tests:**
+- `test_the_woods_floor_is_where_the_crowns_are` (the bake).
+- `test_no_crops_in_the_woods`: a vertex deep in a woods has no corn and is drawn as the
+  woods' floor.
+
+**Left for later:** muddy creek banks. They need the distance to the water, which only the
+bridges' creek courses know.
+
+### Iteration 8 (2026-11-30): rain on the windshield, and the wipers
+
+**What was wrong:** in the storm the in-car view had the world's rain streaks but a dry,
+clear windshield and no wipers.
+
+**What changed** (`windshield_rain.gdshader`, on the Cockpit's `_windshield`):
+- **Where it's drawn:** on the windshield's own glass (the car model's glass facing
+  forward, ahead of the roof), 1.2 cm inside it. It's only drawn in the rain
+  (`Cockpit.rain`, set from `Condition.rain`).
+- **The drops:**
+  - At most one drop to each 2.8 cm square of glass, 2–5 mm across, three in four squares
+    in a downpour.
+  - Each is a little lens: the sky upside down in it (bright at the bottom, dark at the
+    top) and a darker rim.
+- **The wipers:**
+  - Two blades in tandem, sweeping up and back over 1.5 s, easing at the ends.
+  - Each is pivoted at the bottom edge, sized to the car's windshield.
+  - Where a blade has passed, the drops are gone, and they bead back over the next 3 s, each
+    in its own time. The top corners they don't reach stay beaded.
+  - The blades are drawn in the same shader: one mesh in all.
+
+**Shown:** `build/gfx/it7-after` and `it8-after` (the storm), compared in
+`it7-after-vs-it8-after/`. Only the in-car view changes.
+
+**Cost:**
+- In the in-car view in the storm only: one more draw call and a short shader on the
+  windshield's pixels.
+- Anywhere else: nothing; the mesh is hidden.
+
+**Test:** `test_rain_on_the_windshield`. For each car:
+- the glass is there, all the way across, and only the windshield;
+- nothing's drawn when it's dry;
+- the wipers run in the rain.
+
+### Iteration 9 (2026-11-30): the corn's top from above
+
+**What was wrong:** seen from up high (the farmyard and drone shots, and any time the road
+crests a rise over a field), the top of the corn was a checkerboard.
+- Near, it was 0.8 m squares, each all leaf or all tassel.
+- Further out, it was 5 m squares a quarter lighter or darker.
+- Both were hashed with `sin()`, which goes coarse far from the origin.
+
+**What changed** (`corn_canopy.gdshader`, the top):
+- **The rows:** 76 cm apart, running each field's own way, as the terrain has them.
+- **The leaves:** two layers of smooth noise over the rows.
+- **The tassels:** fine tan flecks where a third layer of noise peaks, mostly on the rows.
+- **Fading out:** each fades to its average as it gets too small to see (rows by 0.35 m a
+  pixel, leaves by 0.6 m), so the top doesn't shimmer.
+- **Patches:** 7 m smooth noise instead of squares, and an integer hash all through.
+- **From afar:** the same color as before, a little less tassel.
+
+**Shown:** `build/gfx/it8-after` (the storm) and `it7-after` before, and `it9-after`
+(summer, harvest, night and the storm; winter has no corn). The farmhouse at mile 4 shows
+it best.
+
+**Cost:** none. A few more instructions on the corn's top, a mesh that was drawn anyway.
+
+### Iteration 10 (2026-11-30): walls that look built
+
+**What was wrong:** the owner's first complaint was buildings with "one massive flat side".
+Their shapes were fixed in iteration 1, but every wall was still one flat color, and a
+hog barn's 90 m long side was a blank band.
+
+**What changed** (plan item 3, in the shader: no new meshes):
+- **Each kind's siding.** `SceneryMeshes.SIDING` marks a wall's kind in its UV2, which the
+  walls didn't use. `siding_shade` in `scenery.gdshader` draws it, by the meter:
+  - a house's lap boards: a shadow line under each 20 cm board;
+  - a barn's vertical boards and battens, every 40 cm;
+  - a steel shed's ribs, every 23 cm, each with a light and a dark edge;
+  - a store's brick courses, the bricks staggered.
+
+  Each fades out as it gets too fine to see, so a far-off wall is its plain color, not a
+  shimmer. Bins and the co-ops' elevators have none.
+- **Hog barns.** A long (over 36 m), low (ridge under 6.6 m), gable-roofed steel shed
+  9–22 m wide is a confinement barn:
+  - Its long walls get curtain sides: a band of pale tarp from a meter up to under the
+    eaves, sagging a little between posts every 3 m.
+  - It's picked by its shape, not its eaves, because the lidar reads eaves high.
+  - Highway 1 has 25 of them and Highway 22 has 24.
+- **Gable ends:** they no longer get the shade under the eaves (pass 6). They're up under
+  the roof, with no eaves over them.
+- **A new tour shot,** `hog-barn-side`: the 95 m hog barn at mile 4, from its side. A
+  pinned shot frames a building from its own angle, and these two came out end-on
+  (and one of them a machine shed).
+
+**Shown:** `build/gfx/it10-after`, all five conditions. Compared with `it9-after` for
+summer, harvest, night and the storm, and with `it7-after` for winter.
+
+**Cost:** none. A few instructions on the walls.
+
+**Test:** `test_each_kind_has_its_siding`.
+
+### Iteration 11 (2026-11-30): hip roofs on some houses
+
+**What was wrong:** every house had a gable roof. In Iowa a ranch house often has a hip
+roof, and so does a foursquare (the square two-story farmhouse).
+
+**What changed** (plan item 2):
+- **Which houses** (`Scenery.hipped`):
+  - 40% of one-story houses, 12% of two-story ones, and 30% more of either if it's near
+    square.
+  - Picked per house from where it stands: 837 of Highway 1's 2,189 gable-roofed houses.
+  - Reading hips off the lidar would need the point clouds again; the plan allows a pick
+    "by kind, size and how near town" until then.
+- **The flag:** a hip roof is +8 on the instance's eaves value (the custom data's alpha,
+  which already carries +2 or +4 for a lean-to).
+- **How it's drawn** (`scenery.gdshader`): from the gable model, with no new meshes.
+  - The model marks its gable ends (`SceneryMeshes.GABLE_END` in their UV2).
+  - On a hip roof the gable ends come down to the eaves and out over the end walls, as far
+    as the sides' eaves are. Their apex comes in to where the ridge now ends: half the
+    house's width in from each end, the same pitch all round, or a pyramid on a square
+    house.
+  - Those ends are colored and lit as roofing at their own pitch.
+  - The barge boards and the attic windows in the gables go.
+  - The shader and the model share the house's overhangs (`HOUSE_EAVES`, `HOUSE_ENDS`;
+    a test checks they agree).
+- **A new tour shot:** `hip-roof-house`.
+
+**Shown:** `build/gfx/it10-after` and `it11-after`, compared in
+`it10-after-vs-it11-after/`.
+
+**Cost:** none. The same meshes, and a few more instructions on the houses' vertices.
+
+**Test:** `test_some_houses_have_hip_roofs`:
+- a fair share of the houses have them, and no barns or sheds;
+- a hip roof keeps its own eaves;
+- the gable ends are marked;
+- the shader's overhangs are the model's.
+
+### Iteration 12 (2026-12-01): room between the buildings
+
+**What was wrong** (the owner: "there are some buildings that collide as well. Buildings
+should not touch, and should also have logical separation as some are grouped closer
+together than buildings normally are"):
+- **How it happens:** the lidar's roof patches are cut into rectangles. A house with its
+  garage, a barn with its sheds, or a row of hog barns comes out as boxes jammed
+  together, each with its own roof and color.
+- **The fit:** the rectangles fit loosely, so neighbors overlap a little or stand a meter
+  apart where the real ones have a yard between them.
+- **The audit:** it now counts these (`buildings.building_crowding`). Highway 1 had 1,122
+  buildings crowded:
+  - 53 into another;
+  - 617 touching another;
+  - 452 closer than buildings are built.
+
+**The rule** (`tools/buildings.py` `building_gap`):
+
+| Between | Gap |
+|---|---|
+| Farm buildings | 4 m between their walls (room to drive a tractor between) |
+| A house and anything | 3 m (a town's side yards, a farmhouse and its garage) |
+| A bin and a shed or a barn | 2 m |
+| Two bins | 1 m |
+| A co-op's bins and its elevator | 0.5 m |
+
+Built to touch, and still never overlapping:
+- a lean-to's high side against the wall it's built onto (`built_onto`);
+- a town's shops, which share their side walls.
+
+**The fix** (the bake's `tidy()`, re-applied to both routes with `--tidy`):
+- Biggest first: the big buildings stay where the lidar has them.
+- A smaller one crowding a bigger one is cut back from it: its near wall comes in until
+  they're far enough apart, and its far walls stay where the lidar has them. That's only
+  if each side keeps 3 m and the building keeps 60% of its footprint, and it doesn't
+  leave a strip or a tower.
+- Otherwise it's moved straight out from the bigger one, 6 m at most. It's not moved onto
+  a street, a lot or a landmark, nor nearer the road, and a lean-to stays built onto its
+  wall.
+- Otherwise a big one (100 m² and up) is cut back further, to 35% of its footprint.
+- Otherwise it's left out.
+- Tidying twice changes nothing.
+
+| Route | Cut back | Moved apart | Left out |
+|---|---|---|---|
+| Highway 1 (of 4,727) | 531 | 463 | 118 (mostly sheds and garages of 25–100 m²) |
+| Highway 22 (of 2,519) | 222 | 203 | 53 |
+
+The trees are tidied after, around the new footprints.
+
+**Shown:** `build/gfx/it12-before` and `it12-after` (summer), compared in
+`it12-before-vs-it12-after/`. There are six new pinned shots of the worst ones: barns
+into each other at mile 1, houses into each other in Iowa City, a house into a shed at
+mile 12, sheds too close in Kalona, a garage against a house at mile 3, and sheds against
+a house in Iowa City.
+
+**Cost:** none. The same buildings, a few fewer.
+
+**Tests:**
+- `test_buildings_are_built_apart`;
+- `test_a_building_too_close_is_cut_back_or_moved`;
+- `test_buildings_are_given_room_in_the_bake`: a farmstead with a garage against the
+  house, a shed run into the barn and a lean-to on it. All are kept, none crowded, the
+  lean-to still on its barn, and tidying again changes nothing.
+
+### Iteration 13 (2026-12-01): grain bins of corrugated steel
+
+**What was wrong:** a bin was a smooth white cylinder, banded only by its model's facets.
+
+**What changed** (plan item 4, in `siding_shade`, as pass 10's siding):
+- Bins have siding too (`SceneryMeshes.SIDING.bin`): corrugated steel.
+- A darker seam between each ring of sheets, every 0.82 m, fading out by 0.12 m a pixel.
+- The ripples of the corrugation, every 6.8 cm, close up.
+- Not on the cone roof: a bin's siding is only where its faces stand up.
+
+**Shown:** the bin beside the hog barn (`tour-hog-barn-side`): rings of sheets where it was
+smooth.
+
+**Cost:** none.
+
+**Test:** `test_each_kind_has_its_siding` (now with bins).

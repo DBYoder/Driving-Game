@@ -19,9 +19,10 @@ uniform vec3 snow_color : source_color = vec3(0.88, 0.90, 0.94);
 void fragment() {
 	sun_dist = length(VERTEX);
 	vec3 c = g_asphalt(mix(COLOR.rgb, asphalt * 1.6, 0.3), world_pos.xz, g_pixel(world_pos));
-	ALBEDO = mix(c, snow_color, snow * 0.85);
+	float soaked = g_soaked(world_pos.xz) * (1.0 - snow);
+	ALBEDO = mix(c * (1.0 - WET_DARK * soaked), snow_color, snow * 0.85);
 	ROUGHNESS = 0.95;
 	// (The sky's reflection, as the sun's fix needs to know it: shaders/sun.gdshaderinc.)
 	SPECULAR = 0.0;
-	EMISSION = g_emission(ALBEDO, world_pos, 1.0);
+	EMISSION = sun_encode(sun_decode(g_emission(ALBEDO, world_pos, 1.0)) + g_wet_shine(soaked, NORMAL, VIEW));
 }

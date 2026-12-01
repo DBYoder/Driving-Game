@@ -18,6 +18,10 @@ extends RefCounted
 ##   ROOF_TRIM  fascia, barge boards, chimneys, cupolas: fitted with the roof, in their
 ##              own color (UV2.x, UV2.y, UV.y), not tinted
 ##   WALL_TRIM  corner boards, door trim, wainscots: fitted with the walls, their own color
+## A wall's UV2.x is its siding (SIDING), for the shader to draw: a house's lap boards, a
+## barn's boards and battens, a steel shed's ribs, a store's brick, a bin's corrugated
+## steel; UV2.y is 1 on a gable
+## end (up under the roof), which on a hip roof the shader slopes back to the ridge.
 ## Vertex alpha says what a face is: 0 plain, 1/3 a window (glows at night), 2/3 a lamp,
 ## 1 leaves (the season's color).
 
@@ -25,6 +29,12 @@ const WALLS := 0.0
 const ROOF := 1.0
 const ROOF_TRIM := 2.0
 const WALL_TRIM := 3.0
+const SIDING := {"house": 1.0, "barn": 2.0, "shed": 3.0, "store": 4.0, "bin": 5.0}  ## (none: elevators, concrete)
+const GABLE_END := Vector2(0.0, 1.0)
+## A house's roof: out past the walls this far at the eaves and at the ends (scenery.gdshader
+## has them too, to bring a hip roof's ends down to its eaves).
+const HOUSE_EAVES := 0.05
+const HOUSE_ENDS := 0.03
 const LOWER_ROW := 10.0
 const UPPER_ROW := 20.0
 const DOOR_ROW := 30.0
@@ -50,8 +60,12 @@ const GABLE: Array[Vector2] = [Vector2(0.5, 1.0), Vector2(0.0, 2.0)]
 const GAMBREL: Array[Vector2] = [Vector2(0.5, 1.0), Vector2(0.37, 1.6), Vector2(0.0, 2.0)]
 
 
+static var _siding := 0.0  ## the walls' siding in the model being built
+
+
 static func build(kind: String, lod: int) -> ArrayMesh:
 	var st := MeshKit.begin()
+	_siding = SIDING.get(kind, 0.0)
 	_part(st, WALLS)  # (every vertex has UVs: set before the first one)
 	if kind != "tree" and kind != "conifer":
 		st.set_smooth_group(-1)  # flat faces: crisp corners (leaves are smoothed: softer)
@@ -102,7 +116,7 @@ static func build(kind: String, lod: int) -> ArrayMesh:
 ## by the eaves' height), a front door under a porch roof.
 static func _house(st: SurfaceTool, lod: int) -> void:
 	_walls(st)
-	_roof(st, GABLE, 0.05, 0.03, lod == 0, WHITE)
+	_roof(st, GABLE, HOUSE_EAVES, HOUSE_ENDS, lod == 0, WHITE)
 	if lod != 0:
 		return
 	_corners(st, 0.012, WHITE)
@@ -300,7 +314,7 @@ static func _roof(st: SurfaceTool, profile: Array[Vector2], eaves: float, ends: 
 					MeshKit.quad(st, Vector3(x0, a.y - thick, side * a.x), Vector3(x1, a.y - thick, side * a.x),
 						Vector3(x1, a.y - thick, side * 0.5), Vector3(x0, a.y - thick, side * 0.5), Vector3.DOWN, PLAIN)
 		# The gable end walls, up under the roof.
-		_part(st, WALLS)
+		_part(st, WALLS, Color.WHITE, GABLE_END)
 		for end: float in [-1.0, 1.0]:
 			for i in profile.size() - 1:
 				var a := profile[i]
@@ -352,7 +366,7 @@ static func _band(st: SurfaceTool, normal: Vector3, y0: float, y1: float, proud:
 static func _part(st: SurfaceTool, part: float, color := Color.WHITE, slope := Vector2.ZERO) -> void:
 	var trim := fmod(part, 10.0) >= ROOF_TRIM
 	st.set_uv(Vector2(part, color.b if trim else color.r))
-	st.set_uv2(Vector2(color.r, color.g) if trim else slope)
+	st.set_uv2(Vector2(color.r, color.g) if trim else (Vector2(_siding, slope.y) if part == WALLS else slope))
 
 
 ## An upright n-sided prism (a trunk, a post), open at the ends.

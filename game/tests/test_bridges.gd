@@ -64,6 +64,11 @@ func test_the_bridge_is_built() -> void:
 	var names := bridges.waters.map(func(w): return w.get_meta("creek"))
 	check("English River" in names and "Ramsey Creek" in names and "Lime Creek" in names,
 		"water under the bridges over named creeks: %s" % [names])
+	var water: Material = bridges.waters[0].material_override
+	var rippling := water is ShaderMaterial and (water as ShaderMaterial).shader.resource_path.ends_with("water.gdshader")
+	check(rippling, "the water ripples, with the sky in it (shaders/water.gdshader)")
+	bridges.set_look(0.85)
+	check(rippling and (water as ShaderMaterial).get_shader_parameter("frozen") == 1.0, "and it's frozen over in winter")
 	var solid := 0
 	for child in bridges.get_children():
 		if child is StaticBody3D:

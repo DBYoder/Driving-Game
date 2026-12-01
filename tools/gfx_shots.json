@@ -14,7 +14,13 @@
    {"name": "mile-9-long-view", "station": 14600, "view": 2},
    {"name": "mile-13-farmsteads", "station": 20800, "view": 3},
    {"name": "iowa-city-approach", "station": 23500, "view": 2},
-   {"name": "mormon-trek-finish", "station": 24905, "view": 0}
+   {"name": "mormon-trek-finish", "station": 24905, "view": 0},
+   {"name": "in-car", "station": 6000, "view": 1},
+   {"name": "hood-corn", "station": 8000, "view": 4},
+   {"name": "car-close", "station": 2400, "eye": [-1115.23, 9497.68], "eye_up": 1.7, "look": [-1111.88, 9505.71], "look_up": 0.7, "fov": 50},
+   {"name": "hog-barn-side", "station": 6318, "eye": [-1175.0, 5534.5], "eye_up": 7.0, "look": [-1215.0, 5509.5], "look_up": 2.0, "fov": 55, "hide_car": true},
+   {"name": "hip-roof-house", "station": 3814, "eye": [-1068.5, 8103.5], "eye_up": 8.0, "look": [-1082.5, 8091.5], "look_up": 3.0, "fov": 55, "hide_car": true},
+   {"name": "creek-bridge", "station": 15978, "eye": [3025.76, -1758.93], "eye_up": 9.0, "look": [3059.87, -1707.15], "look_up": 0.5, "fov": 60, "hide_car": true}
   ],
   "pinned": [
    {"name": "barn-one-slope-mile-3", "building_at": [-1134.5, 4652.5]},
@@ -27,7 +33,13 @@
    {"name": "trees-against-barn-mile-4", "building_at": [-1048.0, 5011.0]},
    {"name": "trees-against-barn-iowa-city", "building_at": [10646.63, -4810.96]},
    {"name": "trees-at-farmhouse-mile-4", "building_at": [-1037.0, 3694.5]},
-   {"name": "trees-at-house-kalona", "building_at": [-1136.5, 11491.0]}
+   {"name": "trees-at-house-kalona", "building_at": [-1136.5, 11491.0]},
+   {"name": "barns-into-each-other-mile-1", "building_at": [-1040.59, 2132.17]},
+   {"name": "houses-into-each-other-iowa-city", "building_at": [11576.29, -5645.56]},
+   {"name": "house-into-shed-mile-12", "building_at": [9435.0, -4231.0]},
+   {"name": "sheds-too-close-kalona", "building_at": [-1051.4, 9897.49]},
+   {"name": "garage-against-house-mile-3", "building_at": [-1072.5, 4861.0]},
+   {"name": "sheds-against-house-iowa-city", "building_at": [10669.46, -4668.6]}
   ]
  },
  "highway22": {
