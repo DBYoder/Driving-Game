@@ -48,14 +48,15 @@ var saturation := 1.0
 var contrast := 1.0
 var brightness := 1.0
 
-# The land
+# The land (a July afternoon's: deep green corn, beans a shade lighter, the grass greener
+# than either, not lime)
 var corn_leaf := Color(0.20, 0.40, 0.12)
 var corn_tassel := Color(0.62, 0.58, 0.36)
-var corn_ground := Color(0.32, 0.43, 0.18)  ## corn fields from afar (terrain.gdshader)
-var soybeans := Color(0.34, 0.50, 0.17)
+var corn_ground := Color(0.21, 0.35, 0.12)  ## corn fields from afar (terrain.gdshader): as dark as the corn's own top
+var soybeans := Color(0.26, 0.43, 0.13)
 var hay := Color(0.58, 0.60, 0.30)
-var pasture := Color(0.42, 0.50, 0.24)
-var verge := Color(0.47, 0.57, 0.29)
+var pasture := Color(0.33, 0.46, 0.18)
+var verge := Color(0.36, 0.50, 0.20)
 var stubble := Color(0.62, 0.55, 0.38)  ## a harvested field
 var harvested := 0.0  ## share of the corn fields already cut (no corn standing)
 var leaf := Color(0.25, 0.42, 0.17)  ## tree leaves; brown-gray is bare branches
@@ -64,7 +65,7 @@ var bare := 0.0  ## the broadleaf trees bare: smaller, twiggy crowns (conifers k
 var snow := 0.0  ## on roofs, trees and the ground
 var asphalt := Color(0.17, 0.17, 0.18)
 var gravel := Color(0.56, 0.51, 0.42)
-var road_verge := Color(0.40, 0.48, 0.24)
+var road_verge := Color(0.34, 0.45, 0.19)
 
 # Driving
 var grip := 1.0  ## all surfaces

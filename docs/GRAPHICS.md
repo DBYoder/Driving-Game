@@ -110,10 +110,9 @@ cheap to draw. Done:
 - ~~Hip roofs~~ on some houses (pass 11, plan item 2), picked per house.
 - ~~Room between the buildings~~ (iteration 12, the owner's report).
 - ~~Corrugated bins~~ (iteration 13, plan item 4).
+- ~~Summer greens~~ (iteration 14): the fields were a pale lime, corn and beans alike.
 
 Seen and not done yet:
-- **Summer greens.** The fields are a bright lime from above, the corn and the soybeans
-  nearly the same.
 - **Hip roofs from the lidar.** Pass 11 picks them per house. Reading them off the lidar
   needs the point clouds again (a 1.5 GB download).
 - **The rest of plan item 2:** quonsets, and gables on the plainer barns.
@@ -670,3 +669,35 @@ smooth.
 **Cost:** none.
 
 **Test:** `test_each_kind_has_its_siding` (now with bins).
+
+### Iteration 14 (2026-12-01): a July afternoon's greens
+
+**What was wrong:** the summer fields were a pale yellow-lime. The corn and the soybeans
+were nearly the same green, the grass along the road and in the yards was almost straw,
+and the corn far off (drawn on the ground past the 3D corn) was much lighter than the 3D
+corn's own top. A field changed color where the clumps ended.
+
+**What changed** (`Condition`'s summer colors, which the storm and night use too):
+
+| | Was | Now |
+|---|---|---|
+| Corn from afar | 0.32, 0.43, 0.18 | 0.21, 0.35, 0.12: as dark as the corn's own top |
+| Soybeans | 0.34, 0.50, 0.17 | 0.26, 0.43, 0.13 |
+| Pasture | 0.42, 0.50, 0.24 | 0.33, 0.46, 0.18 |
+| Grass (verge, yards, fence rows) | 0.47, 0.57, 0.29 | 0.36, 0.50, 0.20 |
+| The road's grass | 0.40, 0.48, 0.24 | 0.34, 0.45, 0.19 |
+
+The corn's top from afar (`corn_canopy.gdshader`) has a little less tassel in it (0.2 to
+0.12 of the tassels' color).
+
+A first try, about half as far, hardly showed: the summer's bright sun and sky light the
+fields up. The lawns, the woods' floor and the fence rows follow the grass's color.
+
+**Shown:** `build/gfx/it12-after` and `it14-after` (summer), compared in
+`it12-after-vs-it14-after/`. The yards and the verges are where it shows most.
+
+**Cost:** none. Only colors.
+
+**Test:** `test_the_summer_fields_are_deep_green`:
+- corn darker than beans, and beans than the grass;
+- all green, not lime or straw.
