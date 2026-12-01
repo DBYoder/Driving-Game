@@ -49,7 +49,7 @@ item names where the fix lives. Done items move to the log.
    or four crown shapes (round, a tall cottonwood, columnar), vary their size and color,
    plant windbreak rows of conifers, and give winter bare branches. Fix:
    `scenery_meshes.gd`, `scenery.gdshader`, `condition.gd`.
-7. **Field edges and ditches.** Add taller ditch grass and the odd volunteer tree. Fix:
+7. **Field edges and ditches.** *Iteration 17: the ditch grass.* Add taller ditch grass and the odd volunteer tree. Fix:
    `shaders/terrain.gdshader`, `roadside.gd`.
 
 ### 3. The ground and the road in weather
@@ -114,6 +114,7 @@ cheap to draw. Done:
 - ~~Summer greens~~ (iteration 14): the fields were a pale lime, corn and beans alike.
 - ~~Gables on the plainer barns~~ (iteration 15, plan item 2): the steel ones.
 - ~~Plowed roads in winter~~ (iteration 16): the road was summer-clean through the snow.
+- ~~Ditch grass~~ (iteration 17, plan item 7).
 
 Seen and not done yet:
 - **Hip roofs from the lidar.** Pass 11 picks them per house. Reading them off the lidar
@@ -753,3 +754,20 @@ Kalona creamery, and from the driver's seat.
 **Cost:** none. A few instructions on the road and the streets.
 
 **Test:** `test_winter_roads_are_plowed`.
+
+### Iteration 17 (2026-12-01): the ditch's grass
+
+**What was wrong:** past the road's mown foreslope (`RoadMesher.DITCH_EDGE`, 10 m out),
+the ditch and its back slope up to the field were the same smooth, even grass as a lawn.
+
+**What changed** (`terrain.gdshader`, the verge band; plan item 7):
+- **Taller grass:** rougher and darker in tufts, from two layers of noise at 0.8 and 2.6 m.
+- **Seed heads:** going tan in flecks, fading out when too fine to see.
+- **Under snow:** the tufts are only a slight unevenness, like drifted snow.
+- **Tuning:** a first try had the seed heads as yellow blotches; they're smaller and
+  fewer now.
+
+**Shown:** `build/gfx/it17-ditch/before-and-after.png`: mile 5 and mile 9 in summer, and
+mile 9 in the storm.
+
+**Cost:** none. A few instructions on the verge band.
