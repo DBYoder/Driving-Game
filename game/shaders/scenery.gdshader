@@ -10,9 +10,9 @@
 // the ridge. Plus 2 for a roof sloping one way, up to the +z side (a lean-to, or half a
 // gable roof the lidar cut along its ridge), 4 up to the -z side: the ridge is moved to
 // that side. Trees, bins and the rest have a = 1 and nothing over y = 1.
-// UV.x is the part (walls, roof, roof trim, wall trim; +10/+20/+30 for a house's lower
-// and upper rows of windows and its door: moved to suit a one-story house), UV.y and UV2
-// its color or the roof's slope; a wall's UV2.x its siding (SceneryMeshes.SIDING).
+// UV.x is the part (walls, roof, roof trim, wall trim; +30 for a house's door and porch:
+// moved to suit a one-story house), UV.y and UV2 its color or the roof's slope; a wall's
+// UV2.x its siding (SceneryMeshes.SIDING). A house's windows are drawn here, by the meter.
 // Vertex alpha says what a face is: 0 plain, 1/3 a window (glows warm at night), 2/3 a
 // lamp (a yard light, glows white), 1 leaves (the season's color: green, fall colors,
 // bare branches). Snow settles on whatever faces up.
@@ -37,17 +37,33 @@ const float TWO_STORY_M = 4.4;  // eaves this high: a two-story house's windows 
 const float HOUSE_EAVES = 0.05;  // a house's roof out past its walls (SceneryMeshes.HOUSE_EAVES)
 const float HOUSE_ENDS = 0.03;  // and past its ends (SceneryMeshes.HOUSE_ENDS)
 const float HOG_BARN_M = 36.0;  // a low steel shed this long (and 9-22 m wide) is a hog barn, with curtain sides
+// A house's windows (SceneryMeshes.window_centers does the same arithmetic): 1 m by 1.3,
+// 3 m apart along a wall and centered on it, none within 1.1 m of a corner or 1.4 m of the
+// front door (SceneryMeshes.DOOR_X across the +z wall); a row on each floor.
+const vec2 WINDOW_SIZE = vec2(1.0, 1.3);
+const float WINDOW_EVERY = 3.0;
+const float WINDOW_CORNER = 1.1;
+const float WINDOW_DOOR = 1.4;
+const float DOOR_X = -0.22;
+const float WINDOW_SILL = 0.9;  // the ground floor's sill, meters up
+const float WINDOW_HEAD = 0.45;  // the upper floor's window tops, meters under the eaves
+
+// How much of a box reaching `reach` either side of 0 covers a pixel `px` wide at `d` (0 to
+// 1: its edges smoothed, so a window far off goes soft, not jagged).
+float cover(float d, float reach, float px) {
+	return clamp((reach - abs(d)) / max(px, 1e-4) + 0.5, 0.0, 1.0);
+}
 
 // A wall's siding, as a shade on its color: a house's lap boards (a shadow line under each),
 // a barn's vertical boards and battens, a steel shed's ribs (a light and a dark edge), a
 // store's brick courses, a bin's corrugated steel (the ripples, and a seam between each
 // ring of sheets); each fading out as it gets too fine to see. `at` is meters along the
-// wall and up it.
-float siding_shade(vec3 at) {
+// wall and up it, `px` how many of them a pixel covers (fwidth: taken once, in fragment()).
+float siding_shade(vec3 at, vec2 px) {
 	float along = at.x;
 	float up = at.y;
-	float fa = fwidth(along);
-	float fu = fwidth(up);
+	float fa = px.x;
+	float fu = px.y;
 	if (at.z < 0.5) {
 		return 1.0;
 	} else if (at.z < 1.5) {
@@ -80,6 +96,7 @@ varying float curtain;  // 1 on a hog barn's long walls: curtain sides
 varying float tree_hash;  // a tree's own number, from where it stands (0 for anything else)
 varying float evergreen;  // a conifer (Scenery marks its instances: custom red 0)
 varying vec3 crown;  // where in its crown a leaf face is (model space, from the crown's middle)
+varying vec2 facade;  // a house's wall: its length, and where along it the front door is (999: none)
 
 // An integer hash of a lattice cell to [0, 1) (no sin(): the trees stand 15 km out).
 float h01(vec2 p) {
@@ -95,6 +112,7 @@ void vertex() {
 	wall = vec2(99.0);
 	siding = vec3(0.0);
 	curtain = 0.0;
+	facade = vec2(0.0, 999.0);
 	if (fitted) {
 		vec3 scale = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
 		float ea = INSTANCE_CUSTOM.a;
@@ -108,14 +126,8 @@ void vertex() {
 		float code = UV.x + 0.01;
 		float story = floor(code / 10.0);
 		float part = floor(code - story * 10.0);
-		if (story > 0.5 && e * scale.y < TWO_STORY_M) {  // a one-story house (see SceneryMeshes)
-			if (story == 1.0) {
-				VERTEX.y = 0.52 + (VERTEX.y - 0.27) * 1.9;  // the lower row of windows, up the wall
-			} else if (story == 2.0) {
-				VERTEX = vec3(0.0);  // no upper row
-			} else {
-				VERTEX.y *= 2.0;  // the door and porch
-			}
+		if (story > 2.5 && e * scale.y < TWO_STORY_M) {
+			VERTEX.y *= 2.0;  // a one-story house's door and porch, up to suit (see SceneryMeshes)
 		}
 		float y = VERTEX.y;
 		// A hip roof: its gable ends (UV2.y) slope back from the eaves, out over the ends'
@@ -177,6 +189,7 @@ void vertex() {
 			// (A bin's cone roof is no wall.)
 			siding = vec3(long_side ? VERTEX.x * scale.x : VERTEX.z * scale.z, VERTEX.y * scale.y,
 				UV2.x > 4.5 && abs(NORMAL.y) > 0.3 ? 0.0 : UV2.x);
+			facade = vec2(long_side ? scale.x : scale.z, long_side && NORMAL.z > 0.0 ? DOOR_X * scale.x : 999.0);
 			// A hog barn: a long, low, gable-roofed steel shed as wide as a confinement barn
 			// (its long walls are curtains, rolled up and down for the air). Its shape, not
 			// its eaves: the lidar reads those high.
@@ -187,12 +200,11 @@ void vertex() {
 	// A tree's leaves (vertex alpha 1): each crown its own shape, taller or shorter and more
 	// or less round, never wider than the tree's drawn (the bake keeps buildings clear of
 	// that: tools/buildings.py), smaller and sparser when bare.
-	tree_hash = 0.0;
+	tree_hash = h01(MODEL_MATRIX[3].xz * 3.0);  // (a tree's own number; a house's, for its lit windows)
 	evergreen = 0.0;
 	crown = vec3(0.0);
 	if (fitted && COLOR.a > 0.83) {
 		vec2 at = MODEL_MATRIX[3].xz * 3.0;
-		tree_hash = h01(at);
 		evergreen = step(INSTANCE_CUSTOM.r, 0.5);
 		vec3 middle = vec3(0.0, 0.6, 0.0);  // (SceneryMeshes' crowns)
 		vec3 p = VERTEX - middle;
@@ -211,7 +223,34 @@ void vertex() {
 void fragment() {
 	sun_dist = length(VERTEX);
 	float contact = mix(0.64, 1.0, smoothstep(0.1, 1.5, wall.x)) * mix(0.84, 1.0, smoothstep(0.05, 0.7, wall.y));
-	vec3 base = COLOR.rgb * contact * siding_shade(siding);
+	vec2 px = vec2(fwidth(siding.x), fwidth(siding.y));  // (meters a pixel: outside every branch)
+	vec3 base = COLOR.rgb * contact * siding_shade(siding, px);
+	// A house's windows, by the meter: white frames, two sashes of dark glass with the sky a
+	// little in their tops, each on its floor; most lit at night. (wall.x is siding.y.)
+	float glass = 0.0;
+	float lit = 0.0;
+	if (abs(siding.z - 1.0) < 0.5 && wall.y < 50.0) {
+		float eaves = wall.x + wall.y;
+		float n = floor((facade.x - 2.0 * WINDOW_CORNER) / WINDOW_EVERY) + 1.0;
+		float u = siding.x / WINDOW_EVERY + (n - 1.0) * 0.5;
+		float k = clamp(floor(u + 0.5), 0.0, max(n - 1.0, 0.0));
+		float dx = (u - k) * WINDOW_EVERY;
+		float clear = step(WINDOW_DOOR, abs((k - (n - 1.0) * 0.5) * WINDOW_EVERY - facade.y)) * step(0.5, n);
+		float top0 = min(WINDOW_SILL + WINDOW_SIZE.y, eaves - 0.35);
+		float top1 = eaves - WINDOW_HEAD;
+		// (which floor's window this pixel is by: the upper one's, on a two-story house, from
+		// halfway between the two)
+		float row = step(TWO_STORY_M, eaves) * step((top0 + top1 - WINDOW_SIZE.y) * 0.5, wall.x);
+		float mid = mix((WINDOW_SILL + top0) * 0.5, top1 - WINDOW_SIZE.y * 0.5, row);
+		float tall = mix((top0 - WINDOW_SILL) * 0.5, WINDOW_SIZE.y * 0.5, row);  // (half its height)
+		float dy = wall.x - mid;
+		float outer = cover(dx, WINDOW_SIZE.x * 0.5, px.x) * cover(dy, tall, px.y) * clear;
+		glass = cover(dx, WINDOW_SIZE.x * 0.5 - 0.07, px.x) * cover(dy, tall - 0.07, px.y)
+			* (1.0 - cover(dy - 0.03, 0.025, px.y)) * clear;  // (and the sashes' meeting rail)
+		vec3 pane = vec3(0.07, 0.09, 0.14) + vec3(0.12, 0.14, 0.17) * smoothstep(-0.2, 1.0, dy / tall);
+		base = mix(mix(base, vec3(0.9, 0.9, 0.88) * contact, outer), pane, glass);
+		lit = glass * step(fract(tree_hash * 7.9 + k * 0.618 + row * 0.37 + facade.x * 0.13), 0.72);
+	}
 	// A hog barn's curtain sides: a band of tarp from a meter up to under the eaves,
 	// sagging a little between the posts (every 3 m).
 	float band = curtain * step(0.9, wall.x) * step(0.35, wall.y);
@@ -239,10 +278,10 @@ void fragment() {
 	c *= mix(1.0, 0.74 + 0.4 * twig, twiggy);
 	// Snow on whatever faces up, and on a conifer's boughs (not on bare twigs).
 	float settle = mix(smoothstep(0.3, 0.7, up), smoothstep(0.12, 0.5, up) * 0.8, evergreen * leafy);
-	float s = snow * settle * (1.0 - lamp - window) * (1.0 - 0.75 * twiggy);
+	float s = snow * settle * (1.0 - lamp - window - glass) * (1.0 - 0.75 * twiggy);
 	ALBEDO = mix(c, snow_color, s);
 	ROUGHNESS = 0.9;
 	// (The sky's reflection, as the sun's fix needs to know it: shaders/sun.gdshaderinc.)
 	SPECULAR = 0.0;
-	EMISSION = (vec3(1.0, 0.78, 0.42) * window * 0.9 + vec3(0.85, 0.92, 1.0) * lamp * 3.0) * night + sun_sheen();
+	EMISSION = (vec3(1.0, 0.78, 0.42) * (window + lit) * 0.9 + vec3(0.85, 0.92, 1.0) * lamp * 3.0) * night + sun_sheen();
 }

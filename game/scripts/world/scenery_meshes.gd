@@ -8,10 +8,10 @@ extends RefCounted
 ## (shaders/scenery.gdshader): its walls, y 0 to 1 here, from the ground to the eaves, and
 ## its roof, y 1 to 2, from the eaves to the ridge. So one model takes every building's
 ## own roof pitch, from the lidar (a flat roof when the eaves are the ridge). UV.x says
-## which part a face is, plus a house's windows' row: they're built for a two-story house,
-## and on a one-story one (low eaves) the shader moves the lower row (LOWER_ROW) to the
-## middle of the wall and makes it taller, drops the upper row (UPPER_ROW) and brings the
-## door and porch (DOOR_ROW) up to suit:
+## which part a face is, plus DOOR_ROW for a house's door and porch: they're built for a
+## two-story house, and on a one-story one (low eaves) the shader brings them up to suit.
+## (A house's windows aren't in the model: the shader draws them by the meter on its walls,
+## WINDOW_EVERY apart, so a long house has more of them, not wider ones.)
 ##   WALLS      walls and gable ends; the instance's color tints them
 ##   ROOF       the roof; the instance's roof color (UV.y a shade), and UV2 the slope as
 ##              built here (run, rise) for the shader to light it at its real pitch
@@ -37,9 +37,15 @@ const CONIFER_TRUNK := 0.05
 ## has them too, to bring a hip roof's ends down to its eaves).
 const HOUSE_EAVES := 0.05
 const HOUSE_ENDS := 0.03
-const LOWER_ROW := 10.0
-const UPPER_ROW := 20.0
 const DOOR_ROW := 30.0
+const DOOR_X := -0.22  ## a house's front door, across its +z wall (scenery.gdshader keeps windows clear of it)
+## A house's windows, as scenery.gdshader draws them (window_centers): this wide and tall,
+## this far apart along a wall, none nearer a corner than WINDOW_CORNER or the door's middle
+## than WINDOW_DOOR.
+const WINDOW_SIZE := Vector2(1.0, 1.3)
+const WINDOW_EVERY := 3.0
+const WINDOW_CORNER := 1.1
+const WINDOW_DOOR := 1.4
 
 const WALL := Color(1.0, 1.0, 1.0, 0.0)
 const PLAIN := Color(1.0, 1.0, 1.0, 0.0)  ## trim's vertex color: its color is in the UVs
@@ -124,18 +130,10 @@ static func _house(st: SurfaceTool, lod: int) -> void:
 	_corners(st, 0.012, WHITE)
 	_part(st, ROOF_TRIM, BRICK)
 	MeshKit.box(st, Vector3(0.06, 1.0, 0.09), Vector3(0.31, 1.75, -0.16), PLAIN)  # its foot down in the roof
-	# Two rows of windows (one, on a one-story house: see the top), the door and its porch.
-	for row: float in [LOWER_ROW, UPPER_ROW]:
-		var y := 0.27 if row == LOWER_ROW else 0.72
-		_part(st, WALLS + row)
-		for x: float in [-0.34, -0.1, 0.12, 0.34]:
-			for side: float in [-1.0, 1.0]:
-				_patch(st, Vector3(x, y, side * 0.5), Vector2(0.07, 0.22), Vector3(0, 0, side), WINDOW)
-		for end: float in [-1.0, 1.0]:
-			_patch(st, Vector3(end * 0.5, y, 0.18), Vector2(0.1, 0.22), Vector3(end, 0, 0), WINDOW)
+	# The door and its porch (the windows: the shader).
 	var porch := 0.4  # the porch roof's height at the wall
 	_part(st, WALLS + DOOR_ROW)
-	_patch(st, Vector3(-0.22, porch * 0.42, 0.5), Vector2(0.075, porch * 0.84), Vector3(0, 0, 1), DOOR)
+	_patch(st, Vector3(DOOR_X, porch * 0.42, 0.5), Vector2(0.075, porch * 0.84), Vector3(0, 0, 1), DOOR)
 	_part(st, WALL_TRIM + DOOR_ROW, PORCH_ROOF)
 	var a := Vector3(-0.42, porch, 0.5)
 	var b := Vector3(0.0, porch, 0.5)
@@ -434,6 +432,19 @@ static func _cone(st: SurfaceTool, y0: float, y1: float, radius: float, sides: i
 		var p1 := Vector3(cos(a1) * radius, y0, sin(a1) * radius)
 		var g := shade + 0.04 * float(i % 2)
 		MeshKit.tri(st, p0, p1, tip, (p0 + p1) / 2.0 - Vector3(0, y0, 0) + Vector3.UP * 0.4, Color(g, g, g, 1.0))
+
+
+## Where along a wall `wall_m` long scenery.gdshader puts a house's windows: meters from the
+## wall's middle (a door `door_m` from it keeps them clear: 999 for none). The shader's own
+## arithmetic, for the tests.
+static func window_centers(wall_m: float, door_m := 999.0) -> Array[float]:
+	var out: Array[float] = []
+	var n := floorf((wall_m - 2.0 * WINDOW_CORNER) / WINDOW_EVERY) + 1.0
+	for k in int(maxf(n, 0.0)):
+		var at := (k - (n - 1.0) * 0.5) * WINDOW_EVERY
+		if absf(at - door_m) >= WINDOW_DOOR:
+			out.append(at)
+	return out
 
 
 ## A flat rectangle (window, door) just proud of a wall facing `normal`.

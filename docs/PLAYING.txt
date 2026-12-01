@@ -189,7 +189,8 @@ WHAT'S IN THIS BUILD
 v0.9.12: real semis: a tractor with a sleeper, coupled to a long dry van with its doors,
 lights and reflective tape; grain trucks with a proper box and tarp. Every
 truck's and tractor's lights sit on it at night. The deer look like deer, some of them
-bucks, gray-brown in the fall and winter. The creeks have muddy banks. Raindrops no longer streak across the
+bucks, gray-brown in the fall and winter. The creeks have muddy banks.
+A house's windows are evenly spaced and the same size on any house; not all are lit at night. Raindrops no longer streak across the
 camera.
 
 v0.9.11: nothing clips through anything: the road signs' posts stand behind them, not through

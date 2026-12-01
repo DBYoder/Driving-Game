@@ -1114,3 +1114,38 @@ comparison per terrain pixel, and the band's noise lookups only within 9 m of a 
 far off) and `test_the_creeks_have_muddy_banks` (Godot: loaded on both routes, the bank's edge
 within 3 m of the water's edge at every 5th point of every creek under a bridge, the shader
 draws it, the shader and data agree on the scale).
+
+### Iteration 26 (2026-12-01): windows by the meter
+
+Item B5 (plan item 3's other half). **What was wrong:** a house's windows were patches in the model
+at fixed shares of each wall (x at -0.34, -0.1, 0.12 and 0.34 of its length), so they stretched with
+the house: a 30 m house had 4 m-wide windows, a 9 m one slits, an end wall one off-center window, and
+a one-story house had its lower row moved and stretched by the shader. The far model (LOD 1) had none
+at all, so windows popped in as you drove up.
+
+**What changed:**
+- `scenery.gdshader` draws a house's windows on its walls by the meter (`siding`, meters along and up
+  each wall, which the siding already used): 1 by 1.3 m, 3 m apart and centered on each wall, none
+  within 1.1 m of a corner or 1.4 m of the front door; the ground floor's sill 0.9 m up, and on a
+  two-story house (eaves 4.4 m up or more) a row 0.45 m under the eaves. White frames, two sashes of
+  dark glass with a little sky in their tops, the edges smoothed by how much a pixel covers so a far
+  window goes soft, not jagged. At night about three in four are lit, each window its own (by the
+  house's place, the window and the floor), where every window used to glow.
+- The patches are gone from the model: a house is 86 triangles, not 126. The gables' attic windows
+  stay (they ride the roof's pitch, and a hip roof drops them).
+- The far houses get their windows too (it's the same shader), so nothing pops in.
+- `SceneryMeshes.window_centers` does the shader's arithmetic, for the tests; the constants are in
+  both, and a test checks they agree.
+
+**How it was shown:** `tour-hip-roof-house`, the farmhouses at mile 4 and mile 12 and the Kalona
+house, in summer, night and winter.
+
+**Cost, as measured:** the first version took `fwidth` of the wall's coordinates again on every
+scenery pixel, though the siding already had them: four alternating pairs of the hip-roof house
+close up came out 4.5 ms (4%) slower every time. Taken once and shared, five more pairs: 115.7 ms
+a frame before, 115.6 after, and Kalona's street mixed (116.7 and 118.7, either way round). The
+windows' own work is only on houses' walls. 40 fewer triangles a house.
+
+**Test:** `test_houses_windows_are_drawn_by_the_meter` (more windows on a longer wall, not wider;
+centered, clear of the corners and the door, evenly apart; no patches left on the walls; the shader
+and `SceneryMeshes` agree).

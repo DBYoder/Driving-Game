@@ -37,7 +37,7 @@ func test_buildings_are_built_in_two_stretches() -> void:
 			check(p.roof_slopes > 0 and p.roof_above, label + ": the roof up top (y 1 to 2), its slope with it")
 			check(p.walls_below, label + ": nothing over the ridge but a chimney or cupola")
 	var house := _parts(SceneryMeshes.build("house", 0))
-	check(house.sets.has(1) and house.sets.has(2) and house.sets.has(3), "a house has two rows of windows and a door, for the shader to fit")
+	check(house.sets.has(3), "a house has a door and porch, for the shader to fit")
 	check(house.parts.has(int(SceneryMeshes.ROOF_TRIM)) and house.parts.has(int(SceneryMeshes.WALL_TRIM)), "and trim")
 	for kind: String in ["tree", "conifer", "bin", "elevator", "yard_light"]:
 		var verts: PackedVector3Array = SceneryMeshes.build(kind, 0).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
@@ -45,6 +45,38 @@ func test_buildings_are_built_in_two_stretches() -> void:
 		for v in verts:
 			top = maxf(top, v.y)
 		check(top <= 1.0001, "a %s has no roof stretch: all of it under y = 1 (%.3f)" % [kind, top])
+
+
+func test_houses_windows_are_drawn_by_the_meter() -> void:
+	# They were patches at fixed shares of the wall: a 30 m house had 4 m-wide windows, a
+	# 9 m one narrow slits. The shader draws them now, the same size on any house.
+	var long_wall := SceneryMeshes.window_centers(30.0)
+	var short_wall := SceneryMeshes.window_centers(9.0)
+	check(long_wall.size() == 10 and short_wall.size() == 3, "more windows on a longer wall (%d, %d), not wider ones" % [long_wall.size(), short_wall.size()])
+	for wall_m: float in [6.0, 9.0, 12.5, 17.0, 30.0]:
+		var at := SceneryMeshes.window_centers(wall_m)
+		check(not at.is_empty() and absf(at[0] + at[at.size() - 1]) < 0.001, "%.1f m: centered on the wall" % wall_m)
+		for k in at.size():
+			check(wall_m / 2.0 - absf(at[k]) >= SceneryMeshes.WINDOW_CORNER - 0.001, "%.1f m: clear of the corners" % wall_m)
+			if k > 0:
+				check(is_equal_approx(at[k] - at[k - 1], SceneryMeshes.WINDOW_EVERY), "%.1f m: evenly apart" % wall_m)
+	var front := 12.0
+	var door := SceneryMeshes.DOOR_X * front
+	var by_door := SceneryMeshes.window_centers(front, door)
+	check(by_door.size() == SceneryMeshes.window_centers(front).size() - 1, "none at the front door (%s)" % [by_door])
+	for at: float in by_door:
+		check(absf(at - door) >= SceneryMeshes.WINDOW_DOOR, "a window %.1f m from the door's middle" % absf(at - door))
+	# The model's left with just the attic windows up in its gables.
+	var colors: PackedColorArray = SceneryMeshes.build("house", 0).surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+	var glass := 0
+	for c: Color in colors:
+		glass += int(absf(c.a - SceneryMeshes.WINDOW.a) < 0.05)
+	check(glass == 12, "no window patches on the walls: the two attic windows' (%d vertices)" % glass)
+	var code: String = preload("res://shaders/scenery.gdshader").code
+	for pair: Array in [["WINDOW_EVERY = ", SceneryMeshes.WINDOW_EVERY], ["WINDOW_CORNER = ", SceneryMeshes.WINDOW_CORNER],
+			["WINDOW_DOOR = ", SceneryMeshes.WINDOW_DOOR], ["DOOR_X = ", SceneryMeshes.DOOR_X]]:
+		check(code.contains(pair[0] + str(pair[1])), "the shader draws them the same way (%s%s)" % pair)
+	check(code.contains("vec2 WINDOW_SIZE = vec2(%.1f, %.1f)" % [SceneryMeshes.WINDOW_SIZE.x, SceneryMeshes.WINDOW_SIZE.y]), "the same size")
 
 
 func test_each_kind_has_its_siding() -> void:
