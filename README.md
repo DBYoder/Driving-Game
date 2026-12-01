@@ -45,7 +45,8 @@ to start with. The web build is single-threaded now, so it runs on iPhones too.
 **v0.9.10: a July afternoon's greens.** The summer fields were a pale lime, the corn and the
 beans alike and the grass nearly straw: now the corn's a deep green, the beans a shade
 lighter and the grass greener than both (docs/GRAPHICS.md, iteration 14). The white and gray
-steel barns have plain gable roofs; the red ones keep their gambrels.
+steel barns have plain gable roofs; the red ones keep their gambrels. In winter the road's
+plowed: snow ridged on the shoulders and drifting over the edges, the lanes salted.
 
 **v0.9.9: better looking, at no cost.** Buildings no longer touch or run into each other:
 each has room around it (4 m between farm buildings, 3 m beside a house), with a lean-to on

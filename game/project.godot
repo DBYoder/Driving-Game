@@ -83,6 +83,10 @@ ground_wet={
 "type": "float",
 "value": 0.0
 }
+ground_snow={
+"type": "float",
+"value": 0.0
+}
 night_lamps={
 "type": "sampler2D",
 "value": ""

@@ -113,6 +113,7 @@ cheap to draw. Done:
 - ~~Corrugated bins~~ (iteration 13, plan item 4).
 - ~~Summer greens~~ (iteration 14): the fields were a pale lime, corn and beans alike.
 - ~~Gables on the plainer barns~~ (iteration 15, plan item 2): the steel ones.
+- ~~Plowed roads in winter~~ (iteration 16): the road was summer-clean through the snow.
 
 Seen and not done yet:
 - **Hip roofs from the lidar.** Pass 11 picks them per house. Reading them off the lidar
@@ -728,3 +729,27 @@ their gambrels.
 
 **Test:** `test_steel_barns_have_plain_gables`: the steel barns' and only theirs, some
 of the barns, each keeping its own eaves; and the shader's knee is the model's.
+
+### Iteration 16 (2026-12-01): plowed roads in winter
+
+**What was wrong:** in winter the road ran through snowy fields as clean as in July. It
+had crisp black edges, bare gravel shoulders and bright edge lines, and the same went for
+the town's streets.
+
+**What changed** (one global, `ground_snow`, from `Condition.snow`, and `g_plowed` in
+`ground.gdshaderinc`):
+- **The shoulders:** snow plowed off the lanes in a ridge, from just past the edge line
+  out over the gravel.
+- **The lane edges:** wisps of snow drifted back over them, more where it drifts. The
+  wisps come in long streaks along the road, and the edge line shows through between
+  them.
+- **The lanes:** salted pale, but for the wheel tracks, which stay dark.
+- **The streets in town:** plowed to the curbs.
+- **At night:** a line under the snow doesn't shine back in the headlights.
+
+**Shown:** `build/gfx/it16-plowed/before-and-after.png`: the road at mile 5, past the
+Kalona creamery, and from the driver's seat.
+
+**Cost:** none. A few instructions on the road and the streets.
+
+**Test:** `test_winter_roads_are_plowed`.

@@ -188,6 +188,7 @@ WHAT'S IN THIS BUILD
 --------------------
 v0.9.10: a July afternoon's greens: the corn a deep green, the beans a shade lighter, the
 grass greener (it was a pale lime). The white and gray steel barns have plain gable roofs.
+In winter the road's plowed: snow on the shoulders, drifting over the edges.
 
 v0.9.9: the buildings don't touch or run into each other any more, with room around each
 as farmsteads and towns are built. Snow on the lawns in winter, a color for each condition (a gray, washed-out
