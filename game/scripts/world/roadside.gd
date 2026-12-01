@@ -11,14 +11,24 @@ const POST_GRAY := Color(0.55, 0.55, 0.57)
 const SIGN_RANGE := 1100.0  ## signs further than this are a pixel or two in the haze: not drawn
 const WHITE := Color(0.95, 0.95, 0.93)
 const BLACK := Color(0.08, 0.08, 0.08)
+const POST := 0.08  ## a sign post's side
+const FACE := 0.04  ## a sign face's depth: the post stands flush behind it, not through it
+const LAYER := 0.01  ## a border or inset on a face: this deep, its front a little proud of the face
+const TWO_POSTS_OVER := 1.6  ## a sign wider than this is on two posts
 const SPEED_LIMIT_EVERY := 4.0 * RouteData.MILE_M  ## a 55 sign about this often...
 const CLEAR_OF_CROSSROADS := 120.0  ## ...but not crowding a crossroad's own signs
+const OFF_PAVEMENT := 1.4  ## a sign's post stands at least this far from any street's or driveway's surface
+const SIGNS_APART := 3.0  ## and this far from the next sign (the pushing past the 4-way's pavement put some in one place)
+const SEARCH_STEP := 4.0  ## m along the road, each way, a sign looks for room
 
 var route: RouteData
+var streets: Streets
+var _standing: Array[Vector3] = []  ## where the signs stand
 
 
-func setup(r: RouteData) -> void:
+func setup(r: RouteData, street_lookup: Streets = null) -> void:
 	route = r
+	streets = street_lookup if street_lookup != null else Streets.new(r)
 	var green := _material(SIGN_GREEN, true)
 	var gray := _material(POST_GRAY)
 
@@ -80,8 +90,8 @@ func _add_sign(station: float, offset: float, text: String, face: Material, post
 	var holder := _place(station, offset)
 	var lines := text.count("\n") + 1
 	var width := clampf(text.length() * 0.09 / lines + 0.6, 1.2, 3.2)
-	_box(holder, Vector3(0.08, 2.6, 0.08), Vector3(0, 1.3, 0), post)
-	_box(holder, Vector3(width, 0.38 * lines, 0.04), Vector3(0, 2.5, 0), face)
+	_posts(holder, width, 2.6, FACE, POST, post)
+	_box(holder, Vector3(width, 0.38 * lines, FACE), Vector3(0, 2.5, 0), face)
 	var label := _label(text, 40)
 	label.position = Vector3(0, 2.5, 0.03)
 	label.visibility_range_end = SIGN_RANGE
@@ -92,10 +102,10 @@ func _add_sign(station: float, offset: float, text: String, face: Material, post
 func _add_plate(station: float, offset: float, text: String, size: Vector2, face: Material,
 		text_color: Color, post: Material) -> void:
 	var holder := _place(station, offset)
-	_box(holder, Vector3(0.08, 2.4, 0.08), Vector3(0, 1.2, 0), post)
-	_box(holder, Vector3(size.x, size.y, 0.04), Vector3(0, 2.1, 0), face)
-	_box(holder, Vector3(size.x - 0.06, size.y - 0.06, 0.042), Vector3(0, 2.1, 0), _material(text_color))
-	_box(holder, Vector3(size.x - 0.1, size.y - 0.1, 0.044), Vector3(0, 2.1, 0), face)
+	_posts(holder, size.x, 2.4, FACE, POST, post)
+	_box(holder, Vector3(size.x, size.y, FACE), Vector3(0, 2.1, 0), face)
+	_layer(holder, Vector2(size.x - 0.06, size.y - 0.06), Vector2(0, 2.1), 0.002, _material(text_color))  # (the border)
+	_layer(holder, Vector2(size.x - 0.1, size.y - 0.1), Vector2(0, 2.1), 0.004, face)
 	var label := _label(text, 44)
 	label.modulate = text_color
 	label.position = Vector3(0, 2.1, 0.03)
@@ -108,10 +118,10 @@ func _add_plate(station: float, offset: float, text: String, size: Vector2, face
 func _add_route_marker(station: float, white: Material, post: Material) -> void:
 	var holder := _place(station, 7.6)
 	var black := _material(BLACK)
-	_box(holder, Vector3(0.08, 2.9, 0.08), Vector3(0, 1.45, 0), post)
-	_box(holder, Vector3(0.62, 0.62, 0.04), Vector3(0, 2.3, 0), black)
-	_box(holder, Vector3(0.56, 0.56, 0.042), Vector3(0, 2.3, 0), white)
-	_box(holder, Vector3(0.62, 0.24, 0.04), Vector3(0, 2.78, 0), white)
+	_posts(holder, 0.62, 2.9, FACE, POST, post)
+	_box(holder, Vector3(0.62, 0.62, FACE), Vector3(0, 2.3, 0), black)
+	_layer(holder, Vector2(0.56, 0.56), Vector2(0, 2.3), 0.002, white)
+	_box(holder, Vector3(0.62, 0.24, FACE), Vector3(0, 2.78, 0), white)
 	var number: String = route.info.number
 	var rows := [[route.info.heading, 26, 2.78], ["IOWA", 22, 2.47], [number, 80 if number.length() < 2 else 64, 2.24]]
 	for row: Array in rows:
@@ -150,7 +160,7 @@ static func _thousands(n: int) -> String:
 
 func _add_marker(station: float, mile: int, face: Material, post: Material) -> void:
 	var holder := _place(station, 7.6)
-	_box(holder, Vector3(0.06, 1.3, 0.06), Vector3(0, 0.65, 0), post)
+	_posts(holder, 0.45, 1.3, 0.03, 0.06, post)
 	_box(holder, Vector3(0.45, 0.6, 0.03), Vector3(0, 1.3, 0), face)
 	var label := _label(str(mile), 56)
 	label.position = Vector3(0, 1.3, 0.02)
@@ -167,14 +177,57 @@ func _place(station: float, offset: float) -> Node3D:
 		if not route.near_junction(at.x, at.z):
 			break
 		station += 4.0
+	station = _room_for_a_sign(station, offset)
 	var holder := Node3D.new()
 	add_child(holder)
 	var pos := route.position_at(station) + route.right_at(station) * offset
+	_standing.append(pos)
 	pos.y = route.position_at(station).y - 0.1
 	holder.position = pos
 	# Face the approaching (northbound) driver: +Z of the holder points back down the road.
 	holder.basis = Basis.looking_at(route.tangent_at(station), Vector3.UP)
 	return holder
+
+
+## The post (two, for a wide sign) up to `height`, standing flush behind a face `depth`
+## deep: its front against the face's back, so it doesn't come out through the face.
+func _posts(holder: Node3D, width: float, height: float, depth: float, side: float, material: Material) -> void:
+	var xs := [0.0] if width <= TWO_POSTS_OVER else [-width * 0.3, width * 0.3]
+	for x: float in xs:
+		_box(holder, Vector3(side, height, side), Vector3(x, height / 2.0, -(depth + side) / 2.0), material)
+
+
+## A border or an inset on the front of a face: `proud` m out past it, only `LAYER` deep
+## (its back is inside the face, so nothing shows out the back of the sign).
+func _layer(holder: Node3D, size: Vector2, at: Vector2, proud: float, material: Material) -> void:
+	_box(holder, Vector3(size.x, size.y, LAYER), Vector3(at.x, at.y, FACE / 2.0 + proud - LAYER / 2.0), material)
+
+
+## The station nearest `station` (back from it first, then on past it, SEARCH_STEP m at a
+## time) where a sign `offset` m out has room: its post off every street, driveway and the
+## 4-way's pavement, and clear of the other signs.
+func _room_for_a_sign(station: float, offset: float) -> float:
+	for k in 40:
+		for direction: float in [-1.0, 1.0]:
+			var s := clampf(station + direction * SEARCH_STEP * k, 0.0, route.length - 1.0)
+			if _has_room(s, offset):
+				return s
+	return station
+
+
+func _has_room(station: float, offset: float) -> bool:
+	var at := route.position_at(station) + route.right_at(station) * offset
+	if route.near_junction(at.x, at.z):
+		return false
+	var along := route.tangent_at(station) * OFF_PAVEMENT
+	var across := route.right_at(station) * OFF_PAVEMENT
+	for d: Vector3 in [Vector3.ZERO, along, -along, across, -across]:
+		if not streets.street_at(at.x + d.x, at.z + d.z).is_empty():
+			return false
+	for other: Vector3 in _standing:
+		if Vector2(other.x - at.x, other.z - at.z).length() < SIGNS_APART:
+			return false
+	return true
 
 
 func _box(parent: Node3D, size: Vector3, pos: Vector3, material: Material) -> void:

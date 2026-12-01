@@ -186,6 +186,11 @@ Mute                          M
 
 WHAT'S IN THIS BUILD
 --------------------
+v0.9.11: nothing clips through anything: the road signs' posts stand behind them, not through
+them; signs, utility poles, fences and hay bales no longer stand on roads or in trees.
+The fields differ more from one to the next, with darker low ground and drier knolls.
+A smoking car's smoke is round puffs now, not squares.
+
 v0.9.10: a July afternoon's greens: the corn a deep green, the beans a shade lighter, the
 grass greener (it was a pale lime). The white and gray steel barns have plain gable roofs.
 In winter the road's plowed: snow on the shoulders, drifting over the edges. The ditches

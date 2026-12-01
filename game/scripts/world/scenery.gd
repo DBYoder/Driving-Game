@@ -632,6 +632,16 @@ func building_boxes(near: Vector3, radius: float) -> Array:
 
 ## A building's own number for picking its colors: from where it stands, so reshaping the
 ## bake (buildings merged, left out, reordered: tools/buildings.py) doesn't repaint the rest.
+## How big tree `k` of `trees` (x, z, height, lidar crown radius, conifer: RouteData.trees) is
+## drawn: its crown's radius, and its trunk's.
+static func crown_radius(trees: PackedFloat32Array, k: int) -> float:
+	return minf(trees[k * 5 + 3], trees[k * 5 + 2] * MAX_CROWN_SPREAD / 2.0)
+
+
+static func trunk_radius(trees: PackedFloat32Array, k: int) -> float:
+	return 2.0 * crown_radius(trees, k) * (SceneryMeshes.CONIFER_TRUNK if trees[k * 5 + 4] > 0.5 else SceneryMeshes.TRUNK_RADIUS)
+
+
 static func building_seed(b: Dictionary) -> int:
 	return (roundi(float(b.x) * 4.0) * 92821 + roundi(float(b.z) * 4.0) * 68917) & 0x3FFFFFFF
 

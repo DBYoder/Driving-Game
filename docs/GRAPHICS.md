@@ -57,14 +57,15 @@ item names where the fix lives. Done items move to the log.
 8. **Wet roads in the storm.** Give the asphalt a sheen and spray off traffic. **Snow in
    winter:** cover the shoulders and drifts in the furrows. Fix: `road.gdshader`,
    `terrain.gdshader`, `weather.gd`.
-9. **Fields to the horizon.** The far patchwork is uniform; vary it like the near fields.
+9. **Fields to the horizon.** *Iteration 19.* The far patchwork is uniform; vary it like the near fields.
    Fix: `terrain.gdshader`, `horizon_terrain.gd`.
 
 ### 4. Water, cars and effects
 
 10. **Water that ripples** and reflects the sky on the creeks and the English River.
 11. **Car paint that catches the sky**, and better wheels.
-12. **Rain on the windshield** in the in-car view, and rounder smoke and dust.
+12. **Rain on the windshield** in the in-car view, and rounder smoke and dust. (Windshield
+    done in iteration 8; engine smoke in iteration 20; the tire dust was already soft.)
 
 ### 5. Rendering
 
@@ -115,6 +116,16 @@ cheap to draw. Done:
 - ~~Gables on the plainer barns~~ (iteration 15, plan item 2): the steel ones.
 - ~~Plowed roads in winter~~ (iteration 16): the road was summer-clean through the snow.
 - ~~Ditch grass~~ (iteration 17, plan item 7).
+- ~~Things clipping through each other~~ (iteration 18, the owner's report): signs, and what
+  the sweep after it found.
+- ~~Round engine smoke~~ (iteration 20, plan item 12).
+- ~~Fields to the horizon~~ (iteration 19, plan item 9): in part. The far ground is the same
+  shader as the near, so it varies; the horizon's own chunks (`horizon_terrain.gd`, past the
+  detailed tiles) are untouched.
+
+**What's left is in `docs/GRAPHICS_NEXT.md`**, a work list written to be handed to the next
+session: what to verify first, what looks wrong (with where to fix it), what to ask the owner,
+and what needs the lidar download. It supersedes the list below.
 
 Seen and not done yet:
 - **Hip roofs from the lidar.** Pass 11 picks them per house. Reading them off the lidar
@@ -771,3 +782,185 @@ the ditch and its back slope up to the field were the same smooth, even grass as
 mile 9 in the storm.
 
 **Cost:** none. A few instructions on the verge band.
+
+
+### Iteration 18 (2026-12-01): things clipping through each other
+
+**What was wrong** (the owner, from a screenshot: "the sign post clips through both sides
+of the sign... check for that, and other objects that may be inappropriately clipping"):
+- **Every sign's post went through its face.** A sign's post was a box centered on the same
+  plane as its face (the post 8 cm deep, the face 4), so it stood out 2 cm from the front
+  and the back. That's the speed limit sign, the street-name signs, the mile markers and
+  the route markers. The speed limit plate's black border also stood out the back.
+- **The sweep found more.** A detector recorded every box each prop builder makes and
+  flagged pairs that cross each other so that each pokes out of the other. A second check
+  put every sign, mailbox, pole, fence and bale on both routes and both ways back against
+  the trees, buildings, streets and each other.
+
+**What changed:**
+- **Signs** (`roadside.gd`):
+  - The post stands flush behind the face, and a sign wider than 1.6 m is on two posts.
+  - The border and inset on the plates are on the front only, 2 and 4 mm proud.
+- **Stop signs** (`intersections.gd`): the post stops under the street-name blade. It used
+  to go up through it and stick out 5 cm above. The yield sign's post ends behind the
+  triangle.
+- **The signal mast:** its street-name sign moved up on the arm, clear of the signal heads
+  (it cut 9 cm into their tops). The arm ends in the pole's middle, not 1 cm out its far
+  side. The ALL WAY plate's red inset is on its front only.
+- **Where signs stand** (`Roadside._room_for_a_sign`): off every street and driveway
+  (1.4 m from its surface) and 3 m from the next sign. They look back along the road
+  first, then on past. Before:
+  - On Highway 1, Hazelwood Ave SW's street-name sign and the JOHNSON-WASHINGTON county
+    line sign stood on the gravel roads they named, and the Ruppert Rd and Hawk Ridge Dr
+    signs stood in one place.
+  - On Highway 22, the first mile marker stood on Larch Ave.
+  - On the way back, the KALONA city limits sign stood on 110th St.
+- **The street lookup** (`Streets.street_at`) only looked in the one 256 m cell holding the
+  point, so a street just across a cell's border, its edge reaching over, was missed: the
+  Kalona sign's street was exactly that. It checks the next cell when the point is within a
+  street's width of the border.
+- **Poles** (`PowerLines.crown_over`): they step aside for a tree's crown (and 0.6 m of
+  room), as they do for a building. Under a crown, with that room, were 29 of Highway 1's
+  562 poles and 15 of Highway 22's 273. Now none of 555 and 269 are.
+- **Fences and bales** (`PropField`): none runs through a trunk or sits on one. That was 3
+  cases in all.
+- **The shared lookup:** `RouteData.trees_near` (a grid built the first time, 34 ms), with
+  `Scenery.crown_radius` and `trunk_radius` saying how big a tree is drawn.
+
+**Checked and fine:**
+- Nothing stands inside a building or a trunk.
+- The cars, the landmark buildings, the fences' boards and the welcome sign's frame overlap
+  only where parts are meant to join: a rod's end in a signal head, a crossarm in a pole, a
+  board nailed to a post.
+- A mailbox 30 cm from a driveway's edge, by the driveway's mouth, is where it should be.
+
+**Shown:** `build/gfx/it18-clipping/signs-1.png` and `signs-2.png` (before | after): the
+speed limit sign from the front and the back, a street-name sign on two posts with the
+county sign off the road, the stop sign's blade, and the signal mast's sign over the heads.
+
+**Cost:** one more post on the wide signs, and a tree lookup built once when the world
+loads (34 ms). Nothing is drawn that wasn't.
+
+**Tests:**
+- `test_highway_22_starts_in_the_4_way_stop_pointed_west`: every post flush behind its
+  face, nothing out the back, two posts on wide signs.
+- `test_signs_stand_clear_of_the_streets_and_each_other` (all four ways).
+- `test_street_name_blades_and_signs_are_not_skewered`.
+- `test_a_street_is_found_across_a_cell_border`.
+- `test_poles_stand_aside_for_the_trees`: a pole's crown test with eight trees in a cell
+  (the first version kept only the first tree of each cell).
+- `test_fences_and_bales_stand_clear_of_the_trunks`.
+
+Each of these fails on the old code and passes on the new.
+
+### Iteration 19 (2026-12-01): fields that differ from one to the next
+
+**What was wrong:** from a rise or from the air, the fields were nearly one green: each had
+the same tone, give or take 6%, and no variation inside it but fine noise.
+
+**What changed** (`terrain.gdshader`, for every crop):
+- **Each field its own tone and its own warmth:** 10% either way instead of 6%, and cooler
+  or warmer (a different hybrid, planted earlier or later).
+- **Drift across the ground,** at two scales (170 m and 61 m): the low ground wetter and
+  darker, the knolls drier and yellower. The same pattern runs on across field borders,
+  as the land does. Where a crop has color, the knolls shift toward yellow; under snow, or
+  in the dusk's brown, only the tone drifts.
+
+**Shown:** `build/gfx/it19-far-fields/`: the drone view, the long view and the farmsteads in
+summer (before | after), and the drone view at harvest and in winter.
+
+**Left for later:** the horizon's own chunks (`horizon_terrain.gd`, the coarse ground past
+the detailed tiles: 64 m between vertices and no shader detail) are as they were.
+
+**Cost:**
+- **Draw calls and triangles:** none added.
+- **The drift is worked out per vertex.** It's smooth against the terrain's 8 m grid, so
+  the vertex shader does it and the pixels read an interpolated value. Per pixel there's
+  a few multiplies and one read, and the field's tone and warmth are two integer hashes.
+- **Measured:** the benchmark (`--benchmark`, Highway 1, High, on the software renderer)
+  gave 7 or 8 fps for the old and the new shader alike, in either order. It can't see a
+  difference this small, and that goes for the shader changes in the earlier iterations too:
+  a software renderer says little about a real GPU's per-pixel cost. They're a few
+  instructions each; check the frame rate on a real device (Low preset first).
+- **A first version** did the drift per pixel, four noise lookups at about 10 pixel-hashes.
+  The benchmark read 7 against 8 fps in two runs of each. That's inside the noise as well,
+  but it's why the drift moved to the vertices.
+
+### Iteration 20 (2026-12-01): engine smoke that's round
+
+**What was wrong:** a car beaten past 60% health smokes from under the hood, and the smoke
+was a stack of hard-edged flat gray squares (a plain quad with no texture). It showed in
+every view: from behind, from the side, from the front.
+
+**What changed** (`CarModel._make_smoke`):
+- **The soft round puff** the tire dust already used (`TireMarks._puff_texture`), with each
+  particle keeping its own size and color.
+- **A life:** in at once and out slowly, black at the hood and gray higher up, each puff
+  swelling about 5 times over its 1.8 s as it rises and slows, turning as it goes.
+- **More of them** (40 for 24), since each is softer.
+
+**Shown:** `build/gfx/it20-smoke/before-and-after.png`: the damaged Legend (`--damage=0.9`)
+from the front, from behind and from the side.
+
+**Cost:** 16 more particles (CPU particles, one draw call as before), only while the car
+is smoking.
+
+**Test:** `test_engine_smoke_is_soft_round_puffs`.
+
+**Tooling added in the same push:**
+- `gfx_loop.py capture --shots=a,b`: with `--like=<earlier>`, retakes only the shots whose
+  names contain one of those. A before and after of a couple of shots takes 16 seconds:
+  `capture <after> --like=<before> --shots=mile-5,in-car --routes=highway1 --conditions=summer`,
+  then `compare <before> <after>`.
+- `run_tests.gd` takes file names after `--`: `-- test_models test_routes`.
+
+### Iteration 21 (2026-12-01): no work for weather that isn't on, and a benchmark that measures
+
+**What was wrong:** writing iteration 19's cost note, I looked again at my own shader
+additions and found work done for nothing:
+- `g_plowed` (snow) and `g_soaked` (rain) ran their noise lookups on every road, street and
+  lot pixel in summer, when there's no snow or rain to show.
+- The terrain computed the ditch's grass, the woods' floor, the yards' lawn and the fence
+  row's grass for every pixel, though each is mixed in with a weight that's exactly 0 over most
+  of the ground (a field's middle, away from the road, the woods and the yards).
+
+**What changed:**
+- `ground_wet` and `ground_snow` are globals, the same for every pixel, so `g_soaked`,
+  `g_plowed` and the road's salt and snow block return at once when they're 0.
+- `terrain.gdshader` does each of the four only where its weight isn't 0 (`px`, which needs
+  the screen's derivatives, is taken once at the top, outside every branch).
+
+**The picture is the same.** 31 pictures (8 shots in summer, storm, night and winter),
+rendered with the old and new shaders. The renders are not pixel-repeatable (the corn and the
+wind move with real time), so each version was rendered twice and every pixel that changed
+within either pair was masked out (grown by 2 pixels). Outside the mask, 302 of 22,118,400
+pixels differ by more than 2/255 (0.0014%), scattered singles: a changed band would be
+thousands.
+
+**The benchmark was measuring nothing,** and this is why earlier iterations' "7 or 8 fps" was
+no answer. It timed frames by the `delta` the engine hands `_process`, and the engine caps that at 8
+physics ticks (133 ms). On a software renderer at High every frame is slower than that, so it
+read exactly 7.50 fps, 133.3 ms, 278 frames, run after run (the "7 or 8" was `%.0f` rounding
+7.5). On the wall clock the same drive is **about 2.2 fps (430 ms a frame)**. `--benchmark` times
+real frames now, and prints two decimals and milliseconds. A related option: `--gallery=... --time=<n>`
+times n frames of each picture held still, a steadier comparison than a moving drive.
+
+**Measured, as far as this can be:** three alternating pairs, committed shaders against the new
+(High preset, software renderer, Highway 1):
+
+| Run | Before | After | Difference |
+|---|---|---|---|
+| 1 | 470.4 ms | 462.9 ms | -7.5 ms |
+| 2 | 430.2 ms | 417.6 ms | -12.6 ms |
+| 3 | 415.0 ms | 397.5 ms | -17.5 ms |
+
+The new is faster in all three, by 2.9% on average. That's suggestive, not proof: identical code
+varies by about 10% between runs (470, 430 and 415 ms on one build), and the pairs aren't quite
+like for like (the drive covers more road when it runs faster). It isn't a measure of a real GPU.
+
+**Cost:** it's a saving: the weather and the terrain's rare layers cost nothing where they're
+not showing.
+
+**Tests:** none new. The change keeps behavior exactly, so the pixel comparison above is the test,
+and the existing 78 tests that load these shaders pass. (A GDScript test can't read a shader's
+branches; a golden-image test needs deterministic renders, item E1 of `docs/GRAPHICS_NEXT.md`.)

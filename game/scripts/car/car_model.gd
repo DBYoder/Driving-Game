@@ -1554,25 +1554,42 @@ func _flat(color: Color) -> StandardMaterial3D:
 func _make_smoke(length: float) -> CPUParticles3D:
 	var smoke := CPUParticles3D.new()
 	smoke.emitting = false
-	smoke.amount = 24
-	smoke.lifetime = 1.6
+	smoke.amount = 40
+	smoke.lifetime = 1.8
 	smoke.position = Vector3(0, 0.3, -length * 0.38)  # from under the hood
 	smoke.direction = Vector3.UP
-	smoke.spread = 25.0
+	smoke.spread = 22.0
 	smoke.initial_velocity_min = 1.0
 	smoke.initial_velocity_max = 2.0
-	smoke.gravity = Vector3(0, 0.6, 0)
-	smoke.scale_amount_min = 0.5
+	smoke.gravity = Vector3(0, 0.7, 0)  # (it rises as it thins)
+	smoke.damping_min = 0.4
+	smoke.damping_max = 0.9
+	smoke.angle_max = 360.0
+	smoke.scale_amount_min = 0.7
 	smoke.scale_amount_max = 1.2
+	var grow := Curve.new()  # a puff swells as it rises and thins out
+	grow.max_value = 3.0
+	grow.add_point(Vector2(0.0, 0.5))
+	grow.add_point(Vector2(1.0, 2.4))
+	smoke.scale_amount_curve = grow
+	var fade := Gradient.new()  # black at the hood, gray higher up; in at once, out slowly
+	fade.offsets = PackedFloat32Array([0.0, 0.12, 1.0])
+	fade.colors = PackedColorArray([Color(0.10, 0.10, 0.10, 0.0), Color(0.16, 0.16, 0.17, 0.62), Color(0.5, 0.5, 0.52, 0.0)])
+	smoke.color_ramp = fade
 	var puff := QuadMesh.new()
-	puff.size = Vector2(0.8, 0.8)
+	puff.size = Vector2(0.9, 0.9)
 	smoke.mesh = puff
 	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.25, 0.25, 0.25, 0.5)
+	# A soft round puff (the tire dust's: TireMarks), each particle keeping its own scale
+	# and color; it was a flat gray square.
+	m.albedo_texture = TireMarks._puff_texture()
+	m.vertex_color_use_as_albedo = true
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	m.billboard_keep_scale = true
 	smoke.material_override = m
+	smoke.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return smoke
 
 

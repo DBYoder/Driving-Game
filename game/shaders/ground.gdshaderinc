@@ -142,6 +142,9 @@ vec3 g_emission(vec3 albedo, vec3 world, float sheen) {
 // soaked surface is darker (times 1 - WET_DARK * soaked)...
 const float WET_DARK = 0.32;
 float g_soaked(vec2 p) {
+	if (ground_wet <= 0.0) {
+		return 0.0;  // (a global: the same for every pixel, so a dry day does no noise at all)
+	}
 	return ground_wet * (0.6 + 0.4 * g_noise(p / 6.0));
 }
 
@@ -150,6 +153,9 @@ float g_soaked(vec2 p) {
 // drifts), 0-1. `in` < 0 is out past the edge: the ridge itself, all snow.
 const vec3 SNOW = vec3(0.88, 0.90, 0.94);
 float g_plowed(float in_m, float along, float across) {
+	if (ground_snow <= 0.0) {
+		return 0.0;  // (likewise: no snow, no noise)
+	}
 	float drift = g_noise(vec2(along / 9.0, across * 1.7)) * 0.6 + g_noise(vec2(along / 2.3, across * 3.1) + 7.0) * 0.4;
 	float ridge = 1.0 - smoothstep(-0.6, 0.2, in_m);
 	float wisps = (1.0 - smoothstep(0.0, 1.1 * drift, in_m)) * smoothstep(0.45, 0.75, drift);

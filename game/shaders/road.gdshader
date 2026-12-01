@@ -132,12 +132,15 @@ void fragment() {
 	col *= 1.0 - WET_DARK * soaked;
 	// Snow: plowed off the lanes onto the shoulders in a ridge, drifting back over the
 	// edges in wisps (g_plowed); and the lanes salted pale but for the wheel tracks.
-	float lane_m = a - lane_width * 0.5;
-	float bare = exp(-pow((abs(lane_m) - 0.86) / 0.34, 2.0)) * step(a, lane_width);
-	col = mix(col, vec3(0.58, 0.58, 0.59) * (0.9 + 0.2 * g_noise(wp / 3.0)),
-		ground_snow * 0.3 * (1.0 - bare) * step(a, paved_half_width) * (1.0 - max(center_lines, edge_line)));
-	float plowed = g_plowed(lane_width + 0.35 - a, station, lateral) * (1.0 - curbed * 0.5);  // (the ridge past the edge line)
-	col = mix(col, SNOW, plowed);
+	float plowed = 0.0;
+	if (ground_snow > 0.0) {  // (a global: summer's pixels skip all of it)
+		float lane_m = a - lane_width * 0.5;
+		float bare = exp(-pow((abs(lane_m) - 0.86) / 0.34, 2.0)) * step(a, lane_width);
+		col = mix(col, vec3(0.58, 0.58, 0.59) * (0.9 + 0.2 * g_noise(wp / 3.0)),
+			ground_snow * 0.3 * (1.0 - bare) * step(a, paved_half_width) * (1.0 - max(center_lines, edge_line)));
+		plowed = g_plowed(lane_width + 0.35 - a, station, lateral) * (1.0 - curbed * 0.5);  // (the ridge past the edge line)
+		col = mix(col, SNOW, plowed);
+	}
 	ALBEDO = col;
 	retro = max(center_lines, edge_line) * (1.0 - ice) * (1.0 - plowed);
 	// (The sky's reflection, as the sun's fix needs to know it: shaders/sun.gdshaderinc. Ice

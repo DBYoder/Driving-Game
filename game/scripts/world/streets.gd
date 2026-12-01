@@ -23,6 +23,7 @@ var route: RouteData
 var streets: Array = []  ## Dictionaries: name, kind, half_width, joins, points (5 floats each)
 var cells: Array[Vector2i] = []
 var _runs := {}  ## cell -> [[street index, first point, last point], ...]
+var _reach := 0.0  ## the widest street's half width: how far one reaches over a cell's border
 var _along: Array[PackedFloat32Array] = []  ## per street: meters along it at each point
 
 
@@ -30,6 +31,7 @@ func _init(r: RouteData) -> void:
 	route = r
 	streets = r.streets
 	for s in streets.size():
+		_reach = maxf(_reach, float(streets[s].half_width))
 		var flat: PackedFloat32Array = streets[s].points
 		var n := flat.size() / 5
 		var along := PackedFloat32Array([0.0])
@@ -85,6 +87,33 @@ func build_cell(i: int) -> ArrayMesh:
 ## The street (if any) whose surface is under (x, z): {"name", "kind"} or {}.
 func street_at(x: float, z: float) -> Dictionary:
 	var c := Vector2i(floori(x / CELL), floori(z / CELL))
+	var found := _street_in_cell(c, x, z)
+	if not found.is_empty():
+		return found
+	# A street's runs are filed under the cells its points are in, so one just across a
+	# cell's border, with its edge reaching over it, is filed under the next cell.
+	var in_x := x - c.x * CELL
+	var in_z := z - c.y * CELL
+	var dxs: Array[int] = [0]
+	var dzs: Array[int] = [0]
+	if in_x < _reach:
+		dxs.append(-1)
+	elif CELL - in_x < _reach:
+		dxs.append(1)
+	if in_z < _reach:
+		dzs.append(-1)
+	elif CELL - in_z < _reach:
+		dzs.append(1)
+	for dx in dxs:
+		for dz in dzs:
+			if dx != 0 or dz != 0:
+				found = _street_in_cell(Vector2i(c.x + dx, c.y + dz), x, z)
+				if not found.is_empty():
+					return found
+	return {}
+
+
+func _street_in_cell(c: Vector2i, x: float, z: float) -> Dictionary:
 	if not _runs.has(c):
 		return {}
 	for run: Array in _runs[c]:

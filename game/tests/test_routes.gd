@@ -71,6 +71,39 @@ func test_both_routes_start_at_the_same_4_way_stop() -> void:
 	check(at[0].distance_to(at[1]) < 30.0, "the start lines are %.1f m apart" % at[0].distance_to(at[1]))
 
 
+func test_signs_stand_clear_of_the_streets_and_each_other() -> void:
+	for id: String in Routes.IDS:
+		var way := RouteData.load_route(id)
+		var signs := Roadside.new()
+		signs.setup(way)
+		var at: Array[Vector3] = []
+		for holder: Node in signs.get_children():
+			if holder is Node3D:
+				at.append((holder as Node3D).position)
+		check(at.size() > 25, "%s: %d signs" % [id, at.size()])
+		var on_street := []
+		for p: Vector3 in at:
+			for st: Dictionary in way.streets:
+				var flat: PackedFloat32Array = st.points
+				var reach := float(st.half_width) + 0.5  # (the post's off its surface by at least this)
+				for i in range(0, flat.size() / 5 - 1):
+					if absf(flat[i * 5] - p.x) > 40.0 or absf(flat[i * 5 + 4] - p.z) > 40.0:
+						continue
+					var q := Geometry2D.get_closest_point_to_segment(Vector2(p.x, p.z), Vector2(flat[i * 5], flat[i * 5 + 4]),
+						Vector2(flat[i * 5 + 5], flat[i * 5 + 9]))
+					if q.distance_to(Vector2(p.x, p.z)) < reach:
+						on_street.append("(%.0f, %.0f) on %s" % [p.x, p.z, st.name])
+						break
+		check(on_street.is_empty(), "%s: signs on a street: %s" % [id, on_street])
+		var stacked := []
+		for i in at.size():
+			for j in range(i + 1, at.size()):
+				if Vector2(at[i].x - at[j].x, at[i].z - at[j].z).length() < Roadside.SIGNS_APART - 0.01:
+					stacked.append("(%.0f, %.0f)" % [at[i].x, at[i].z])
+		check(stacked.is_empty(), "%s: signs in the same place: %s" % [id, stacked])
+		signs.free()
+
+
 func test_highway_22_starts_in_the_4_way_stop_pointed_west() -> void:
 	# Coming up from the south, Highway 1 starts at its stop line. Highway 22 starts in the
 	# intersection, past the middle, pointed west straight out of it: nothing to cross
@@ -111,6 +144,42 @@ func test_highway_22_starts_in_the_4_way_stop_pointed_west() -> void:
 					faces += 1
 	check(faces > 20, "%d reflective sign faces" % faces)
 	check(posts_plain, "and plain posts")
+	# The posts stand flush behind the faces: not through them, and nothing sticks out the back.
+	var holders := 0
+	var wide := 0
+	var bad: Array[String] = []
+	for holder: Node in signs.get_children():
+		var posts := []
+		var panels := []
+		for child: Node in holder.get_children():
+			if child is MeshInstance3D:
+				((posts if ((child as MeshInstance3D).mesh as BoxMesh).size.x < 0.1 else panels) as Array).append(child)
+		if posts.is_empty():  # (not a sign: a label or the like)
+			continue
+		holders += 1
+		var back := INF
+		var front := -INF
+		var widest := 0.0
+		for n: MeshInstance3D in panels:
+			var box := n.mesh as BoxMesh
+			if box.size.z >= 0.029:  # (a face, not a border on it; 0.03 m, as a float)
+				back = minf(back, n.position.z - box.size.z / 2.0)
+				front = maxf(front, n.position.z + box.size.z / 2.0)
+				widest = maxf(widest, box.size.x)
+		for n: MeshInstance3D in panels:
+			var box := n.mesh as BoxMesh
+			if n.position.z - box.size.z / 2.0 < back - 0.0001:
+				bad.append("%s sticks out behind its face" % holder.name)
+			if n.position.z + box.size.z / 2.0 > front + 0.005:
+				bad.append("%s sticks out far in front" % holder.name)
+		for n: MeshInstance3D in posts:
+			if n.position.z + (n.mesh as BoxMesh).size.z / 2.0 > back + 0.0001:
+				bad.append("%s's post comes through its face" % holder.name)
+		wide += int(widest > Roadside.TWO_POSTS_OVER)
+		if posts.size() != (2 if widest > Roadside.TWO_POSTS_OVER else 1):
+			bad.append("%s: %d posts for a face %.1f m wide" % [holder.name, posts.size(), widest])
+	check(holders > 20 and wide > 0, "%d signs, %d of them on two posts" % [holders, wide])
+	check(bad.is_empty(), "the posts stand behind the faces: %s" % [bad.slice(0, 4)])
 	signs.free()
 
 

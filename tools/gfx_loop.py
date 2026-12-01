@@ -4,7 +4,8 @@ docs/GRAPHICS.md keeps the plan and the log.
 
     python tools/gfx_loop.py audit [--route=highway1]
     python tools/gfx_loop.py capture <label> [--routes=highway1,highway22] [--conditions=summer]
-                                     [--sets=tour,pinned,worst] [--worst=12] [--like=<label>] [--godot=<path>]
+                                     [--sets=tour,pinned,worst] [--worst=12] [--like=<label>]
+                                     [--shots=<name>,<name>] [--godot=<path>]
     python tools/gfx_loop.py compare <before> <after>
 
 audit     Every baked building held up against how real ones are built, and against the
@@ -17,6 +18,10 @@ capture   The same pictures every run: a tour of each route and pinned views of 
           deer or cops unless a shot asks). PNGs, the shot list and a contact sheet per
           route and condition in build/gfx/<label>/. --like=<label> retakes exactly an
           earlier capture's shots instead (after a fix: the same cameras on the same spots).
+          --shots=a,b keeps only the shots whose names contain one of those (a name is
+          like tour-mile-5-corn or pinned-house-strip-75m): with --like, a quick before and
+          after of just those, in a minute: capture <after> --like=<before> --shots=mile-5
+          then compare <before> <after>.
 compare   Two captures side by side, the most changed first: build/gfx/<before>-vs-<after>/
           (one image per shot that's in both, and a sheet of the most changed).
 """
@@ -149,8 +154,15 @@ def godot_binary(given: str | None) -> str:
     sys.exit("no Godot: pass --godot=<path> or set GODOT")
 
 
+def only_named(shots: list[dict], terms: list[str] | None) -> list[dict]:
+    """The shots whose names contain any of `terms` (all of them if there are none)."""
+    if not terms:
+        return shots
+    return [s for s in shots if any(t in s.get("name", "") for t in terms)]
+
+
 def capture(label: str, routes: list[str], conditions: list[str], sets: list[str], worst: int, godot: str,
-            like: str | None = None) -> Path:
+            like: str | None = None, only: list[str] | None = None) -> Path:
     """`like`: retake exactly the shots of an earlier capture (the same cameras: a before
     and after of everything it looked at, its worst buildings then included)."""
     run = OUT / label
@@ -164,7 +176,9 @@ def capture(label: str, routes: list[str], conditions: list[str], sets: list[str
                     print(f"{route} {cond}: not in {like}")
                     continue
                 shots = json.loads(earlier.read_text())["shots"]
+            shots = only_named(shots, only)
             if not shots:
+                print(f"{route} {cond}: no shot named like {only}")
                 continue
             folder = run / route / cond
             folder.mkdir(parents=True, exist_ok=True)
@@ -293,7 +307,8 @@ def main(argv: list[str]) -> None:
             sys.exit("capture <label>")
         capture(positional[0], (_opt(rest, "routes") or ",".join(ROUTES)).split(","),
                 (_opt(rest, "conditions") or "summer").split(","), (_opt(rest, "sets") or "tour,pinned,worst").split(","),
-                int(_opt(rest, "worst", "12")), godot_binary(_opt(rest, "godot")), _opt(rest, "like"))
+                int(_opt(rest, "worst", "12")), godot_binary(_opt(rest, "godot")), _opt(rest, "like"),
+                _opt(rest, "shots").split(",") if _opt(rest, "shots") else None)
     else:
         positional = [a for a in rest if not a.startswith("--")]
         if len(positional) != 2:
