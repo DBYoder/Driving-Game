@@ -24,7 +24,8 @@ item names where the fix lives. Done items move to the log.
    Fix: `tools/buildings.py`, called from the bake's `tidy()`.
 - ~~**Room between the buildings.**~~ Done in iteration 12 (the owner: "some buildings
   collide... buildings should not touch, and should also have logical separation").
-2. **Roof forms.** *Iteration 11: hip roofs on some houses.* Barns have a gambrel and everything else a gable. Add hip roofs on some
+2. **Roof forms.** *Iteration 11: hip roofs on some houses; iteration 15: plain gables
+   on the steel barns.* Barns have a gambrel and everything else a gable. Add hip roofs on some
    houses, round-roofed quonsets, and low hog barns with curtain sides and a ridge vent.
    Give a gable to the plainer barns (machine-built ones aren't gambrels). Pick by kind,
    size and how near town, until the bake can read the roof's profile off the lidar.
@@ -111,11 +112,12 @@ cheap to draw. Done:
 - ~~Room between the buildings~~ (iteration 12, the owner's report).
 - ~~Corrugated bins~~ (iteration 13, plan item 4).
 - ~~Summer greens~~ (iteration 14): the fields were a pale lime, corn and beans alike.
+- ~~Gables on the plainer barns~~ (iteration 15, plan item 2): the steel ones.
 
 Seen and not done yet:
 - **Hip roofs from the lidar.** Pass 11 picks them per house. Reading them off the lidar
   needs the point clouds again (a 1.5 GB download).
-- **The rest of plan item 2:** quonsets, and gables on the plainer barns.
+- **The rest of plan item 2:** quonsets.
 
 ## The loop
 
@@ -701,3 +703,28 @@ fields up. The lawns, the woods' floor and the fence rows follow the grass's col
 **Test:** `test_the_summer_fields_are_deep_green`:
 - corn darker than beans, and beans than the grass;
 - all green, not lime or straw.
+
+### Iteration 15 (2026-12-01): steel barns under plain gables
+
+**What was wrong:** every barn had the old red barn's gambrel, even the white and gray
+ones. Those are machine-built steel barns, which have plain gable roofs (plan item 2).
+
+**What changed:**
+- **Which barns** (`Scenery.steel_barn`): a barn painted white or gray is steel. That's
+  two of the five barn colors: 87 of Highway 1's gable-roofed barns.
+- **The flag:** +16 on the instance's eaves value (beside a house's hip roof, +8).
+- **How it's drawn** (`scenery.gdshader`): the gambrel is straightened to a gable.
+  - Every vertex on the roof (the roof, its trim, the gable ends, the hay door and the
+    cupola) moves by how far the gable's line is from the gambrel's at that point. The
+    shader has the knee (0.37 across, 1.6 up) from `SceneryMeshes.GAMBREL`, and a test
+    checks they agree.
+  - The roof is lit at the gable's pitch.
+
+**Shown:** `build/gfx/it15-steel-barns/`: two steel barns up close, one white and one
+gray with a red roof, under plain gables with the cupola on the ridge. The red barns keep
+their gambrels.
+
+**Cost:** none. The same mesh, and a few instructions on the barns' vertices.
+
+**Test:** `test_steel_barns_have_plain_gables`: the steel barns' and only theirs, some
+of the barns, each keeping its own eaves; and the shader's knee is the model's.

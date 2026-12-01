@@ -644,6 +644,7 @@ Each phase ends with a **zip you can send to friends**. Nothing past a phase gat
 ### v0.9.10: a July afternoon's greens
 - The owner, on what was next ("summer field colors"): "Merge and start the next up".
 - **Iteration 14:** the summer's crop and grass colors deeper and greener (`Condition`): corn from afar as dark as the 3D corn's top, beans a shade lighter, the grass greener than both instead of straw; a little less tassel in the corn's top from afar. The storm and night use them too.
+- **Iteration 15** (plan item 2): the steel barns (painted white or gray: `Scenery.steel_barn`) under plain gables, the gambrel straightened in the shader (+16 on the instance's eaves value); the red ones keep their gambrels.
 
 ### v0.9.9: better looking, at no cost
 - The owner: "let's think about ways to further improve the graphics... make suggestions for how these can be improved without impacting performance", then "Go ahead with the first group. Once that is finished, work through the rest of the suggestions. After completing the full list, loop through and look at any other graphical improvements."
