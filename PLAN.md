@@ -644,6 +644,7 @@ Each phase ends with a **zip you can send to friends**. Nothing past a phase gat
 ### v0.9.11: nothing clips through anything
 - The owner, from a screenshot: "the sign post clips through both sides of the sign... check for that, and other objects that may be inappropriately clipping".
 - **Iteration 18:** every sign's post stood through its face (a box centered on the face's plane): it's behind it now, two for a wide one; the stop sign's post stops under its street-name blade; the signal mast's street name clears the heads and its arm ends in the pole. A box-pair detector over every box-built prop, and a world check of signs, mailboxes, poles, fences and bales against trees, buildings, streets and each other, found the rest: signs on the side roads they name, in one place, poles under crowns (44), fences and bales on trunks (3). `Roadside` finds each sign room; `Streets.street_at` sees across its cell borders; `PowerLines.crown_over` and `PropField` use the new `RouteData.trees_near`.
+- **Iteration 19** (plan item 9): the fields differ more from one to the next: each its own tone (10%) and warmth, and a broad drift across the ground (170 and 61 m; the low ground darker, the knolls yellower) worked out per vertex in `terrain.gdshader`, not per pixel. The horizon's own coarse chunks are as they were.
 
 ### v0.9.10: a July afternoon's greens
 - The owner, on what was next ("summer field colors"): "Merge and start the next up".

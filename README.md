@@ -46,7 +46,8 @@ to start with. The web build is single-threaded now, so it runs on iPhones too.
 signs (the speed limit sign's cut across its own face); now a post stands behind its sign, and
 a wide one is on two. Street signs, county line signs and a mile marker stood on the roads they
 were beside, two signs in one place, 44 utility poles in the crowns of trees, and a few fences
-and hay bales on trunks: all of them clear now (docs/GRAPHICS.md, iteration 18).
+and hay bales on trunks: all of them clear now (docs/GRAPHICS.md, iteration 18). Fields differ
+more from one to the next, from the air and from a rise.
 
 **v0.9.10: a July afternoon's greens.** The summer fields were a pale lime, the corn and the
 beans alike and the grass nearly straw: now the corn's a deep green, the beans a shade

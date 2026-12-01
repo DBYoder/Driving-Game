@@ -33,6 +33,7 @@ varying vec3 world_pos;
 varying float road_dist;
 varying float yard_dist;
 varying float woods;
+varying float drift;  // the ground's broad tone (see vertex()), 0-1
 
 // 32-bit integer hash of a field cell to [0, 1). Must match Fields.cell_hash() in
 // scripts/world/fields.gd so game logic (corn to plow) agrees with what's drawn.
@@ -49,6 +50,12 @@ void vertex() {
 	road_dist = UV.x;
 	yard_dist = UV.y;
 	woods = UV2.x;
+	// Broad drift across the ground, as it reads from a rise or from the air: the low ground
+	// wetter and darker, the knolls drier and yellower (two scales: 170 and 61 m). It's
+	// smooth against the 8 m vertices, so it's worked out here and interpolated: nothing per
+	// pixel (an earlier version did it per pixel and cost the terrain a seventh of its
+	// frame rate on a software renderer).
+	drift = g_noise(world_pos.xz / 170.0) * 0.6 + g_noise(world_pos.xz / 61.0 + 7.0) * 0.4;
 }
 
 void fragment() {
@@ -91,7 +98,16 @@ void fragment() {
 	} else {
 		crop = g_grass(pasture, wp, px) * (1.0 + (g_noise(wp / 3.5) - 0.5) * 0.12 * g_fine(3.5, px));
 	}
-	crop *= 0.94 + 0.12 * cell_hash(cell + vec2(17.0, 31.0));
+	// Each field its own tone, and warmer or cooler (planted earlier or later, a different
+	// hybrid): in the shader, so the far fields differ as the near ones do.
+	crop *= 0.9 + 0.2 * cell_hash(cell + vec2(17.0, 31.0));
+	crop *= mix(vec3(0.96, 1.0, 1.06), vec3(1.07, 1.01, 0.9), cell_hash(cell + vec2(3.0, 77.0)));
+	// The drift (vertex()) on the crop: under snow, or in the dusk's brown, a crop has no
+	// color to drift, so only its tone does.
+	float top = max(crop.r, max(crop.g, crop.b));
+	float lush = smoothstep(0.1, 0.3, (top - min(crop.r, min(crop.g, crop.b))) / max(top, 0.01));
+	crop *= 1.0 + (drift - 0.5) * 0.55;
+	crop = mix(crop, crop * vec3(1.14, 1.05, 0.8), smoothstep(0.56, 0.78, drift) * lush);
 	// The fence row between fields: rougher grass, a couple of meters either side.
 	vec2 edge = min(fract(local), 1.0 - fract(local)) * field_size;
 	float fence = 1.0 - smoothstep(FENCE_ROW_M - 0.8, FENCE_ROW_M + 0.8 + px, min(edge.x, edge.y));

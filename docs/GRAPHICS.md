@@ -57,7 +57,7 @@ item names where the fix lives. Done items move to the log.
 8. **Wet roads in the storm.** Give the asphalt a sheen and spray off traffic. **Snow in
    winter:** cover the shoulders and drifts in the furrows. Fix: `road.gdshader`,
    `terrain.gdshader`, `weather.gd`.
-9. **Fields to the horizon.** The far patchwork is uniform; vary it like the near fields.
+9. **Fields to the horizon.** *Iteration 19.* The far patchwork is uniform; vary it like the near fields.
    Fix: `terrain.gdshader`, `horizon_terrain.gd`.
 
 ### 4. Water, cars and effects
@@ -117,6 +117,9 @@ cheap to draw. Done:
 - ~~Ditch grass~~ (iteration 17, plan item 7).
 - ~~Things clipping through each other~~ (iteration 18, the owner's report): signs, and what
   the sweep after it found.
+- ~~Fields to the horizon~~ (iteration 19, plan item 9): in part. The far ground is the same
+  shader as the near, so it varies; the horizon's own chunks (`horizon_terrain.gd`, past the
+  detailed tiles) are untouched.
 
 Seen and not done yet:
 - **Hip roofs from the lidar.** Pass 11 picks them per house. Reading them off the lidar
@@ -843,3 +846,36 @@ loads (34 ms). Nothing is drawn that wasn't.
 - `test_fences_and_bales_stand_clear_of_the_trunks`.
 
 Each of these fails on the old code and passes on the new.
+
+### Iteration 19 (2026-12-01): fields that differ from one to the next
+
+**What was wrong:** from a rise or from the air, the fields were nearly one green: each had
+the same tone, give or take 6%, and no variation inside it but fine noise.
+
+**What changed** (`terrain.gdshader`, for every crop):
+- **Each field its own tone and its own warmth:** 10% either way instead of 6%, and cooler
+  or warmer (a different hybrid, planted earlier or later).
+- **Drift across the ground,** at two scales (170 m and 61 m): the low ground wetter and
+  darker, the knolls drier and yellower. The same pattern runs on across field borders,
+  as the land does. Where a crop has color, the knolls shift toward yellow; under snow, or
+  in the dusk's brown, only the tone drifts.
+
+**Shown:** `build/gfx/it19-far-fields/`: the drone view, the long view and the farmsteads in
+summer (before | after), and the drone view at harvest and in winter.
+
+**Left for later:** the horizon's own chunks (`horizon_terrain.gd`, the coarse ground past
+the detailed tiles: 64 m between vertices and no shader detail) are as they were.
+
+**Cost:**
+- **Draw calls and triangles:** none added.
+- **The drift is worked out per vertex.** It's smooth against the terrain's 8 m grid, so
+  the vertex shader does it and the pixels read an interpolated value. Per pixel there's
+  a few multiplies and one read, and the field's tone and warmth are two integer hashes.
+- **Measured:** the benchmark (`--benchmark`, Highway 1, High, on the software renderer)
+  gave 7 or 8 fps for the old and the new shader alike, in either order. It can't see a
+  difference this small, and that goes for the shader changes in the earlier iterations too:
+  a software renderer says little about a real GPU's per-pixel cost. They're a few
+  instructions each; check the frame rate on a real device (Low preset first).
+- **A first version** did the drift per pixel, four noise lookups at about 10 pixel-hashes.
+  The benchmark read 7 against 8 fps in two runs of each. That's inside the noise as well,
+  but it's why the drift moved to the vertices.
