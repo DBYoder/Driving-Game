@@ -29,6 +29,7 @@ uniform vec3 leaf : source_color = vec3(0.25, 0.42, 0.17);
 uniform float fall : hint_range(0.0, 1.0) = 0.0;  // the leaves turned: each tree its own color
 uniform float bare : hint_range(0.0, 1.0) = 0.0;  // winter: broadleaf crowns bare, twiggy branches
 uniform vec3 needles : source_color = vec3(0.13, 0.24, 0.13);  // a conifer's, all year round
+uniform vec3 behind : source_color = vec3(0.76, 0.81, 0.85);  // the haze: seen through a bare crown's twigs
 uniform float snow : hint_range(0.0, 1.0) = 0.0;
 uniform vec3 snow_color : source_color = vec3(0.90, 0.92, 0.96);
 uniform float night : hint_range(0.0, 1.0) = 0.0;  // lit windows
@@ -356,12 +357,21 @@ void fragment() {
 	float twig = abs(sin(spin * 13.0 + crown.y * 9.0)) * abs(sin(spin * 7.0 - crown.y * 17.0));
 	float twiggy = leafy * bare * (1.0 - evergreen);
 	c *= mix(1.0, 0.74 + 0.4 * twig, twiggy);
+	// And a bare crown isn't solid: toward its outline (its faces turned edge-on to the eye)
+	// the twigs thin out and the sky shows through them; the facets are lit flatter, as a
+	// tangle of twigs is, not as a pod.
+	float thin = 0.0;
+	if (twiggy > 0.0) {  // (winter only)
+		thin = twiggy * (1.0 - smoothstep(0.04, 0.4, abs(dot(NORMAL, VIEW)))) * 0.5;
+		NORMAL = normalize(mix(NORMAL, VIEW, 0.65 * twiggy));
+	}
 	// Snow on whatever faces up, and on a conifer's boughs (not on bare twigs).
 	float settle = mix(smoothstep(0.3, 0.7, up), smoothstep(0.12, 0.5, up) * 0.8, evergreen * leafy);
 	float s = snow * settle * (1.0 - lamp - window - glass) * (1.0 - 0.75 * twiggy);
-	ALBEDO = mix(c, snow_color, s);
+	ALBEDO = mix(c, snow_color, s) * (1.0 - thin);
 	ROUGHNESS = 0.9;
 	// (The sky's reflection, as the sun's fix needs to know it: shaders/sun.gdshaderinc.)
 	SPECULAR = 0.0;
-	EMISSION = (vec3(1.0, 0.78, 0.42) * (window + lit) * 0.9 + vec3(0.85, 0.92, 1.0) * lamp * 3.0) * night + sun_sheen();
+	EMISSION = (vec3(1.0, 0.78, 0.42) * (window + lit) * 0.9 + vec3(0.85, 0.92, 1.0) * lamp * 3.0) * night + sun_sheen()
+		+ behind * 0.75 * thin;
 }

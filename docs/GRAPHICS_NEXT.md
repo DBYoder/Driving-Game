@@ -1,7 +1,7 @@
 # Graphics: the work list for the next session
 
 Written at the end of iteration 21 (2026-12-01), to be handed to another model or person
-and read cold. **Done since:** A1 (iteration 22), B1 and B2 (iteration 23), B3 (24), B4 (25), B5 (26), B6's silos (27), B7 (28), B8 (29); each item says so
+and read cold. **Done since:** A1 (iteration 22), B1 and B2 (iteration 23), B3 (24), B4 (25), B5 (26), B6's silos (27), B7 (28), B8 (29); B9 and B11 looked at, nothing to fix (30); B13 partly (30); each item says so
 where it stands. **`docs/GRAPHICS.md`** is the history (the plan, the loop, a log of every
 iteration and why). This is what's left, in the order to do it, with enough to start each
 item without asking. Where an item needs the owner to decide, it says so: ask, don't guess.
@@ -249,7 +249,7 @@ broad, flat-topped one for about 10%; they must still never be wider than the cr
 keeps clear of buildings (`tools/buildings.py` `tree_room`, `CROWN_SPREAD`: a crown is only
 ever *narrowed*, never widened).
 
-**B9. The horizon's own ground.** *S to look, M to fix.* Past the detailed tiles the ground is
+**B9. The horizon's own ground.** *S to look, M to fix.* **Looked at (iteration 30): no seam.** Past the detailed tiles the ground is
 `horizon_terrain.gd`: 64 m between vertices, no shader detail. Iteration 19 varied the near
 fields but left this alone. Look at the long views (`tour-mile-7-drone`, `tour-mile-9-long-view`)
 for a visible seam where the detailed ground gives way to the coarse; if there is one, give the
@@ -262,11 +262,12 @@ ones in town), and look for: street trees, sidewalks and curbs, front-yard fence
 parked cars, driveways, power poles in the wrong place, lamps at night (`night_lamps.gd`).
 Write down what's plain and fix the worst.
 
-**B11. The sky and clouds.** *S to look.* Not looked at since iteration 3. Check the haze at
+**B11. The sky and clouds.** *S to look.* **Looked at (iterations 22, 30): nothing stood out.** Not looked at since iteration 3. Check the haze at
 dusk, the cloud shapes in each condition, the sun, the stars, lightning in the storm
 (`sky.gdshader`, `weather.gd`).
 
-**B13. Bare winter trees.** *M.* Seen in iteration 22's winter capture: a winter tree is the
+**B13. Bare winter trees.** *M.* **Partly (iteration 30):** the outline thins to the haze, the facets
+flatter; the alpha-tested twigs that would break the outline are C5, the owner's call. Seen in iteration 22's winter capture: a winter tree is the
 summer crown's shape in striped brown, solid, so up close every one is a big brown pod
 (`pinned-house-flat-strip-63m`, `tour-creek-bridge` in winter). A real one is a see-through
 tangle of twigs with the sky through it. Where: `scenery.gdshader`, the leaves branch (the
@@ -292,6 +293,15 @@ Don't build it unless the owner says touching is fine for these.
 
 **C3. Anti-aliasing on Medium** (plan item 13). FXAA does nothing in this renderer; the only
 option is 2x MSAA, which has a real cost. Left for High. Ask before changing the presets.
+
+**C5. Alpha-tested twigs on bare winter trees** (B13). Breaking a bare crown's outline needs `discard`,
+which costs early depth rejection on whatever material has it, and overdraw on every bare crown in
+winter. Trees could take a material of their own in winter (no more draw calls), so buildings keep
+theirs. Iteration 30 did what's free; ask before doing this.
+
+**C6. A Quonset model of its own** (B7, iteration 28). Quonsets cost 1.9% more triangles a frame on High
+(nothing measurable on Low or Medium) because every near shed carries the arch's extra points. A model
+of their own would make that zero, for one more draw call in the blocks that have one. Ask.
 
 **C4. Anything that adds a draw call** to every frame (a new scenery kind, a second terrain
 pass, a post-processing pass): the owner's brief is no cost, so ask.

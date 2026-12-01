@@ -175,8 +175,9 @@ func instance_count() -> int:
 
 
 ## The season's look: leaf color (green, fall colors, bare gray), snow on top, lit windows.
-func set_look(leaf: Color, snow: float, night: float, fall := 0.0, bare := 0.0) -> void:
+func set_look(leaf: Color, snow: float, night: float, fall := 0.0, bare := 0.0, haze := Color(0.76, 0.81, 0.85)) -> void:
 	material.set_shader_parameter("leaf", leaf)
+	material.set_shader_parameter("behind", haze)  # (seen through a bare crown)
 	material.set_shader_parameter("fall", fall)
 	material.set_shader_parameter("bare", bare)
 	material.set_shader_parameter("snow", snow)

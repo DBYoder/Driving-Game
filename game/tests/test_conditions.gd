@@ -118,3 +118,18 @@ func test_rain_and_snow_are_unseen_at_the_lens() -> void:
 		check(m.distance_fade_max_distance > m.distance_fade_min_distance and m.distance_fade_max_distance <= 5.0,
 			"and whole a few meters out (%.1f)" % m.distance_fade_max_distance)
 	w.free()
+
+
+func test_bare_crowns_let_the_sky_through_at_their_edges() -> void:
+	# A bare tree was a solid brown pod. Without transparency (it would cost every crown its
+	# early depth test) the twigs thin toward the outline, where the haze shows through.
+	var scenery := Scenery.new()
+	scenery.material = ShaderMaterial.new()
+	scenery.material.shader = load("res://shaders/scenery.gdshader")
+	var winter := Condition.preset("winter")
+	scenery.set_look(winter.leaf, winter.snow, winter.night, winter.fall, winter.bare, winter.haze)
+	check(scenery.material.get_shader_parameter("behind") == winter.haze, "the season's haze is behind the twigs")
+	var code: String = scenery.material.shader.code
+	check(code.contains("if (twiggy > 0.0) {") and code.contains("+ behind * 0.75 * thin"), "only on bare crowns: summer's leaves pay nothing")
+	check(not code.contains("discard"), "no alpha test")
+	scenery.free()

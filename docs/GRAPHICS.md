@@ -1229,3 +1229,32 @@ handed over per tree (two hashes a leaf vertex fewer than before this iteration)
 
 **Test:** `test_trees_take_their_own_forms` (about a tenth each, in range, the shader and Scenery
 agree, read once per tree, never wider than drawn).
+
+### Iteration 30 (2026-12-01): the horizon and the sky looked at; bare crowns softened
+
+**Looked at, nothing to fix:**
+- **B9, the horizon's ground.** From the drone at mile 7 and over Highway 22's prairie in summer,
+  harvest and winter there's no seam where the detailed ground gives way to the coarse: the far chunks
+  use the same terrain shader, and the field tones and the drift (iteration 19) are worked out per
+  vertex, so they carry out to the horizon.
+- **B11, the sky.** Every condition's sky was in iteration 22's 250 pictures: summer's clouds,
+  harvest's dusk, the storm's overcast, winter's white sky and night's stars. Nothing stood out. (The
+  lightning is a flash of a second every 7 to 18, so a still seldom catches one.)
+
+**B13, bare winter trees, partly:** a bare broadleaf is the summer crown's shape in brown, so up close it
+reads as a solid pod. What this iteration does, with no transparency: toward a bare crown's outline (its
+faces turned edge-on to the eye) the twigs thin and the season's haze shows through (`behind`, set from
+`Condition.haze`), and its facets are lit flatter, as a tangle of twigs is. Far rows read lighter and
+softer; up close they're still pods with soft edges. The real fix is to break the outline, an
+alpha-tested twig pattern in winter (`discard`), and that costs: a shader with `discard` loses early depth
+rejection, on every crown and, since trees share the buildings' material, possibly on every building.
+Trees could get a material of their own in winter (no more draw calls: each tree MultiMesh is its own
+already), but it's still overdraw on every bare crown. That's the owner's call (`docs/GRAPHICS_NEXT.md`
+C5), so it's written down, not done. A first try made the rims bright frosted halos (the haze emitted
+brighter than the lit scene around it); toned down to a faint, narrow rim at three-quarter strength.
+
+**Cost, as measured:** only on bare crowns (`if (twiggy > 0.0)`: summer's leaves skip it). Winter, woods
+and drone views, three alternating pairs: -14, +27 and -7 ms on about 205 (woods), -3, +1, +5 ms on 142
+(drone): no steady difference.
+
+**Test:** `test_bare_crowns_let_the_sky_through_at_their_edges`.
