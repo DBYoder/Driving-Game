@@ -1,7 +1,7 @@
 # Graphics: the work list for the next session
 
 Written at the end of iteration 21 (2026-12-01), to be handed to another model or person
-and read cold. **Done since:** A1 (iteration 22), B1 and B2 (iteration 23), B3 (24), B4 (25), B5 (26); each item says so
+and read cold. **Done since:** A1 (iteration 22), B1 and B2 (iteration 23), B3 (24), B4 (25), B5 (26), B6's silos (27); each item says so
 where it stands. **`docs/GRAPHICS.md`** is the history (the plan, the loop, a log of every
 iteration and why). This is what's left, in the order to do it, with enough to start each
 item without asking. Where an item needs the owner to decide, it says so: ask, don't guess.
@@ -223,7 +223,8 @@ the windows; a porch on more sides and a foundation line are still open.
 - Done when: a 30 m house and a 9 m house both have evenly spaced, real-sized windows; the
   contact sheets at night still show lit windows.
 
-**B6. Silos and the co-ops.** *M–L.* Plan item 4's unfinished half. Silos are round bins with
+**B6. Silos and the co-ops.** *M–L.* **Silos done (iteration 27);** the co-ops' legs, catwalks and
+headhouses are still open. Plan item 4's unfinished half. Silos are round bins with
 a cone roof like every bin (the iteration 13 corrugation is on all of them). A farm silo is a
 tall, narrow concrete-stave tower (horizontal hoops every 0.5 m, a dome), and a co-op is a
 group of tall steel bins with a leg (a tall box), catwalks and a headhouse

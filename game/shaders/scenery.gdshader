@@ -46,6 +46,15 @@ const float WINDOW_CORNER = 1.1;
 const float WINDOW_DOOR = 1.4;
 const float DOOR_X = -0.22;
 const float WINDOW_SILL = 0.9;  // the ground floor's sill, meters up
+// A bin as tall as SILO_RATIO times its width, and no wider than SILO_MAX_SIDE, is a silo
+// (tools/buildings.py and SceneryMeshes agree; wider, it's a co-op's bin): a concrete-stave
+// tower, or about one in three a dark blue glass-lined steel one, under a dome (the bin's
+// cone, its ring of vertices at BIN_ROOF_RING pushed out round).
+const float SILO_RATIO = 1.6;
+const float SILO_MAX_SIDE = 9.0;
+const float BIN_EAVES = 0.78;
+const float BIN_PEAK = 0.95;
+const float BIN_ROOF_RING = 0.55;
 const float WINDOW_HEAD = 0.45;  // the upper floor's window tops, meters under the eaves
 
 // How much of a box reaching `reach` either side of 0 covers a pixel `px` wide at `d` (0 to
@@ -72,6 +81,23 @@ float siding_shade(vec3 at, vec2 px) {
 	} else if (at.z < 2.5) {
 		float batten = abs(fract(along / 0.4) - 0.5) * 0.4;  // meters from the batten
 		return 1.0 - 0.14 * (1.0 - smoothstep(0.025, 0.035, batten)) * (1.0 - smoothstep(0.03, 0.08, fa));
+	} else if (at.z > 5.5) {
+		if (at.z > 6.5) {
+			// A glass-lined steel silo: its sheets' vertical seams, a ring every 1.4 m.
+			float seam = abs(fract(along / 1.5) - 0.5) * 1.5;
+			float ring = fract(up / 1.4);
+			return 1.0 - 0.18 * (1.0 - smoothstep(0.015, 0.03, seam)) * (1.0 - smoothstep(0.02, 0.06, fa))
+				- 0.12 * (1.0 - smoothstep(0.0, 0.03, min(ring, 1.0 - ring))) * (1.0 - smoothstep(0.02, 0.06, fu));
+		}
+		// Concrete staves in courses 0.76 m tall, steel hoops round them every 0.55 m, the
+		// concrete streaked by the weather.
+		float course = fract(up / 0.76);
+		float joint = 1.0 - smoothstep(0.0, 0.012, min(course, 1.0 - course) * 0.76);
+		float hoop = fract(up / 0.55);
+		float band = 1.0 - smoothstep(0.0, 0.035, min(hoop, 1.0 - hoop) * 0.55);
+		float streak = 0.5 + 0.5 * sin(along * 2.3 + sin(along * 0.7) * 2.0);
+		return (1.0 - 0.06 * joint * (1.0 - smoothstep(0.015, 0.04, max(fa, fu))) - 0.16 * band * (1.0 - smoothstep(0.03, 0.08, fu)))
+			* (0.88 + 0.12 * mix(1.0, streak, 1.0 - smoothstep(0.05, 0.2, fa)));
 	} else if (at.z < 3.5) {
 		float rib = fract(along / 0.23);
 		return 1.0 + (smoothstep(0.0, 0.08, rib) - smoothstep(0.08, 0.16, rib) - 0.6 * (smoothstep(0.16, 0.2, rib)
@@ -130,6 +156,32 @@ void vertex() {
 			VERTEX.y *= 2.0;  // a one-story house's door and porch, up to suit (see SceneryMeshes)
 		}
 		float y = VERTEX.y;
+		// A silo: the bin's walls up to a dome as round as the silo's wide, its cone's ring
+		// pushed out to the dome (the vent on top folded away), concrete or blue steel.
+		float silo = float(abs(UV2.x - 5.0) < 0.5 && scale.y >= SILO_RATIO * max(scale.x, scale.z)
+			&& max(scale.x, scale.z) <= SILO_MAX_SIDE);
+		float steel = 0.0;
+		bool domed = false;
+		if (silo > 0.5) {
+			steel = step(h01(MODEL_MATRIX[3].xz * 5.0 + 3.0), 0.33);
+			float dome = 0.5 * max(scale.x, scale.z) / scale.y;  // (its radius, as a share of the height)
+			float top = 1.0 - dome;
+			float r = length(VERTEX.xz);
+			if (abs(NORMAL.y) < 0.3 && y < BIN_EAVES + 0.001) {
+				y = y * top / BIN_EAVES;  // the wall (and its footing)
+				COLOR.rgb = steel > 0.5 ? vec3(0.1, 0.16, 0.3) : vec3(0.8, 0.79, 0.75) * (0.94 + 0.12 * h01(MODEL_MATRIX[3].xz));
+			} else {
+				// The roof, round: the eaves, the ring at 45 degrees, the top (and the vent, gone).
+				domed = true;
+				float k = y > BIN_PEAK - 0.06 ? 0.0 : (r > 0.4 ? 1.0 : 0.7071);
+				vec2 out_xz = r > 0.001 ? VERTEX.xz / r : vec2(0.0);
+				VERTEX.xz = out_xz * 0.5 * k;
+				y = top + dome * sqrt(1.0 - k * k);
+				vec3 m = vec3(VERTEX.x * scale.x, (y - top) * scale.y, VERTEX.z * scale.z);
+				NORMAL = normalize(m) * scale;  // (a dome's: divided by the scale squared below)
+				COLOR.rgb = steel > 0.5 ? vec3(0.78, 0.8, 0.82) : vec3(0.72, 0.72, 0.7);
+			}
+		}
 		// A hip roof: its gable ends (UV2.y) slope back from the eaves, out over the ends'
 		// walls as far as the sides' are, to where the ridge ends, half the house's width
 		// in from each end (the same pitch all round); the barge boards go.
@@ -184,11 +236,14 @@ void vertex() {
 		// the ground and up under the eaves, where less of the sky's light reaches it.
 		if (part == 0.0 && COLOR.a < 0.1 && !hip_end) {
 			// (A gable end, up under the roof, has no eaves over it: its top's not shaded.)
-			wall = vec2(VERTEX.y, y > 1.0 ? 99.0 : e - VERTEX.y) * scale.y;
+			wall = vec2(VERTEX.y, y > 1.0 || domed ? 99.0 : e - VERTEX.y) * scale.y;
 			bool long_side = abs(NORMAL.z) > abs(NORMAL.x);
 			// (A bin's cone roof is no wall.)
 			siding = vec3(long_side ? VERTEX.x * scale.x : VERTEX.z * scale.z, VERTEX.y * scale.y,
-				UV2.x > 4.5 && abs(NORMAL.y) > 0.3 ? 0.0 : UV2.x);
+				(UV2.x > 4.5 && abs(NORMAL.y) > 0.3) || domed ? 0.0 : UV2.x + silo + steel);  // (6: a silo's staves, 7: its steel)
+			if (silo > 0.5) {
+				siding.x = (VERTEX.x + VERTEX.z) * 0.7071 * scale.x;  // (round it, with no seam between faces)
+			}
 			facade = vec2(long_side ? scale.x : scale.z, long_side && NORMAL.z > 0.0 ? DOOR_X * scale.x : 999.0);
 			// A hog barn: a long, low, gable-roofed steel shed as wide as a confinement barn
 			// (its long walls are curtains, rolled up and down for the air). Its shape, not

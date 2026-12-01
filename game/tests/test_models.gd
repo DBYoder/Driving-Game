@@ -79,6 +79,32 @@ func test_houses_windows_are_drawn_by_the_meter() -> void:
 	check(code.contains("vec2 WINDOW_SIZE = vec2(%.1f, %.1f)" % [SceneryMeshes.WINDOW_SIZE.x, SceneryMeshes.WINDOW_SIZE.y]), "the same size")
 
 
+func test_silos_are_silos_not_tall_bins() -> void:
+	# A silo was a corrugated grain bin stretched tall, its cone and vent with it. The shader
+	# makes a bin that tall (and no wider than a silo) a concrete-stave or blue steel tower under
+	# a dome, from a ring of vertices up the bin's cone that sits in line with the cone on
+	# every other bin, so they look as they did.
+	var verts: PackedVector3Array = SceneryMeshes.build("bin", 0).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var ring := 0
+	for v in verts:
+		var r := Vector2(v.x, v.z).length()
+		if v.y > SceneryMeshes.BIN_EAVES + 0.01 and v.y < SceneryMeshes.BIN_PEAK - 0.01 and r > 0.15:
+			ring += 1
+			var t := (v.y - SceneryMeshes.BIN_EAVES) / (SceneryMeshes.BIN_PEAK - SceneryMeshes.BIN_EAVES)
+			check(is_equal_approx(t, SceneryMeshes.BIN_ROOF_RING) and absf(r - 0.5 * (1.0 - t)) < 0.002,
+				"the ring's on the cone's line (y %.3f, r %.3f)" % [v.y, r])
+	check(ring >= 14 * 3, "a ring of vertices up the cone (%d)" % ring)
+	var code: String = preload("res://shaders/scenery.gdshader").code
+	for pair: Array in [["SILO_RATIO = ", SceneryMeshes.SILO_RATIO], ["SILO_MAX_SIDE = ", SceneryMeshes.SILO_MAX_SIDE],
+			["BIN_EAVES = ", SceneryMeshes.BIN_EAVES], ["BIN_PEAK = ", SceneryMeshes.BIN_PEAK], ["BIN_ROOF_RING = ", SceneryMeshes.BIN_ROOF_RING]]:
+		check(code.contains("%s%.2f" % pair) or code.contains("%s%.1f" % pair), "the shader and the model agree on %s%s" % pair)
+	for r: RouteData in [hw1, hw22]:
+		var silos := r.buildings.filter(func(b: Dictionary) -> bool:
+			var side := maxf(float(b.length), float(b.width))
+			return b.kind == "bin" and float(b.height) >= SceneryMeshes.SILO_RATIO * side and side <= SceneryMeshes.SILO_MAX_SIDE)
+		check(silos.size() >= 2, "%s: some of its bins are silos (%d)" % [r.id, silos.size()])
+
+
 func test_each_kind_has_its_siding() -> void:
 	for kind: String in ["house", "barn", "shed", "store", "bin", "elevator"]:
 		var arrays := SceneryMeshes.build(kind, 0).surface_get_arrays(0)

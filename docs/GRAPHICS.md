@@ -1149,3 +1149,29 @@ windows' own work is only on houses' walls. 40 fewer triangles a house.
 **Test:** `test_houses_windows_are_drawn_by_the_meter` (more windows on a longer wall, not wider;
 centered, clear of the corners and the door, evenly apart; no patches left on the walls; the shader
 and `SceneryMeshes` agree).
+
+### Iteration 27 (2026-12-01): silos
+
+Item B6, its silo half. **What was wrong:** a farm's silo was drawn as a grain bin stretched
+tall: corrugated steel rings, a steep cone roof and the bin's vent on top
+(`pinned-silo-read-as-shed`).
+
+**What changed** (no new kind, no new draw call):
+- A bin at least `SILO_RATIO` (1.6) times as tall as it's wide, and no wider than `SILO_MAX_SIDE`
+  (9 m), is a silo: the same rule as `tools/buildings.py tower_kind` (a test checks the three files
+  agree). 17 on Highway 1, 2 on Highway 22. The co-op's 16 m bin stays a bin.
+- `scenery.gdshader` brings the wall up to a dome as round as the silo is wide, from a ring of
+  vertices up the bin's cone (`SceneryMeshes.BIN_ROOF_RING`), in line with the cone on every other
+  bin so they look as they did; the vent folds away; the dome's lit as a dome.
+- Two in three are concrete-stave silos (courses, steel hoops every 0.55 m, the concrete streaked),
+  one in three a dark blue glass-lined steel one under an aluminum dome, picked by where it stands.
+- The co-op's leg, headhouse and catwalks are still the plain boxes: left open.
+
+**How it was shown:** the pinned silo, a close view of it and of a blue one at mile 4, in summer and
+winter (snow on the dome); the co-ops and a grain bin unchanged.
+
+**Cost:** the silo test per scenery vertex is a few comparisons; the hash and the reshaping only on a
+silo's vertices. A bin's roof has 14 more triangles (a quad where there was a triangle).
+
+**Tests:** `test_silos_are_silos_not_tall_bins` (the ring's on the cone's line, the shader and model
+agree, both routes have silos) and `test_the_game_reads_silos_as_the_bake_does` (Python).

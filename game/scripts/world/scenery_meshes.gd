@@ -38,6 +38,11 @@ const CONIFER_TRUNK := 0.05
 const HOUSE_EAVES := 0.05
 const HOUSE_ENDS := 0.03
 const DOOR_ROW := 30.0
+const BIN_EAVES := 0.78  ## a bin's wall's share of its height; its cone peaks at BIN_PEAK
+const BIN_PEAK := 0.95
+const BIN_ROOF_RING := 0.55  ## the ring of vertices up the cone, as a share of the way to its peak
+const SILO_RATIO := 1.6  ## a bin this many times as tall as it's wide is a silo (tools/buildings.py SILO_RATIO)...
+const SILO_MAX_SIDE := 9.0  ## ...if it's no wider than this (wider: a co-op's bin)
 const DOOR_X := -0.22  ## a house's front door, across its +z wall (scenery.gdshader keeps windows clear of it)
 ## A house's windows, as scenery.gdshader draws them (window_centers): this wide and tall,
 ## this far apart along a wall, none nearer a corner than WINDOW_CORNER or the door's middle
@@ -241,10 +246,12 @@ static func _store(st: SurfaceTool, lod: int) -> void:
 
 
 ## A round steel grain bin with a cone roof: ring seams, a concrete footing, the vent on
-## top. (All under y = 1: a bin has no roof stretch.)
+## top. (All under y = 1: a bin has no roof stretch.) The cone has a ring of vertices part
+## way up it (BIN_ROOF_RING), in line with it: on a silo (as tall as SILO_RATIO times its
+## width), scenery.gdshader pushes that ring out into a dome.
 static func _bin(st: SurfaceTool, lod: int) -> void:
 	var sides := 14 if lod == 0 else 8
-	var wall := 0.78
+	var wall := BIN_EAVES
 	var rings := 4 if lod == 0 else 1
 	for i in sides:
 		var a0 := TAU * i / sides
@@ -260,8 +267,11 @@ static func _bin(st: SurfaceTool, lod: int) -> void:
 			MeshKit.quad(st, p0 + Vector3.UP * y0, p1 + Vector3.UP * y0, p1 + Vector3.UP * y1, p0 + Vector3.UP * y1,
 				out, Color(shade, shade + 0.01, shade + 0.02, 0.0))
 		st.set_smooth_group(2)
-		MeshKit.tri(st, p0 + Vector3.UP * wall, p1 + Vector3.UP * wall, Vector3(0, 0.95, 0),
-			out + Vector3.UP * 0.6, ROOF_STEEL)
+		var t := BIN_ROOF_RING  # (the ring, in line with the cone from the eaves to its peak)
+		var m0 := p0 * (1.0 - t) + Vector3.UP * (wall + (BIN_PEAK - wall) * t)
+		var m1 := p1 * (1.0 - t) + Vector3.UP * (wall + (BIN_PEAK - wall) * t)
+		MeshKit.quad(st, p0 + Vector3.UP * wall, p1 + Vector3.UP * wall, m1, m0, out + Vector3.UP * 0.6, ROOF_STEEL)
+		MeshKit.tri(st, m0, m1, Vector3(0, BIN_PEAK, 0), out + Vector3.UP * 0.6, ROOF_STEEL)
 		st.set_smooth_group(-1)
 		if lod == 0:
 			MeshKit.quad(st, p0 * 1.04, p1 * 1.04, p1 * 1.04 + Vector3.UP * 0.03, p0 * 1.04 + Vector3.UP * 0.03,
