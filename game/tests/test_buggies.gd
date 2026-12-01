@@ -173,3 +173,39 @@ func test_a_buggy_goes_round_a_deputy_on_the_shoulder() -> void:
 	check(absf(buggy.offset - Traffic.SHOULDER_LANE) < 0.01, "and back out on the shoulder after")
 	r.traffic.other_cars.clear()
 	r.destroy()
+
+
+func test_a_buggy_is_seen_to_be_on_the_move() -> void:
+	# A buggy at a trot (4-5 m/s) out on the shoulder read as parked: one stiff model, from a
+	# car doing 70. Its horse's legs swing now and its spoked wheels turn, by how far it's gone.
+	var r := Road.new()
+	var s := r.route.start_station + 1500.0
+	r.park(s - 400.0, RouteData.LANE)
+	r.traffic._add("buggy", 1.0, s)
+	var v: Traffic.Vehicle = r.traffic.vehicles[0]
+	var from := v.station
+	r.drive(10.0)
+	check(v.station - from > 35.0 and v.station - from < 55.0, "it goes 9-11 mph down the shoulder (%.0f m in 10 s)" % (v.station - from))
+	var m := v.node.mesh.surface_get_material(0) as ShaderMaterial
+	check(m != null and m.shader.resource_path.ends_with("buggy.gdshader"), "drawn by buggy.gdshader")
+	if m:
+		check_near(float(m.get_shader_parameter("travel")), v.station - from, 0.5, "its horse's stride and wheels go by how far it's gone")
+	var legs := {}
+	var wheels := 0
+	var arrays := v.node.mesh.surface_get_arrays(0)
+	var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	for i in uvs.size():
+		if absf(uvs[i].x) == 1.0:
+			legs[Vector2(signf(verts[i].x), uvs[i].y)] = uvs[i].x
+		elif uvs[i].x == 2.0:
+			wheels += 1
+			check(absf(verts[i].z - uvs[i].y) <= TrafficModels.BUGGY_WHEEL + 0.05, "a wheel turns about its own axle")
+	check(legs.size() == 4, "four legs swing (%d)" % legs.size())
+	check(legs.get(Vector2(-1, -2.4)) == legs.get(Vector2(1, -1.3)) and legs.get(Vector2(1, -2.4)) == legs.get(Vector2(-1, -1.3))
+		and legs.get(Vector2(-1, -2.4)) != legs.get(Vector2(1, -2.4)), "a trot: the diagonal pairs together, the pairs opposite")
+	check(wheels > 400, "and four spoked wheels turn (%d vertices)" % wheels)
+	r.destroy()
+	var stopped := TrafficModels.build("buggy", RandomNumberGenerator.new())
+	var still = (stopped.surface_get_material(0) as ShaderMaterial).get_shader_parameter("travel")
+	check(still == null or float(still) == 0.0, "one that hasn't gone anywhere (the 4-way stop's) stands still")

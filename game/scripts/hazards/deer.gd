@@ -2,16 +2,17 @@ class_name Deer
 extends Node3D
 ## White-tailed deer bolting across the road. Each run picks crossing spots, most of them
 ## at the creeks (where the road bridges them) and a few anywhere. Come up on one above
-## 30 mph and a herd of one to three breaks from the field, pacing itself to cross ahead
-## of you: the first well ahead, the ones behind it closer and closer. Sometimes the
-## first one stops dead in your lane and stares, then bolts at the last moment (and
-## sometimes back the way it came).
+## 30 mph and a herd of one to three breaks from the field and runs for the road. Each
+## deer sets its pace once, when it breaks, from how fast you're coming then (CROSS_LEAD:
+## the first across your line from a little behind you to a second and a half ahead, the
+## rest following on HERD_GAP behind it), and then just runs: hold your speed and line and
+## about half the herds put one in your lane as you get there. They don't wait for you.
+## Sometimes the first one gets there early and stops dead in your lane and stares, then
+## bolts (late, sometimes; and sometimes back the way it came).
 ##
-## It's fair: hold your speed and your line and they all miss you, if only just. One that
-## can't get across ahead of you in time (you sped up) stops at the roadside and crosses
-## behind you instead. Speed up after they've committed, or swerve the wrong way, and
-## you'll hit one: big damage, the combo's gone, and the deer goes tumbling off (no gore).
-## A deer in your path that you don't hit scores "Deer dodged".
+## They're an obstacle to see coming and deal with: brake, steer round them, or lean on the
+## horn. Hit one and it's big damage, the combo's gone, and the deer goes tumbling off (no
+## gore). A deer in your path that you don't hit scores "Deer dodged".
 ##
 ## They break cover FIELD_START from the road with the car hundreds of meters back, out
 ## in the corn where you can't see them anyway.
@@ -22,11 +23,14 @@ extends Node3D
 const FIELD_START := 140.0  ## m from the centerline where they break cover
 const RUN_SPEED := 12.0  ## m/s across the road
 const BOLT_SPEED := 14.0
+const MIN_PACE := 7.0
 const MAX_PACE := 16.0
-const LEADS := [1.8, 1.45, 1.1]  ## s each deer of a herd reaches the road ahead of the car
+## s before the car gets there (at the speed it was going when they broke) that the first of a
+## herd means to cross the car's line: from just behind it (into its side, if it holds on) to a
+## second and a half ahead...
+const CROSS_LEAD := Vector2(-0.2, 1.7)
+const HERD_GAP := Vector2(0.3, 0.7)  ## ...and each one after it this much later
 const FREEZE_LEAD := 3.0  ## s: one that's going to freeze gets there early, to stand and stare
-const SAFE_LEAD := 1.1  ## s: can't reach the road this far ahead of the car? Wait for it to pass
-const WAIT_LINE := 14.0  ## m from the centerline: where a deer waits for the car to go by
 const MIN_CAR_SPEED := 13.4  ## m/s (30 mph): slower than this and they stay put
 const COMMITTED := 20.0  ## m from the centerline: closer than this and it's going for it
 const CREEK_CHANCE := 0.8
@@ -34,7 +38,7 @@ const RANDOM_SPOTS := 4
 const SPOT_SPACING := 600.0
 const FREEZE_CHANCE := 0.3  ## the first deer stops dead in your lane
 const FREEZE_MAX := 2.5  ## s
-const BOLT_TIMES := Vector2(0.6, 1.0)  ## s before the car gets there, a frozen deer bolts
+const BOLT_TIMES := Vector2(0.2, 1.0)  ## s before the car gets there, a frozen deer bolts (too late, some)
 const TURN_BACK_CHANCE := 0.3
 const THREAT_TIME := 1.0  ## s: a deer in your path this close counts as dodged if you miss it
 const HALF := Vector2(0.25, 0.8)  ## half width, half length
@@ -206,6 +210,18 @@ func danger_ahead(station: float, ahead: float) -> float:
 	return nearest
 
 
+## Is a deer (one that hasn't been judged yet) in the way within `ahead` meters up the road
+## from `station`, within `half_width` of `lateral` (for drivers: brake)?
+func in_path_ahead(station: float, lateral: float, ahead: float, half_width: float) -> bool:
+	for a in animals:
+		if a.delay > 0.0 or a.judged:
+			continue
+		var gap := a.station - station
+		if gap > -2.0 and gap < ahead and absf(_lateral(a) - lateral) < half_width:
+			return true
+	return false
+
+
 ## A deer standing in the road `distance` ahead of the car, in its lane, that won't
 ## move (QA: something to hit).
 func stand_in_road(distance: float) -> void:
@@ -237,7 +253,7 @@ func _physics_process(delta: float) -> void:
 		var run_time := (FIELD_START - RoadMesher.GRAVEL_HALF_WIDTH) / RUN_SPEED
 		for spot in spots:
 			var to_go := spot.station - car.station
-			var lead: float = FREEZE_LEAD if spot.freeze else LEADS[0]
+			var lead: float = FREEZE_LEAD if spot.freeze else CROSS_LEAD.y
 			if spot.used or to_go < 0.0 or to_go > speed * (run_time + lead):
 				continue
 			spot.used = true
@@ -255,20 +271,32 @@ func _physics_process(delta: float) -> void:
 
 func _release(spot: Spot) -> void:
 	crossings += 1
+	var lead := _rng.randf_range(CROSS_LEAD.x, CROSS_LEAD.y)
 	for i in spot.herd:
 		var a := _add_animal(spot, i, FIELD_START + i * 2.0)
-		a.delay = 0.0 if i == 0 else i * _rng.randf_range(0.4, 0.9)
+		a.lead = lead
 		if i == 0 and spot.freeze:
 			a.will_freeze = true
 			a.lead = FREEZE_LEAD
+		_set_pace(a)
+		lead -= _rng.randf_range(HERD_GAP.x, HERD_GAP.y)
 		nearest_pop_in = minf(nearest_pop_in, a.pos.distance_to(car.global_position))
+
+
+## The pace a deer runs at, set once as it breaks: to cross the car's line `lead` seconds
+## before the car gets there at the speed it's going now. It doesn't change its mind after.
+func _set_pace(a: Animal) -> void:
+	var across := absf(a.dir.dot(route.right_at(a.station)))
+	var to_line := absf(_lateral(a) - car.lateral) / maxf(across, 0.5)
+	var time_left := _car_eta(a) - a.lead
+	a.speed = MAX_PACE if time_left < 0.05 else clampf(to_line / time_left, MIN_PACE, MAX_PACE)
 
 
 ## Deer `i` of a spot's herd, `from` meters out on the spot's side, headed across.
 func _add_animal(spot: Spot, i: int, from: float) -> Animal:
 	var a := Animal.new()
 	a.station = spot.station + i * _rng.randf_range(3.0, 6.0)
-	a.lead = LEADS[mini(i, LEADS.size() - 1)]
+	a.lead = CROSS_LEAD.y
 	a.bolt_time = _rng.randf_range(BOLT_TIMES.x, BOLT_TIMES.y)
 	var right := route.right_at(a.station)
 	# Straight across, give or take: it passes through the crossing point either way.
@@ -303,25 +331,11 @@ func _move(a: Animal, delta: float) -> void:
 		_place(a)
 		return
 	var lateral := _lateral(a)
-	var heading_in := a.dir.dot(route.right_at(a.station)) * lateral < 0.0
 	if absf(lateral) < RoadMesher.GRAVEL_HALF_WIDTH:
 		a.on_road_once = true
-	if a.spooked:
+	if a.spooked or a.froze_for > 0.0:
 		a.speed = BOLT_SPEED
-	elif not a.on_road_once and heading_in:
-		var to_road := absf(lateral) - RoadMesher.GRAVEL_HALF_WIDTH
-		var eta := _car_eta(a)
-		if car.station > a.station + car.stats.body_size.z:
-			a.speed = RUN_SPEED  # the car's gone by: cross behind it
-		elif (eta - SAFE_LEAD) * MAX_PACE < to_road:
-			# Too late to get across ahead of the car: stop at the roadside and let it pass.
-			a.speed = minf(RUN_SPEED, maxf(absf(lateral) - WAIT_LINE, 0.0) / delta)
-		else:
-			# Pace it to reach the road `lead` seconds before the car does.
-			var time_left := eta - a.lead
-			a.speed = MAX_PACE if time_left < 0.05 else clampf(to_road / time_left, 3.0, MAX_PACE)
-	else:
-		a.speed = BOLT_SPEED if a.froze_for > 0.0 else RUN_SPEED
+	# (Otherwise at the pace it set out at: _set_pace.)
 	if a.will_freeze and a.froze_for == 0.0 and not a.frozen and absf(lateral - car.lateral) < 0.6 \
 			and absf(lateral) < RoadMesher.PAVED_HALF_WIDTH and _car_eta(a) > a.bolt_time + 0.4:
 		a.frozen = true  # deer in the headlights

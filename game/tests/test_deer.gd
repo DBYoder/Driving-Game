@@ -71,3 +71,63 @@ func test_a_deer_looks_like_one() -> void:
 	d.set_coat(Condition.preset("winter").deer_coat)
 	check(_has_color(d._mesh, Deer.WINTER_COAT) and not _has_color(d._mesh, summer), "the winter coat once it's set")
 	d.free()
+
+
+## A drive at `mph` holding the lane through a herd of `herd` crossing at `station` (seeded),
+## honking when one's on the road or nearly, within `honk_seconds` ahead (0: never). Returns
+## the deer hit.
+func _drive_through(seed_value: int, station: float, herd: int, mph: float, honk_seconds := 0.0) -> int:
+	var root := Node3D.new()
+	var tree := Engine.get_main_loop() as SceneTree
+	tree.root.add_child(root)
+	tree.current_scene = root  # (where a hit knocks the car's broken parts)
+	var car := Car.new()
+	root.add_child(car)
+	car.setup(CarStats.preset("legend"), route)
+	var run := Run.new()
+	root.add_child(run)
+	run.setup(car, RunTracker.new(route.start_station, route.finish_station, "Test car", ""))
+	var traffic := Traffic.new()
+	root.add_child(traffic)
+	traffic.setup(route, car, run)
+	var props := PropField.new()
+	root.add_child(props)
+	var deer := Deer.new()
+	root.add_child(deer)
+	deer.setup(route, car, run, props, traffic, seed_value)
+	deer.set_physics_process(false)
+	deer.spots.clear()
+	deer.add_spot(station, 1.0 if seed_value % 2 == 0 else -1.0, herd, false)
+	var speed := mph / Hud.MPH
+	var s := station - 600.0
+	var dt := 1.0 / 60.0
+	while s < station + 60.0:
+		s += speed * dt
+		car.place_at(s, RouteData.LANE)
+		car.linear_velocity = route.tangent_at(s) * speed
+		car.horn = honk_seconds > 0.0 and deer.danger_ahead(s, speed * honk_seconds) < INF
+		deer._physics_process(dt)
+	var hits := deer.hits
+	tree.current_scene = null
+	root.free()
+	return hits
+
+
+func test_deer_are_an_obstacle_not_a_show() -> void:
+	# They paced themselves to cross a second or more ahead of the car and waited at the
+	# roadside if they couldn't: hold your speed and line and every one missed you. Now each
+	# sets its pace as it breaks and runs: a car that holds on through herds of two or three
+	# hits a deer in a good share of them, and one that leans on the horn as they come gets by.
+	var spot := route.start_station + 3000.0
+	var held := 0
+	var honked := 0
+	var herds := 0
+	for seed_value in range(1, 21):
+		for mph: float in [55.0, 70.0, 100.0]:
+			var herd := 2 + seed_value % 2
+			held += int(_drive_through(seed_value, spot, herd, mph) > 0)
+			honked += int(_drive_through(seed_value, spot, herd, mph, 2.2) > 0)
+			herds += 1
+	check(held >= herds / 4 and held <= herds * 3 / 4,
+		"holding on, a deer hit in %d of %d herds (a quarter to three quarters)" % [held, herds])
+	check(honked == 0, "honking as they come, none (%d of %d)" % [honked, herds])

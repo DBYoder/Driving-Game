@@ -167,7 +167,8 @@ func test_the_paint_catches_the_sky_till_its_scuffed() -> void:
 	model.set_damage(0.6)  # (no further: smoke starts past this, and it wants a scene too)
 	check(paint.roughness > 0.4, "beaten up, it's dull (roughness %.2f)" % paint.roughness)
 	check(TrafficModels.build("car", RandomNumberGenerator.new()).surface_get_material(0).roughness < 0.5, "traffic's paint shines too")
-	check(TrafficModels.build("buggy", RandomNumberGenerator.new()).surface_get_material(0).roughness > 0.8, "a buggy doesn't")
+	var buggy := TrafficModels.build("buggy", RandomNumberGenerator.new()).surface_get_material(0) as ShaderMaterial
+	check(buggy != null and buggy.shader.code.contains("ROUGHNESS = 0.9"), "a buggy doesn't (its own shader, for the horse's trot)")
 	model.free()
 
 

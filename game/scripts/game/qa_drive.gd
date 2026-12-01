@@ -324,25 +324,29 @@ func _set_up_deer_run() -> void:
 	get_parent()._spawn(_deer_station - 900.0)
 
 
-## The herd should cross (the first one stopping in the lane), all of them missing the
-## car; then a deer that stays put in the lane gets hit: damage, the combo gone, the
-## deer sent flying clear of the car.
+## The herd should cross (the first one stopping in the lane) and the autopilot get by them
+## all, honking and braking as a driver should (they don't time their run to miss a car);
+## then, the autopilot not minding deer, one that stays put in the lane gets hit: damage, the
+## combo gone, the deer sent flying clear of the car.
 func _deer_tick() -> void:
 	var deer: Deer = get_parent().deer
 	if run.tracker.state == RunTracker.State.WRECKED:
 		_fail("wrecked (%s) during the deer test" % run.tracker.wreck_reason)
 	elif _deer_stage == 0 and car.station > _deer_station + 80.0:
-		print("QA deer: %d herd crossed, %d deer froze in the lane, %d dodged, %d hit" % [
-			deer.crossings, deer.froze, deer.dodges, deer.hits])
+		print("QA deer: %d herd crossed, %d deer froze in the lane, %d honked off, %d dodged, %d hit" % [
+			deer.crossings, deer.froze, deer.honked_off, deer.dodges, deer.hits])
 		if deer.crossings != 1:
 			_problems.append("the herd never broke cover")
 		if deer.froze != 1:
 			_problems.append("the first deer didn't freeze in the lane")
 		if deer.hits > 0:
-			_problems.append("the autopilot hit a deer holding its speed and line")
-		if deer.dodges < 1:
-			_problems.append("no deer got in the way to be dodged")
+			_problems.append("the autopilot hit a deer though it honked and braked")
+		if deer.dodges + deer.honked_off < 1:
+			_problems.append("no deer got in the way to be dodged or honked off")
 		_deer_stage = 1
+		if car.driver is Autopilot:
+			(car.driver as Autopilot).mind_deer = false
+			car.horn = false
 		_hits_before_stand = deer.hits
 		_health_before = car.health
 		run.score.add("QA", 100)  # a combo for the hit to break

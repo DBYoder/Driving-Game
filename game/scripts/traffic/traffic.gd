@@ -65,6 +65,7 @@ class Vehicle:
 	var closest := INF  ## m between mirrors while the player was alongside (overtaking)
 	var touched := false
 	var last_gap := INF  ## station ahead of the player last tick (oncoming near-miss check)
+	var travel := 0.0  ## meters it's gone (a buggy's horse trots and its wheels turn by it)
 
 	## Keeps to the shoulder (a buggy), out of the lane.
 	func shoulder_goer() -> bool:
@@ -297,6 +298,9 @@ func _drive(v: Vehicle, delta: float) -> void:
 	if v.direction > 0.0 and v.station > stop_at:
 		v.station = stop_at
 		v.speed = 0.0
+	v.travel += v.speed * delta
+	if v.kind == "buggy":
+		TrafficModels.set_travel(v.node.mesh, v.travel)
 	_place(v)
 
 
