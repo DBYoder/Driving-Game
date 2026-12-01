@@ -1,7 +1,7 @@
 # Graphics: the work list for the next session
 
 Written at the end of iteration 21 (2026-12-01), to be handed to another model or person
-and read cold. **Done since:** A1 (iteration 22), B1 and B2 (iteration 23), B3 (24); each item says so
+and read cold. **Done since:** A1 (iteration 22), B1 and B2 (iteration 23), B3 (24), B4 (25); each item says so
 where it stands. **`docs/GRAPHICS.md`** is the history (the plan, the loop, a log of every
 iteration and why). This is what's left, in the order to do it, with enough to start each
 item without asking. Where an item needs the owner to decide, it says so: ask, don't guess.
@@ -190,7 +190,7 @@ each `TrafficModels.build(kind, rng)` mesh in a row under a light and a camera, 
 and quits, about 40 lines, run with `xvfb-run`. Judge it: antlers on bucks? legs and a tail? a white
 rump? color by season (winter coat is grayer)? Fix what's weak.
 
-**B4. Muddy creek banks.** *M.*
+**B4. Muddy creek banks.** *M.* **Done (iteration 25).**
 - Why: it was left out of iteration 7. Where a creek meets the ground the grass runs right
   to the water. A real bank has a strip of bare, dark mud, and often a tangle of weeds.
 - Where: the terrain mesh's `UV2.y` is free (`terrain_tiles.gd` `build_mesh` sets it to 0);

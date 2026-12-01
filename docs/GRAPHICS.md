@@ -1078,3 +1078,39 @@ the same five draw calls. A herd is three, and only while one's crossing.
 
 **Test:** `test_a_deer_looks_like_one` (legs reach the ground, the hams, the antlers, the head
 forward of the chest, the white, both coats).
+
+### Iteration 25 (2026-12-01): muddy creek banks
+
+Item B4. **What was wrong:** where a creek or river met the ground, the grass ran right to the
+water's edge, green into the water, as if the water were laid on a lawn.
+
+**What changed:**
+- **The bake** (`tools/bake_lidar.py creek_banks`, run by `--yards`): for every terrain vertex,
+  how far it is from the edge of a creek's or river's water (the places.json streams, the water
+  as `Bridges` draws it: 8 m wide for a creek, 24 for a river), a byte per vertex in `banks.bin`
+  like `woods.bin`, counting down from 20.5 m in tenths. 0 means far, so the horizon's own ground,
+  which has no such data, reads as far too. Highway 1 has 5,291 vertices within 3 m of the water,
+  Highway 22 6,725. `yard_dist.bin` and `woods.bin` came out of the same run unchanged.
+- **The game:** `TerrainTiles.banks` and `bank_smooth`, and the terrain mesh's free `UV2.y`.
+- **The shader** (`terrain.gdshader`, only where the band is: `if (bank < BANK_GRASS)`): bare wet
+  mud from the water to about a meter up (`BANK_MUD`, a ragged edge), then grass damp and darker
+  to 9 m (`BANK_GRASS`). Both take their color from the season's verge, as the woods' floor does:
+  brown mud in summer and at harvest, snow a little shaded in winter.
+
+**How it was shown:** `tour-creek-bridge`, Highway 22's English River from the road and the air,
+in summer, harvest and winter, and a new low view along Old Mans Creek, pinned as
+`creek-banks-low`. A false-color render (mud red, damp grass blue) checked the band's widths
+against the baked distances. The first try had 2.5 m of mud, which looked like a mudflat from a
+low camera; it's a meter now.
+
+**Cost, as measured:** with and without the band, `--gallery --time`, alternating: the creek view
+194 against 187 ms a frame (three pairs, mixed), a field from the chase camera 137 against 141 ms
+(seven pairs, from -2 to +17 ms, no steady sign), the drone view faster with the band in three of
+four pairs. Nothing that stands out of this renderer's noise. It's one more varying and one
+comparison per terrain pixel, and the band's noise lookups only within 9 m of a creek. Data: 1.3 MB
+(Highway 1) and 0.6 MB (Highway 22) more in the build, like `woods.bin`.
+
+**Tests:** `test_the_creeks_banks_are_by_the_water` (Python: the distances, rivers wider, none
+far off) and `test_the_creeks_have_muddy_banks` (Godot: loaded on both routes, the bank's edge
+within 3 m of the water's edge at every 5th point of every creek under a bridge, the shader
+draws it, the shader and data agree on the scale).

@@ -5,9 +5,10 @@
 Writes game/data/routes/<id>/structures.json (one footprint, height and kind per building),
 trees.bin, yard_dist.bin (meters from the nearest building at every terrain tile
 vertex, so the game keeps corn out of farmyards; 0 everywhere in town, from places.json)
-and woods.bin (how much of the ground around each vertex is under the trees' crowns: the
-woods' floor, not a field, and no corn). `--yards` redoes the last two from
-structures.json and trees.bin. `--extend OLD_ROUTE.json` re-bakes
+woods.bin (how much of the ground around each vertex is under the trees' crowns: the
+woods' floor, not a field, and no corn) and banks.bin (how far each vertex is from a creek's
+water: its muddy banks). `--yards` redoes the last three from structures.json, trees.bin
+and places.json. `--extend OLD_ROUTE.json` re-bakes
 only the tiles near road added past the end of an older route.json and swaps them in.
 The point clouds come from the 2019 eastern Iowa flight (leaf-off, in spring), read
 from the public Entwine copy on AWS and cached in tools/.cache/ept/. The
@@ -414,8 +415,7 @@ def along_streams(route: dict) -> np.ndarray:
     t = route["terrain"]
     size, grid = t["tile_size_m"], t["grid"]
     out = np.zeros((len(t["tiles"]), grid, grid), dtype=bool)
-    path = config.OUT_DIR / "places.json"
-    streams = json.loads(path.read_text()).get("streams", []) if path.exists() else []
+    streams = stream_lines()
     if not streams:
         return out
     banks = shapely.union_all([shapely.LineString(np.reshape(s["points"], (-1, 2))) for s in streams]).buffer(
@@ -425,6 +425,44 @@ def along_streams(route: dict) -> np.ndarray:
     lx, lz = np.meshgrid(local, local)
     for k, (a, b, _) in enumerate(t["tiles"]):
         out[k] = shapely.contains_xy(banks, a * size + lx, b * size + lz)
+    return out
+
+
+CREEK_HALF_M = 4.0    # half the water drawn for a creek (Bridges.CREEK_WIDTH)...
+RIVER_HALF_M = 12.0   # ...and for a river (RIVER_WIDTH: a stream whose name ends "River")
+BANK_FAR_M = 20.5     # banks.bin counts down from this far from the water's edge (TerrainTiles.BANK_FAR)
+
+
+def stream_lines() -> list[dict]:
+    """The named creeks and rivers (places.json "streams"), or none."""
+    path = config.OUT_DIR / "places.json"
+    return json.loads(path.read_text()).get("streams", []) if path.exists() else []
+
+
+def creek_banks(route: dict, streams: list[dict]) -> np.ndarray:
+    """Per terrain tile vertex, in the layout of terrain.bin: how far it is from the edge of a
+    creek's or river's water (drawn `CREEK_HALF_M` or `RIVER_HALF_M` either side of its line),
+    as round((BANK_FAR_M - meters) * 10), 0-255: 0 is BANK_FAR_M or further (and the ground with
+    no byte at all reads as that), 205 the water's edge, 255 5 m out under the water."""
+    t = route["terrain"]
+    size, grid = t["tile_size_m"], t["grid"]
+    out = np.zeros((len(t["tiles"]), grid, grid), dtype=np.uint8)
+    local = np.arange(grid) * (size / (grid - 1))
+    lx, lz = np.meshgrid(local, local)
+    for river in (False, True):
+        lines = [shapely.LineString(np.reshape(s["points"], (-1, 2))) for s in streams
+                 if s.get("name", "").endswith("River") == river and len(s["points"]) >= 4]
+        if not lines:
+            continue
+        half = RIVER_HALF_M if river else CREEK_HALF_M
+        water = shapely.union_all(lines)
+        near = water.buffer(BANK_FAR_M + half + size * 0.75)
+        shapely.prepare(near)
+        for k, (a, b, _) in enumerate(t["tiles"]):
+            if not shapely.contains_xy(near, (a + 0.5) * size, (b + 0.5) * size):
+                continue
+            meters = shapely.distance(water, shapely.points(a * size + lx, b * size + lz)) - half
+            out[k] = np.maximum(out[k], np.clip(np.round((BANK_FAR_M - meters) * 10.0), 0, 255).astype(np.uint8))
     return out
 
 
@@ -473,10 +511,13 @@ WOODS_EDGE = 0.35  # more of the ground than this under the crowns is the woods 
 
 
 def write_yards(route: dict, structures: list[dict], trees: np.ndarray) -> None:
-    """yard_dist.bin and woods.bin."""
+    """yard_dist.bin, woods.bin and banks.bin."""
     woods = woods_cover(route, trees)
     woods.tofile(config.OUT_DIR / "woods.bin")
     print(f"woods: {(woods > 128).sum()} terrain vertices mostly under trees")
+    banks = creek_banks(route, stream_lines())
+    banks.tofile(config.OUT_DIR / "banks.bin")
+    print(f"banks: {(banks >= 175).sum()} terrain vertices within 3 m of a creek's or river's water")
     yards = yard_distances(route, structures + landmark_footprints())
     yards[in_towns(route)] = 0  # all lawns in town: no crops
     # Nor on the creeks' banks: grass, or the woods' floor where they're wooded (a lawn's

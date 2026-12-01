@@ -403,3 +403,20 @@ def test_a_tree_is_not_moved_onto_a_parking_lot(tmp_path, monkeypatch):
     _, kept = bl.tidy([house], trees, tmp_path, np.array([[5000.0, -5000.0], [5000.0, 5000.0]]))
     lot = shapely.Polygon([(10, -6), (30, -6), (30, 6), (10, 6)])
     assert not any(lot.contains(shapely.Point(float(x), float(z))) for x, z, *_ in kept)
+
+
+def test_the_creeks_banks_are_by_the_water():
+    route = {"terrain": {"tile_size_m": 256.0, "grid": 33, "tiles": [[0, 0, 0.0], [1, 0, 0.0], [5, 5, 0.0]]}}
+    creek = {"name": "Ramsey Creek", "points": [128.0, -10.0, 128.0, 300.0]}  # north-south through tile 0's middle
+    river = {"name": "Iowa River", "points": [384.0, -10.0, 384.0, 300.0]}    # and through tile 1's
+    b = bl.creek_banks(route, [creek, river])
+    meters = bl.BANK_FAR_M - b / 10.0
+    assert b.shape == (3, 33, 33)
+    assert meters[0, 16, 16] == -bl.CREEK_HALF_M         # on the creek's line: under its water
+    assert meters[0, 16, 17] == 8.0 - bl.CREEK_HALF_M    # 8 m out: 4 m up from its edge
+    assert meters[0, 16, 19] == 24.0 - bl.CREEK_HALF_M and b[0, 16, 19] == 5   # 20 m up: the last step
+    assert b[0, 16, 20] == 0                              # 32 m out: past the banks (and none at all reads the same)
+    assert meters[1, 16, 17] == 8.0 - bl.RIVER_HALF_M    # a river's water is wider
+    assert b[1, 16, 16] == 255                            # (as far under the water as the byte goes)
+    assert not b[2].any()                                 # a tile with no water near it
+    assert not bl.creek_banks(route, []).any()

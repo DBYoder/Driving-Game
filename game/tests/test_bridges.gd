@@ -116,3 +116,35 @@ func test_nothing_roadside_stands_on_a_deck() -> void:
 		var s := hw22.nearest_station((holder as Node3D).position)
 		check(hw22.deck_at(s).is_empty(), "no sign out over the river at %.0f" % s)
 	signs.free()
+
+
+func test_the_creeks_have_muddy_banks() -> void:
+	# The grass ran right to the water. TerrainTiles.banks (tools/bake_lidar.py creek_banks)
+	# says how far each bit of ground is from the water's edge; the terrain draws mud there.
+	for r: RouteData in [hw1, hw22]:
+		check(not r.terrain.banks.is_empty(), "%s: banks.bin is baked and loaded" % r.id)
+		var checked := 0
+		for b: Array in r.decks:
+			if int(b[3]) != 1:
+				continue
+			var course := Bridges.water_course(r, b)
+			if course.is_empty():
+				continue
+			var half := (Bridges.RIVER_WIDTH if String(course.name).ends_with("River") else Bridges.CREEK_WIDTH) / 2.0
+			var pts: Array = course.points
+			for k in range(1, pts.size() - 1, 5):
+				var p: Vector3 = pts[k]
+				var along: Vector3 = (pts[k + 1] - pts[k - 1]) * Vector3(1, 0, 1)
+				var across := Vector3(-along.z, 0.0, along.x).normalized()
+				checked += 1
+				# (interpolated between vertices 8 m apart, so only to within a few meters: over an
+				# 8 m creek the middle can read about 0, not -4)
+				check(r.terrain.bank_smooth(p.x, p.z) < 2.0, "%s: mud right across the water's bed at %.0f, %.0f (%.1f m)" % [
+					r.id, p.x, p.z, r.terrain.bank_smooth(p.x, p.z)])
+				var edge := p + across * half
+				check(absf(r.terrain.bank_smooth(edge.x, edge.z)) < 3.0, "%s: the water's edge is the bank's (%.1f m)" % [
+					r.id, r.terrain.bank_smooth(edge.x, edge.z)])
+		check(checked > 20, "%s: banks checked along the water (%d)" % [r.id, checked])
+	var shader: String = preload("res://shaders/terrain.gdshader").code
+	check(shader.contains("bank = BANK_FAR - UV2.y") and shader.contains("if (bank < BANK_GRASS)"), "the terrain draws them")
+	check(is_equal_approx(TerrainTiles.BANK_FAR, 20.5) and shader.contains("BANK_FAR = 20.5"), "the shader and the data agree")

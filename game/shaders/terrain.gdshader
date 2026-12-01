@@ -28,12 +28,16 @@ const float ROW_M = 0.76;  // 30-inch rows
 const float COMBINE_M = 9.14;  // a 30-foot head's passes
 const float SWATH_M = 4.2;  // a mower-conditioner's
 const float FENCE_ROW_M = 2.6;  // the rough grass between fields
+const float BANK_FAR = 20.5;  // UV2.y: (BANK_FAR - meters from a creek's water) / 25.5 (TerrainTiles.banks)
+const float BANK_MUD = 1.0;  // bare mud this far up from the water...
+const float BANK_GRASS = 9.0;  // ...damp grass to here
 
 varying vec3 world_pos;
 varying float road_dist;
 varying float yard_dist;
 varying float woods;
 varying float drift;  // the ground's broad tone (see vertex()), 0-1
+varying float bank;  // meters from the nearest creek's or river's water (BANK_FAR: none near)
 
 // 32-bit integer hash of a field cell to [0, 1). Must match Fields.cell_hash() in
 // scripts/world/fields.gd so game logic (corn to plow) agrees with what's drawn.
@@ -50,6 +54,7 @@ void vertex() {
 	road_dist = UV.x;
 	yard_dist = UV.y;
 	woods = UV2.x;
+	bank = BANK_FAR - UV2.y * 25.5;  // (the horizon's ground has no UV2: 0, far from any water)
 	// Broad drift across the ground, as it reads from a rise or from the air: the low ground
 	// wetter and darker, the knolls drier and yellower (two scales: 170 and 61 m). It's
 	// smooth against the 8 m vertices, so it's worked out here and interpolated: nothing per
@@ -148,6 +153,16 @@ void fragment() {
 		float heads = smoothstep(0.72, 0.86, g_noise(wp / 0.3 + 21.0)) * tinted * g_fine(0.3, px);
 		ditch = mix(ditch, verge * vec3(1.3, 1.12, 0.86), heads * 0.3);
 		crop = mix(ditch, crop, into_crop);
+	}
+	// A creek's banks (UV2.y): bare wet mud down to the water (it's drawn 0.3 m over the bed:
+	// Bridges.WATER_ABOVE_BED), the grass damp and darker a few meters further up; under snow,
+	// snow a little shaded.
+	if (bank < BANK_GRASS) {
+		vec3 mud = verge * mix(vec3(0.9), vec3(0.62, 0.46, 0.56), tinted) * (0.82 + 0.36 * g_noise(wp / 1.9 + 4.4));
+		vec3 damp = g_grass(verge * mix(vec3(0.94), vec3(0.74, 0.84, 0.66), tinted), wp, px);
+		float ragged = (g_noise(wp / 4.0 + 2.2) - 0.5) * 2.0;
+		vec3 side = mix(mud, damp, smoothstep(BANK_MUD - 0.6, BANK_MUD + 0.6, bank + ragged * 0.6));
+		crop = mix(side, crop, smoothstep(BANK_GRASS - 4.0, BANK_GRASS, bank + ragged));
 	}
 	ALBEDO = crop;
 	// (The sky's reflection, as the sun's fix needs to know it: shaders/sun.gdshaderinc.)

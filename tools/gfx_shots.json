@@ -24,7 +24,8 @@
    {"name": "semi-from-behind", "station": 8000, "view": 0, "vehicles": [["semi", 1, 18]]},
    {"name": "semi-oncoming", "station": 8000, "view": 0, "vehicles": [["semi", -1, 30]]},
    {"name": "grain-truck-from-behind", "station": 8000, "view": 0, "vehicles": [["grain_truck", 1, 13]]},
-   {"name": "deer-crossing", "station": 8000, "view": 0, "deer": [20, 1.0]}
+   {"name": "deer-crossing", "station": 8000, "view": 0, "deer": [20, 1.0]},
+   {"name": "creek-banks-low", "station": 15978, "eye": [3040.0, -1740.0], "eye_up": 4.0, "look": [3059.87, -1707.15], "look_up": 0.0, "fov": 55, "hide_car": true}
   ],
   "pinned": [
    {"name": "barn-one-slope-mile-3", "building_at": [-1134.5, 4652.5]},
