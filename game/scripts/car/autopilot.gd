@@ -10,7 +10,8 @@ extends RefCounted
 ## and for demos.
 
 const LANE_OFFSET := 1.83
-const PASS_CLEARANCE := 450.0  ## meters of empty oncoming lane needed to pass
+const PASS_CLEARANCE := 450.0  ## meters of empty oncoming lane needed to pass...
+const PASS_CLEARANCE_SLOW := 12.0  ## ...and this much more a m/s it's short of its speed (it takes longer)
 const FOLLOW_GAP := 25.0
 const ICE_SPEED := 22.0  ## m/s (50 mph) over black ice
 const ICE_LOOK_SECONDS := 4.0
@@ -115,7 +116,10 @@ func _plan_traffic(car: Car, deer_ahead: bool) -> float:
 	var may_pass := not car.route.no_passing(car.station, 1.0) \
 		and not car.route.no_passing(car.station + 150.0 + line_length, 1.0)
 	var icy := _ice_ahead(car, 150.0 + line_length)  # no passing on black ice
-	if gap < 90.0 and may_pass and not deer_ahead and not icy and traffic.oncoming_clear(car.station, PASS_CLEARANCE + 2.0 * line_length):
+	# (Slowed behind them, it's longer getting by: a Windstar from 38 mph had an oncoming car
+	# 150 m off before it was past a car and a tractor, and cut back in onto the tractor.)
+	var clearance := PASS_CLEARANCE + 2.0 * line_length + maxf(target_speed - car.forward_speed(), 0.0) * PASS_CLEARANCE_SLOW
+	if gap < 90.0 and may_pass and not deer_ahead and not icy and traffic.oncoming_clear(car.station, clearance):
 		passing = true
 		_passing_vehicle = last
 		return target_speed
