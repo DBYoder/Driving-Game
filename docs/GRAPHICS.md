@@ -10,7 +10,7 @@ By what it's of, with the iteration in the log:
 - **Buildings' shapes and spacing:** roofs that can't be real, fixed at the bake (1); room between
   the trees and the buildings (2) and between the buildings (12).
 - **Roofs:** hip roofs on some houses (11), plain gables on the steel barns (15), Quonsets (28),
-  silos' domes (27).
+  of their own model (34), silos' domes (27).
 - **Walls:** siding by the meter and the hog barns' curtains (10), corrugated bins (13), windows
   by the meter (26), concrete-stave and blue steel silos (27), contact shading (6).
 - **Trees:** each its own color through the year, bare in winter, snow on the conifers (4);
@@ -18,7 +18,7 @@ By what it's of, with the iteration in the log:
 - **The ground:** snow on the lawns (3); the woods' floor (7); the corn from above (9); summer's
   greens (14); the ditch's grass (17); fields that differ, to the horizon (19); muddy creek banks (25).
 - **Roads and towns:** asphalt up close (6), wet roads and paving (5, 6), plowed roads (16), curbs
-  and sidewalks in town (31).
+  and sidewalks in town (31), the side streets' lights (34).
 - **Water:** muddy, rippling, the sky in it (6).
 - **Vehicles and animals:** glossy paint (3), round engine smoke (20), semis and grain trucks and
   every vehicle's lamps on it (23), the deer (24).
@@ -33,9 +33,9 @@ By what it's of, with the iteration in the log:
 ## Open
 
 **`docs/GRAPHICS_NEXT.md`** is the work list, written to be handed to the next session: what to
-verify (A2, a real device's frame rate), what still looks plain (the co-ops, houses' porches and
-foundations, the towns' details, wheels), the owner's calls (C1 to C7: what would cost draw calls or
-change the game) and what needs the lidar again (D1).
+verify (A2, a real device's frame rate), what still looks plain (houses' porches, the towns'
+parked cars and mailboxes, wheels), the owner's calls (C1 to C4: what would cost
+draw calls or change the game; C5 declined, C6 and C7 done) and what needs the lidar again (D1).
 
 ## The loop
 
@@ -1236,3 +1236,51 @@ concrete foundation shows under it (`scenery.gdshader`, `FOUNDATION_M`, its top 
 much a pixel covers). Taken `--still` against iteration 26's capture: the band and nothing else.
 Cost: a comparison and a mix on house and barn walls. A porch on more sides is still open.
 `test_houses_windows_are_drawn_by_the_meter` checks the shader has it.
+
+### Iteration 34 (2026-12-01): Quonsets of their own, and the side streets lit
+
+The owner: "Give quonsets their own model. ignore the see through twigs for winter. add the street
+lights." (C6, C5 and C7.)
+
+**Quonsets:** a kind of their own (`Scenery.kind_of`: a shed `Scenery.quonset` picks), drawn from
+their own model: the near one with three points down each slope of the gable, the far one with one
+(`SceneryMeshes.QUONSET_GABLE`, `QUONSET_GABLE_FAR`), which `scenery.gdshader` bends into the arch
+as before (+32 flag). Every other shed is back to a plain gable: 78 triangles near, 18 far. Quonsets
+count as buildings for QA's clip probe (`Scenery.BUILDING_KINDS`).
+
+**The side streets' lights:** only the main streets had lights, so a block off IA 1 the towns went
+dark at night. `bake_lidar.py --yards` places them (`street_lights`, into `walks.json`'s `"lights"`):
+one at a corner of each crossing of two town streets, and along each block one wherever the last is
+75 m behind, alternating sides; each 1 m past the curb (before the sidewalk), clear of every street and
+driveway, the buildings (1.5 m), the trees' crowns (0.6 m past their edge) and IA 1 (20 m: its main
+street has its own), and its head out over a street (at a T, over the street that goes on), or none
+there. 348 on Highway 1 (109 in Kalona), 231 on Highway 22. `Landmarks._side_street_lights` builds
+them: a galvanized pole 7.5 m tall, an arm and a cobra head, one mesh a town (`side_light_groups`: lights
+within 200 m of each other; no shadows, gone once its farthest light is 1,200 m off), solid like the
+main streets'; their halos join the street lights' `Glow` batch and their pools are `NightLamps`'.
+
+**Winter twigs (C5):** the owner said to leave them.
+
+**Cost, as measured:** held pictures (`--gallery --still --time`, which now prints the draw calls and
+triangles too) on High at night against the last commit: in Kalona 3 draw calls and 3-5k triangles more
+(307 against 304 behind the car at the start, 341 against 338 from above), by the Quonset at mile 4 2
+more; frame times the same within the software renderer's noise (C Ave, five alternating pairs: either
+way round). A mesh a 400 m square first was 8 more in Kalona, so it's one a town. Held on Low by
+day, the same: 3 draw calls and 5-6k triangles more in and leaving Kalona (a town's lights are one mesh, drawn whole while any of it is near), frame times
+either way round in nine pairs. The benchmark, three alternating pairs each: Low 254-262 draw calls and
+141-144k triangles a frame against 259 and 137-138k; High 478-481 and 526-529k against 460-478 and
+527-531k (the Quonsets' savings and the lights about even); frame times either way round. All inside
+CI's budgets (Low 290 and 160k, High 540 and 600k).
+
+**Shown:** `it34-quonset` against iteration 28's capture: the same Quonsets, the near arch a little
+rounder (three points a slope, not one). `it34-lights`, Kalona at night: the pool on the crossing and
+the poles, arms and halos down 4th St (`tour-kalona-4th-st-north`, pinned), lights along C Ave.
+
+**Tests:** `test_some_sheds_are_quonsets` (a kind of its own, a building; the shed model has no points
+down its slopes at either distance; the +32 flag only where `kind_of` says Quonset);
+`test_side_streets_have_lights` (with the game's own lookups: never on a street, by a building, under
+a crown or by IA 1; every head out over a street; Landmarks builds every one, without shadows, and
+lights it; one mesh a town, `test_side_street_lights_group_by_town`);
+`test_side_streets_get_lights_at_corners_and_along_blocks` in `tools/tests` (one a corner,
+on the grass past the curb, the arm over the street, a gap for a crown, a light a block; at a T,
+never over the grass past it).

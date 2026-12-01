@@ -522,18 +522,142 @@ def sidewalks(route: dict, streets: list[dict], buildings: list[dict], towns: li
     return out
 
 
-def write_walks(route: dict, buildings: list[dict]) -> None:
-    """walks.json: the town streets' sidewalks (sidewalks())."""
+LIGHT_SET_BACK_M = 1.0     # a side street's light stands this far past its edge (before the sidewalk)...
+LIGHT_EVERY_M = 75.0       # ...one at a corner, and along a block one this far from the last
+LIGHT_MERGE_M = 25.0       # one light a corner, however many pieces of street meet there
+LIGHT_BUILDING_M = 1.5     # clear of a building by this...
+LIGHT_CROWN_M = 0.6        # ...of a tree's crown by this past its edge (as the utility poles)...
+LIGHT_IA1_M = 20.0         # ...and of IA 1's centerline (its main street has lights of its own)
+LIGHT_STEP_M = 3.0         # (walking a block)
+LIGHT_REACH_M = 2.0        # its head this far out from the pole (game: SIDE_LIGHT_ARM and the head), over a street
+
+
+def street_lights(route: dict, streets: list[dict], buildings: list[dict], trees: np.ndarray,
+                  town: set[int]) -> list[list[float]]:
+    """The towns' side streets' lights (game: Landmarks._side_street_lights): one on a corner
+    of each crossing of two town streets (`town`: their indices), and along a block wherever
+    the last is LIGHT_EVERY_M behind, alternating sides; each on the grass between the curb
+    and the sidewalk, clear of every street and driveway, the buildings, the trees' crowns and
+    IA 1, with its head out over a street (on a T, over the street that goes on), or none
+    there. [x, z, yaw]: its arm points the way yaw turns +z, over the street."""
+    if not town:
+        return []
+    t = route["terrain"]
+    size = t["tile_size_m"]
+    tiles = {(int(a), int(b)) for a, b, _ in t["tiles"]}
+    paved = shapely.union_all([shapely.LineString(np.reshape(s["points"], (-1, 5))[:, [0, 4]]).buffer(s["half_width"] + 0.3)
+                               for s in streets if len(s["points"]) >= 10])
+    shapely.prepare(paved)
+    surface = shapely.union_all([shapely.LineString(np.reshape(s["points"], (-1, 5))[:, [0, 4]]).buffer(s["half_width"] - 0.3)
+                                 for s in streets if len(s["points"]) >= 10])  # (its head well in over it)
+    shapely.prepare(surface)
+    foot = []
+    for b in buildings:
+        c, s_ = math.cos(b["yaw"]), math.sin(b["yaw"])
+        u, v = np.array([c, -s_]) * b["length"] / 2, np.array([s_, c]) * b["width"] / 2
+        o = np.array([b["x"], b["z"]])
+        foot.append(shapely.Polygon([o - u - v, o + u - v, o + u + v, o - u + v]).buffer(LIGHT_BUILDING_M))
+    built = shapely.union_all(foot) if foot else shapely.Polygon()
+    shapely.prepare(built)
+    pts = np.array(route["points"]).reshape(-1, 3)[:, [0, 2]]
+    ia1 = shapely.LineString(pts).buffer(LIGHT_IA1_M)
+    shapely.prepare(ia1)
+    crowns = np.array([shapes.crown(h, r, bool(c))[0] for h, r, c in trees[:, 2:5]]) if len(trees) else np.zeros(0)
+    index = cKDTree(trees[:, :2]) if len(trees) else None
+    reach = (crowns.max() if len(crowns) else 0.0) + LIGHT_CROWN_M
+
+    def clear(p: np.ndarray) -> bool:
+        if (math.floor(p[0] / size), math.floor(p[1] / size)) not in tiles:
+            return False
+        if shapely.contains_xy(paved, *p) or shapely.contains_xy(built, *p) or shapely.contains_xy(ia1, *p):
+            return False
+        if index is not None:
+            for i in index.query_ball_point(p, reach):
+                if np.hypot(*(trees[i, :2] - p)) < crowns[i] + LIGHT_CROWN_M:
+                    return False
+        return True
+
+    lights: list[list[float]] = []
+    placed = []  # (x, z)
+
+    def near(p, d):
+        return any(math.hypot(p[0] - q[0], p[1] - q[1]) < d for q in placed)
+
+    def over(p, arm):
+        return shapely.contains_xy(surface, *(p + arm * LIGHT_REACH_M))
+
+    def place(p, arm):
+        lights.append([round(float(p[0]), 2), round(float(p[1]), 2), round(math.atan2(arm[0], arm[1]), 3)])
+        placed.append((p[0], p[1]))
+
+    def heading(xz, at):
+        i = int(np.argmin(np.hypot(xz[:, 0] - at[0], xz[:, 1] - at[1])))
+        d = xz[min(i + 1, len(xz) - 1)] - xz[max(i - 1, 0)]
+        d = d / max(np.hypot(*d), 1e-9)
+        return d, np.array([-d[1], d[0]])
+
+    lines = {k: np.reshape(streets[k]["points"], (-1, 5))[:, [0, 4]] for k in town}
+    keys = sorted(town)
+    # The corners.
+    for a_i, i in enumerate(keys):
+        li = shapely.LineString(lines[i])
+        for j in keys[a_i + 1:]:
+            cross = li.intersection(shapely.LineString(lines[j]))
+            for g in getattr(cross, "geoms", [cross]):
+                if g.is_empty or g.geom_type != "Point":
+                    continue
+                at = np.array([g.x, g.y])
+                if near(at, LIGHT_MERGE_M):
+                    continue
+                d, n = heading(lines[i], at)
+                hw_i, hw_j = streets[i]["half_width"], streets[j]["half_width"]
+                start = int(abs(at[0] * 7 + at[1] * 13)) % 4
+                for k in range(4):
+                    a, b = ((1, 1), (1, -1), (-1, -1), (-1, 1))[(start + k) % 4]
+                    p = at + d * a * (hw_j + LIGHT_SET_BACK_M + 0.5) + n * b * (hw_i + LIGHT_SET_BACK_M)
+                    arm = next((v for v in (-n * b, -d * a) if over(p, v)), None)
+                    if arm is not None and clear(p):
+                        place(p, arm)
+                        break
+    # Along the blocks.
+    for k in keys:
+        xz, hw = lines[k], streets[k]["half_width"]
+        seg = np.hypot(*np.diff(xz, axis=0).T)
+        along = np.concatenate([[0.0], np.cumsum(seg)])
+        side = 1.0
+        s = 0.0
+        while s <= along[-1]:
+            i = min(int(np.searchsorted(along, s, side="right")) - 1, len(xz) - 2)
+            f = (s - along[i]) / max(seg[i], 1e-9)
+            at = xz[i] + (xz[i + 1] - xz[i]) * f
+            if not near(at, LIGHT_EVERY_M):
+                d = (xz[i + 1] - xz[i]) / max(seg[i], 1e-9)
+                n = np.array([-d[1], d[0]])
+                for b in (side, -side):
+                    p = at + n * b * (hw + LIGHT_SET_BACK_M)
+                    if clear(p) and over(p, -n * b):
+                        place(p, -n * b)
+                        side = -side
+                        break
+            s += LIGHT_STEP_M
+    return lights
+
+
+def write_walks(route: dict, buildings: list[dict], trees: np.ndarray | None = None) -> None:
+    """walks.json: the town streets' sidewalks (sidewalks()) and their lights (street_lights())."""
     streets_path = config.OUT_DIR / "streets.json"
     places_path = config.OUT_DIR / "places.json"
     streets = json.loads(streets_path.read_text())["streets"] if streets_path.exists() else []
     towns = json.loads(places_path.read_text()).get("towns", []) if places_path.exists() else []
     walks = sidewalks(route, streets, buildings, towns)
+    lights = street_lights(route, streets, buildings, trees if trees is not None else np.zeros((0, 5)), set(walks))
     (config.OUT_DIR / "walks.json").write_text(json.dumps({
         "note": "Per town street (by its index in streets.json): where its sidewalks go, left and right, "
-                "a character per point (tools/bake_lidar.py sidewalks).",
-        "walks": {str(k): v for k, v in walks.items()}}, separators=(",", ":")))
-    print(f"walks: {len(walks)} town streets, {sum(v.count('1') for w in walks.values() for v in w)} sidewalk rows")
+                "a character per point (tools/bake_lidar.py sidewalks); and the side streets' lights, "
+                "[x, z, the arm's yaw] (street_lights).",
+        "walks": {str(k): v for k, v in walks.items()}, "lights": lights}, separators=(",", ":")))
+    print(f"walks: {len(walks)} town streets, {sum(v.count('1') for w in walks.values() for v in w)} sidewalk rows, "
+          f"{len(lights)} street lights")
 
 
 WOODS_RES_M = 2.0     # the crowns are drawn on a grid this fine...
@@ -596,7 +720,7 @@ def write_yards(route: dict, structures: list[dict], trees: np.ndarray) -> None:
 
     yards.tofile(config.OUT_DIR / "yard_dist.bin")
     print(f"yards: {(yards < 30).sum()} terrain vertices within 30 m of a building")
-    write_walks(route, structures)
+    write_walks(route, structures, trees)
 
 
 def bake_tiles(tiles, route_tree, other_area) -> tuple[list[dict], list[tuple]]:

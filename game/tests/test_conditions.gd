@@ -148,6 +148,7 @@ func test_pictures_can_be_held_still() -> void:
 	check(moving >= 2, "the corn and the water move by it (%d)" % moving)
 	var w := Weather.new()
 	w.still = true
+	(Engine.get_main_loop() as SceneTree).root.add_child(w)  # (its rain's hiss plays)
 	w.setup(null, null, null, null)
 	w.apply(Condition.preset("storm"))
 	check(not w._rain.visible and not w._rain.emitting, "no falling rain in a still picture")

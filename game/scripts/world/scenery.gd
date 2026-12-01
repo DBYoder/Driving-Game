@@ -24,8 +24,8 @@ const SMALL_LOD_SHARE := 0.55  ## ...at this share of `near_lod`
 const LOD_HYSTERESIS := 50.0
 const COLLIDE_RADIUS := 250.0
 const COLLIDE_UNLOAD := 400.0
-const KINDS := ["house", "barn", "shed", "store", "bin", "elevator", "tree", "conifer", "yard_light"]
-const BUILDING_KINDS := ["house", "barn", "shed", "store", "bin", "elevator"]
+const KINDS := ["house", "barn", "shed", "quonset", "store", "bin", "elevator", "tree", "conifer", "yard_light"]
+const BUILDING_KINDS := ["house", "barn", "shed", "quonset", "store", "bin", "elevator"]
 const YARD_LIGHT_HEIGHT := 8.0
 const YARD_LAMP := Vector3(0.6, 0.92, 0.0)  ## the lamp, in a yard light's instance (SceneryMeshes)
 const TRUNK_RADIUS := 0.35
@@ -38,7 +38,7 @@ const BUILD_BUDGET_USEC := 3000
 const SLICE := 64  ## buildings and trees placed between looks at the clock, working a block out here
 const STRIDE := 20  ## floats an instance takes in a MultiMesh buffer: transform, color, custom data
 ## Where a building has no eaves in its data: their share of the height.
-const EAVES := {"house": 0.6, "barn": 0.45, "shed": 0.75, "store": 1.0}
+const EAVES := {"house": 0.6, "barn": 0.45, "shed": 0.75, "quonset": 0.75, "store": 1.0}
 const PARAPET_M := 0.7  ## a store's parapet stands this far over its roof
 const MIN_WALL_M := 2.2
 const HIP_ONE_STORY := 0.4  ## of the one-story houses, this share have hip roofs...
@@ -363,12 +363,12 @@ func _place_building(by_kind: Dictionary, i: int) -> void:
 	var center_h := t.height_at(x, z)
 	var below := (center_h - ground if not is_nan(center_h) else 0.0) + 0.2  # down into the hill
 	var height := float(b.height) + below
-	var kind: String = b.kind
+	var seed := building_seed(b)
+	var kind := kind_of(b, seed)
 	if kind == "bin":
 		length = (length + width) / 2.0
 		width = length
 	var xf := Transform3D(basis * Basis.from_scale(Vector3(length, height, width)), Vector3(x, ground - 0.2, z))
-	var seed := building_seed(b)
 	_append(by_kind[kind], xf, _building_color(kind, seed), _roof(b, kind, seed, below, height))
 	if kind == "house":
 		_place_yard_light(by_kind, b, basis, yaw)
@@ -443,9 +443,17 @@ func _roof(b: Dictionary, kind: String, i: int, below: float, height: float) -> 
 		color.a += 8.0  # a hip roof (the shader slopes the gable ends back)
 	elif kind == "barn" and shape == "gable" and steel_barn(_building_color(kind, i)):
 		color.a += 16.0  # a plain gable, not a gambrel (the shader straightens the roof)
-	elif kind == "shed" and shape == "gable" and quonset(b, i):
-		color.a += 32.0  # a round roof (the shader bends the gable into an arch)
+	elif kind == "quonset":
+		color.a += 32.0  # a round roof (the shader bends its model's gable into an arch)
 	return color
+
+
+## The model a building's drawn with: its kind, or "quonset" for a shed picked to be one
+## (its own model, so only Quonsets carry the arch's extra points).
+static func kind_of(b: Dictionary, seed: int) -> String:
+	if b.kind == "shed" and str(b.get("roof", "gable")) == "gable" and quonset(b, seed):
+		return "quonset"
+	return b.kind
 
 
 ## Is this shed a Quonset, its roof an arch? Picked per shed, among the ones the right size

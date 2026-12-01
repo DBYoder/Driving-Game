@@ -27,7 +27,8 @@
    {"name": "deer-crossing", "station": 8000, "view": 0, "deer": [20, 1.0]},
    {"name": "creek-banks-low", "station": 15978, "eye": [3040.0, -1740.0], "eye_up": 4.0, "look": [3059.87, -1707.15], "look_up": 0.0, "fov": 55, "hide_car": true},
    {"name": "kalona-c-ave", "station": 185, "eye": [-1040.0, 11898.0], "eye_up": 1.6, "look": [-760.0, 11903.0], "look_up": 1.4, "fov": 60, "hide_car": true},
-   {"name": "kalona-4th-st", "station": 185, "eye": [-566.0, 11520.0], "eye_up": 1.6, "look": [-564.0, 11850.0], "look_up": 1.6, "fov": 60, "hide_car": true}
+   {"name": "kalona-4th-st", "station": 185, "eye": [-566.0, 11520.0], "eye_up": 1.6, "look": [-564.0, 11850.0], "look_up": 1.6, "fov": 60, "hide_car": true},
+   {"name": "kalona-4th-st-north", "station": 185, "eye": [-566.0, 11800.0], "eye_up": 1.6, "look": [-564.0, 11990.0], "look_up": 2.0, "fov": 60, "hide_car": true}
   ],
   "pinned": [
    {"name": "barn-one-slope-mile-3", "building_at": [-1134.5, 4652.5]},

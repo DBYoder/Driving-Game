@@ -233,8 +233,8 @@ kind (a model; add it to `Scenery.KINDS`, which is one more multimesh per block:
 calls) or, cheaper, pick the dome and the stave siding in the shader by the bin's proportions
 (height over width above about 3 means a silo), no new kind.
 
-**B7. Quonset huts.** *M.* **Done (iteration 28),** at +1.9% triangles on High (none measurable on
-Low or Medium); a Quonset model of its own would make it free but for a draw call where one stands (C4). Round-roofed sheds. Pick some low machine sheds by rule (like
+**B7. Quonset huts.** *M.* **Done (iterations 28 and 34):** a model of their own since 34, so the other
+sheds cost what they did. Round-roofed sheds. Pick some low machine sheds by rule (like
 `Scenery.hipped` picks hips: kind, size, a hash of the position), draw the roof as a half
 cylinder: in `scenery.gdshader`'s `vertex()` the roof's vertices are already moved by
 `y = ...` per kind of roof (the steel-barn gable is a good example: it straightens the
@@ -255,8 +255,8 @@ for a visible seam where the detailed ground gives way to the coarse; if there i
 coarse chunks the same tone and drift (it's one more `drift` read: `terrain.gdshader`'s vertex
 function) or blend toward the haze sooner.
 
-**B10. The towns.** *M.* **Sidewalks and curbs done (iteration 31);** the side streets' lights are
-C7; parked cars, mailboxes and driveways along town streets still open. I never looked at Kalona's or Iowa City's streets up close. Walk them:
+**B10. The towns.** *M.* **Sidewalks and curbs done (iteration 31), the side streets' lights
+(iteration 34);** parked cars, mailboxes and driveways along town streets still open. I never looked at Kalona's or Iowa City's streets up close. Walk them:
 add shots along the streets (`tour-kalona-cheese` and `tour-mormon-trek-finish` are the only
 ones in town), and look for: street trees, sidewalks and curbs, front-yard fences, mailboxes,
 parked cars, driveways, power poles in the wrong place, lamps at night (`night_lamps.gd`).
@@ -266,8 +266,8 @@ Write down what's plain and fix the worst.
 dusk, the cloud shapes in each condition, the sun, the stars, lightning in the storm
 (`sky.gdshader`, `weather.gd`).
 
-**B13. Bare winter trees.** *M.* **Partly (iteration 30):** the outline thins to the haze, the facets
-flatter; the alpha-tested twigs that would break the outline are C5, the owner's call. Seen in iteration 22's winter capture: a winter tree is the
+**B13. Bare winter trees.** *M.* **Done as far as it goes (iteration 30):** the outline thins to the
+haze, the facets flatter; the owner turned down the see-through twigs (C5). Seen in iteration 22's winter capture: a winter tree is the
 summer crown's shape in striped brown, solid, so up close every one is a big brown pod
 (`pinned-house-flat-strip-63m`, `tour-creek-bridge` in winter). A real one is a see-through
 tangle of twigs with the sky through it. Where: `scenery.gdshader`, the leaves branch (the
@@ -295,16 +295,16 @@ Don't build it unless the owner says touching is fine for these.
 **C3. Anti-aliasing on Medium.** FXAA does nothing in this renderer; the only
 option is 2x MSAA, which has a real cost. Left for High. Ask before changing the presets.
 
-**C5. Alpha-tested twigs on bare winter trees** (B13). Breaking a bare crown's outline needs `discard`,
+**C5. Alpha-tested twigs on bare winter trees** (B13). **Declined by the owner: leave it.** Breaking a bare crown's outline needs `discard`,
 which costs early depth rejection on whatever material has it, and overdraw on every bare crown in
 winter. Trees could take a material of their own in winter (no more draw calls), so buildings keep
 theirs. Iteration 30 did what's free; ask before doing this.
 
-**C6. A Quonset model of its own** (B7, iteration 28). Quonsets cost 1.9% more triangles a frame on High
+**C6. A Quonset model of its own** (B7, iteration 28). **Done (iteration 34), at the owner's word.** Quonsets cost 1.9% more triangles a frame on High
 (nothing measurable on Low or Medium) because every near shed carries the arch's extra points. A model
 of their own would make that zero, for one more draw call in the blocks that have one. Ask.
 
-**C7. Street lights on the towns' side streets** (B10, iteration 31). Only the main streets have them,
+**C7. Street lights on the towns' side streets** (B10, iteration 31). **Done (iteration 34), at the owner's word.** Only the main streets have them,
 so the rest of town is dark at night. Poles and cobra heads at the corners (from `streets.json`, like
 `Landmarks._street_lights`), their pools in `NightLamps` (free: it's the ground's shader) and their halos
 in the street lights' existing `Glow` batch; but the poles are a new mesh: a draw call or two in town.

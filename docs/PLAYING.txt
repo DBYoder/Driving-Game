@@ -194,8 +194,8 @@ A house's windows are evenly spaced and the same size on any house; not all are 
 Silos are concrete or blue steel towers with domes, not stretched grain bins, and the
 co-ops' elevators are rows of concrete bins with their legs. Some machine sheds are round-roofed Quonsets.
 Not every tree is round: some are tall and narrow, some broad and flat-topped.
-The towns' streets have curbs and sidewalks. Raindrops no longer streak across the
-camera.
+The towns' streets have curbs and sidewalks, and their side streets have street lights,
+lit at night. Raindrops no longer streak across the camera.
 
 v0.9.11: nothing clips through anything: the road signs' posts stand behind them, not through
 them; signs, utility poles, fences and hay bales no longer stand on roads or in trees.

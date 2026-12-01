@@ -29,7 +29,7 @@ const WALLS := 0.0
 const ROOF := 1.0
 const ROOF_TRIM := 2.0
 const WALL_TRIM := 3.0
-const SIDING := {"house": 1.0, "barn": 2.0, "shed": 3.0, "store": 4.0, "bin": 5.0, "elevator": 8.0}  ## (6, 7: a silo's, in the shader)
+const SIDING := {"house": 1.0, "barn": 2.0, "shed": 3.0, "quonset": 3.0, "store": 4.0, "bin": 5.0, "elevator": 8.0}  ## (6, 7: a silo's, in the shader)
 const GABLE_END := Vector2(0.0, 1.0)
 const TRUNK_RADIUS := 0.045  ## a broadleaf's trunk, as a share of its crown's width (the model's unit crown is 1 wide)
 const CONIFER_TRUNK := 0.05
@@ -71,10 +71,11 @@ const SHED_TRIM := Color(0.86, 0.86, 0.85)
 ## Roof profiles, from the eaves on the +z side up to the ridge (z, y).
 const GABLE: Array[Vector2] = [Vector2(0.5, 1.0), Vector2(0.0, 2.0)]
 const GAMBREL: Array[Vector2] = [Vector2(0.5, 1.0), Vector2(0.37, 1.6), Vector2(0.0, 2.0)]  ## (scenery.gdshader straightens it for a steel barn)
-## A shed's gable, with a point part way along each slope in line with it: scenery.gdshader
-## bends them into an arch for a Quonset. (One point, and only up close: every shed carries
-## it, and there are a thousand sheds in view, most of them far off.)
-const SHED_GABLE: Array[Vector2] = [Vector2(0.5, 1.0), Vector2(0.3, 1.4), Vector2(0.0, 2.0)]
+## A Quonset's gable: a shed's, with points along each slope in line with it, which
+## scenery.gdshader bends into an arch (fewer far off). Its own model, so no other shed
+## carries them.
+const QUONSET_GABLE: Array[Vector2] = [Vector2(0.5, 1.0), Vector2(0.4, 1.2), Vector2(0.28, 1.44), Vector2(0.15, 1.7), Vector2(0.0, 2.0)]
+const QUONSET_GABLE_FAR: Array[Vector2] = [Vector2(0.5, 1.0), Vector2(0.3, 1.4), Vector2(0.0, 2.0)]
 
 
 static var _siding := 0.0  ## the walls' siding in the model being built
@@ -92,7 +93,9 @@ static func build(kind: String, lod: int) -> ArrayMesh:
 		"barn":
 			_barn(st, lod)
 		"shed":
-			_shed(st, lod)
+			_shed(st, lod, GABLE)
+		"quonset":
+			_shed(st, lod, QUONSET_GABLE if lod == 0 else QUONSET_GABLE_FAR)
 		"store":
 			_store(st, lod)
 		"bin":
@@ -198,9 +201,9 @@ static func _barn(st: SurfaceTool, lod: int) -> void:
 
 ## A steel machine shed: low-pitch roof, a dark wainscot, a big sliding door on the long
 ## side, an overhead door in the end, a walk door.
-static func _shed(st: SurfaceTool, lod: int) -> void:
+static func _shed(st: SurfaceTool, lod: int, profile: Array[Vector2]) -> void:
 	_walls(st)
-	_roof(st, SHED_GABLE if lod == 0 else GABLE, 0.02, 0.015, lod == 0, SHED_TRIM)
+	_roof(st, profile, 0.02, 0.015, lod == 0, SHED_TRIM)
 	_part(st, WALLS)
 	_patch(st, Vector3(-0.05, 0.42, 0.5), Vector2(0.32, 0.84), Vector3(0, 0, 1), Color(0.8, 0.8, 0.8, 0.0))
 	if lod != 0:

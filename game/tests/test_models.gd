@@ -190,7 +190,7 @@ func test_steel_barns_have_plain_gables() -> void:
 			check(plain == Scenery.steel_barn(scenery._building_color("barn", seed)), "a steel barn's plain, a red one's a gambrel")
 			check(not plain or (c.a - 16.0 > 0.04 and c.a - 16.0 <= 1.0), "and keeps its own eaves")
 		elif b.kind != "barn":
-			check(c.a < 15.0 or (b.kind == "shed" and c.a > 31.0), "only barns (a Quonset has its own flag)")
+			check(c.a < 15.0, "only barns")
 	check(steel > barns / 5 and steel < barns * 3 / 5, "some barns are steel (%d of %d)" % [steel, barns])
 	check(not Scenery.steel_barn(Scenery.BARN_COLORS[0]) and Scenery.steel_barn(Scenery.BARN_COLORS[3]), "red's a painted barn, white steel")
 	scenery.free()
@@ -200,10 +200,18 @@ func test_steel_barns_have_plain_gables() -> void:
 
 
 func test_some_sheds_are_quonsets() -> void:
-	# Every shed had a pitched roof; a Quonset's arch is common on Iowa farms.
-	for p: Vector2 in SceneryMeshes.SHED_GABLE:
-		check(absf(p.y - (1.0 + (0.5 - p.x) * 2.0)) < 0.001, "a shed's roof points are in line with its gable (%s)" % p)
-	check(SceneryMeshes.SHED_GABLE.size() == 3, "one point along each slope to bend (more cost every shed)")
+	# Every shed had a pitched roof; a Quonset's arch is common on Iowa farms. A Quonset is
+	# its own model (a draw call where one stands), so no other shed carries the arch's points.
+	for p: Vector2 in SceneryMeshes.QUONSET_GABLE + SceneryMeshes.QUONSET_GABLE_FAR:
+		check(absf(p.y - (1.0 + (0.5 - p.x) * 2.0)) < 0.001, "a Quonset's roof points are in line with a gable (%s)" % p)
+	check(SceneryMeshes.QUONSET_GABLE.size() >= 5 and SceneryMeshes.QUONSET_GABLE_FAR.size() >= 3, "points enough along each slope to bend")
+	check("quonset" in Scenery.KINDS and "quonset" in Scenery.BUILDING_KINDS, "a kind of its own, and a building (QA's clip probe)")
+	for lod in 2:
+		var verts: PackedVector3Array = SceneryMeshes.build("shed", lod).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		var mid_slope := 0
+		for v in verts:
+			mid_slope += int(v.y > 1.05 and v.y < 1.95 and absf(v.x) < 0.5)
+		check(mid_slope == 0, "a shed's roof is a plain gable again, lod %d (%d points up its slopes)" % [lod, mid_slope])
 	for r: RouteData in [hw1, hw22]:
 		var scenery := Scenery.new()
 		scenery.route = r
@@ -211,17 +219,18 @@ func test_some_sheds_are_quonsets() -> void:
 		var could := 0
 		for b: Dictionary in r.buildings:
 			var seed := Scenery.building_seed(b)
-			var c := scenery._roof(b, b.kind, seed, 0.2, float(b.height) + 0.2)
+			var kind := Scenery.kind_of(b, seed)
+			var c := scenery._roof(b, kind, seed, 0.2, float(b.height) + 0.2)
 			var round_roof := c.a > 31.0
 			quonsets += int(round_roof)
-			if b.kind != "shed":
-				check(not round_roof, "only sheds")
-				continue
+			check(round_roof == (kind == "quonset"), "the arch's flag on a Quonset and only on one")
+			if kind == "quonset":
+				check(b.kind == "shed" and str(b.get("roof", "gable")) == "gable" and Scenery.quonset(b, seed), "a gable-roofed shed, picked by Scenery.quonset")
 			var span := minf(float(b.length), float(b.width))
 			var long := maxf(float(b.length), float(b.width))
-			if str(b.get("roof", "gable")) == "gable" and span >= Scenery.QUONSET_SPAN.x and span <= Scenery.QUONSET_SPAN.y and long <= Scenery.QUONSET_MAX:
+			if b.kind == "shed" and str(b.get("roof", "gable")) == "gable" and span >= Scenery.QUONSET_SPAN.x \
+					and span <= Scenery.QUONSET_SPAN.y and long <= Scenery.QUONSET_MAX:
 				could += 1
-			check(round_roof == (str(b.get("roof", "gable")) == "gable" and Scenery.quonset(b, seed)), "picked by Scenery.quonset")
 			check(not round_roof or (long <= Scenery.QUONSET_MAX and c.a - 32.0 > 0.04 and c.a - 32.0 <= 1.0), "never a hog barn's length, and keeps its eaves")
 		check(quonsets > 0 and quonsets < could * 0.3, "%s: some of the sheds that could be are Quonsets (%d of %d)" % [r.id, quonsets, could])
 		scenery.free()

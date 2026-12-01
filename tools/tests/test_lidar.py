@@ -450,3 +450,40 @@ def test_town_streets_get_sidewalks_where_there_is_room():
     for flags in bl.sidewalks(route, [to_ia1], [], [town2])[0]:
         assert all(f == "1" for x, f in zip(xs2, flags) if x < 488)                  # along the street
         assert all(f == "0" for x, f in zip(xs2, flags) if x > 500 - bl.SIDEWALK_IA1_CLEAR_M)  # not onto IA 1's shoulder
+
+
+def test_side_streets_get_lights_at_corners_and_along_blocks():
+    route = {"terrain": {"tile_size_m": 256.0, "grid": 33, "tiles": [[0, 0, 0.0], [1, 0, 0.0]]},
+             "points": [500.0, 0.0, -50.0, 500.0, 0.0, 300.0]}  # IA 1 at x = 500
+    def street(name, pts, hw=3.6):
+        flat = []
+        for x, z in pts:
+            flat += [x, 0.0, 0.0, 0.0, z]
+        return {"name": name, "kind": "paved", "half_width": hw, "joins": [False, False], "points": flat}
+    streets = [street("C Ave", [(x, 128.0) for x in range(10, 400, 3)]),      # 390 m long
+               street("4th St", [(130.0, z) for z in range(10, 251, 3)])]     # crossing it at (130, 128)
+    oak = np.array([[300.0, 133.0, 15.0, 6.0, 0.0]], dtype=np.float32)      # a big crown by C Ave at x = 300
+    lights = bl.street_lights(route, streets, [], oak, {0, 1})
+    xy = np.array([[x, z] for x, z, _ in lights])
+    assert len(lights) >= 6
+    corner = np.hypot(xy[:, 0] - 130.0, xy[:, 1] - 128.0)
+    assert (corner < 8.0).sum() == 1                       # one light on the corner
+    for x, z, yaw in lights:
+        on_c = abs(z - 128.0) < 8.0
+        edge = abs(z - 128.0) if on_c else abs(x - 130.0)
+        assert 3.6 + 0.9 < edge < 3.6 + 2.2                 # on the grass, past the curb, before the sidewalk
+        assert np.hypot(x - 300.0, z - 133.0) > 6.0        # not under the oak
+        assert x < 500.0 - bl.LIGHT_IA1_M                  # nor by IA 1
+        hx, hz = x + math.sin(yaw) * bl.LIGHT_REACH_M, z + math.cos(yaw) * bl.LIGHT_REACH_M
+        assert abs(hz - 128.0) < 3.6 or abs(hx - 130.0) < 3.6   # its head over a street
+        if on_c and abs(x - 130.0) > 8.0:
+            assert abs(math.cos(yaw)) > 0.99 and math.cos(yaw) * (128.0 - z) > 0   # its arm out over C Ave
+    along = sorted(x for x, z, _ in lights if abs(z - 128.0) < 8.0)
+    gaps = np.diff(along)
+    assert gaps.max() < 2 * bl.LIGHT_EVERY_M + 10          # a light every block-length, the oak's gap aside
+    assert bl.street_lights(route, streets, [], oak, set()) == []
+    for tx in range(110, 130):  # 4th St ending at C Ave: whichever corner it takes, the head's over a street
+        tee = [street("4th St", [(float(tx), z) for z in range(128, 251, 3)]), streets[0]]
+        for x, z, yaw in bl.street_lights(route, tee, [], oak, {0, 1}):
+            hx, hz = x + math.sin(yaw) * bl.LIGHT_REACH_M, z + math.cos(yaw) * bl.LIGHT_REACH_M
+            assert abs(hz - 128.0) < 3.6 or (abs(hx - tx) < 3.6 and hz > 128.0)   # not over the grass past the T

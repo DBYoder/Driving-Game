@@ -1011,7 +1011,9 @@ func _gallery(path: String, time_frames := 0) -> void:
 			var from := Time.get_ticks_usec()
 			for i in time_frames:
 				await RenderingServer.frame_post_draw
-			print("gallery time ", shot.get("name", "shot"), " ", "%.1f" % ((Time.get_ticks_usec() - from) / 1000.0 / time_frames), " ms a frame")
+			print("gallery time ", shot.get("name", "shot"), " ", "%.1f" % ((Time.get_ticks_usec() - from) / 1000.0 / time_frames), " ms a frame, ",
+					Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), " draw calls, ",
+					"%.0fk" % (Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000.0), " triangles")
 	get_tree().quit(1 if failed > 0 else 0)
 
 

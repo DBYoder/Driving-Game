@@ -222,8 +222,8 @@ void vertex() {
 			y += (1.0 + (0.5 - az) * 2.0) - gambrel;
 		}
 		if (quonset > 0.5 && roofy) {
-			// A Quonset: the shed's gable (SceneryMeshes.SHED_GABLE: points along each slope)
-			// bent out into an arch from the eaves, round over the top; the ends with it.
+			// A Quonset: its model's gable (SceneryMeshes.QUONSET_GABLE: points along each
+			// slope) bent out into an arch from the eaves, round over the top; the ends with it.
 			float az = min(abs(VERTEX.z), 0.5);
 			y += sqrt(max(1.0 - 4.0 * az * az, 0.0)) - (0.5 - az) * 2.0;
 		}
