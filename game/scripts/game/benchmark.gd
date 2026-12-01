@@ -13,6 +13,12 @@ extends Node
 const SECONDS := 40.0
 const WARM_UP := 3.0  ## skip the first frames (shader compiles, streaming settling)
 
+## A budget (--budget-draw-calls=<n> --budget-triangles=<thousands>): over either, on
+## average, and the benchmark says so and exits 1. CI holds Low and High to theirs, so a
+## change that adds a scenery kind or a pass fails loudly. 0: none.
+var max_draw_calls := 0.0
+var max_triangles_k := 0.0
+
 var _started := 0
 var _last := 0
 var _frame_times: Array[float] = []
@@ -54,4 +60,11 @@ func _report() -> void:
 	print("BENCHMARK: %.2f fps average (%.1f ms a frame), %.1f fps 1%% low, %.0f draw calls, %.0fk triangles per frame (%d frames, %s)" % [
 		n / total, total / n * 1000.0, 1.0 / worst_1pct, _draw_calls / n, _triangles / n / 1000.0, n,
 		RenderingServer.get_video_adapter_name()])
-	get_tree().quit(0)
+	var over := []
+	if max_draw_calls > 0.0 and _draw_calls / n > max_draw_calls:
+		over.append("%.0f draw calls a frame, the budget %.0f" % [_draw_calls / n, max_draw_calls])
+	if max_triangles_k > 0.0 and _triangles / n / 1000.0 > max_triangles_k:
+		over.append("%.0fk triangles a frame, the budget %.0fk" % [_triangles / n / 1000.0, max_triangles_k])
+	if not over.is_empty():
+		print("BENCHMARK OVER BUDGET: " + ", ".join(over))
+	get_tree().quit(1 if not over.is_empty() else 0)

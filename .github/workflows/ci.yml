@@ -251,6 +251,15 @@ jobs:
           name: screenshots
           path: build/screenshots
 
+      - name: Draw-call and triangle budget (Low and High; a change that adds a scenery kind or a pass fails here)
+        run: |
+          bench() {
+            timeout 300 xvfb-run -a -s "-screen 0 1280x720x24" ./build/linux/HighwayOne.x86_64 \
+              --rendering-driver opengl3 --resolution 1280x720 -- --benchmark --route=highway1 --car=legend "$@"
+          }
+          bench --preset=low --budget-draw-calls=290 --budget-triangles=160
+          bench --preset=high --budget-draw-calls=540 --budget-triangles=600
+
 
   web:
     name: Web site (and deploy from main)

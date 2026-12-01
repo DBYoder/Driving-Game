@@ -117,10 +117,10 @@ python -m pytest tools/tests server/tests -q
 - **Re-baking building data** (never edit `structures.json` by hand): `python
   tools/bake_lidar.py --tidy --route=highway1`, then `--yards --route=highway1`, and the same
   for `highway22`. That's offline. Re-reading the lidar itself downloads about 1.5 GB (item D1).
-- **Performance budget** (the benchmark's draw calls and triangles per frame, at the start of
-  the drive): High 406 draw calls and 460k triangles when last measured, at iteration 20; Medium
-  about 315 and 281k and Low about 250 and 135k when measured at iteration 3, so measure them
-  again before you rely on them. A new `MeshInstance3D` or a new kind of scenery is a draw call:
+- **Performance budget** (the benchmark's draw calls and triangles a frame, averaged over its
+  drive, measured at iterations 28 to 31): Low 251-259 and 134-139k, Medium 323-331 and 287-310k,
+  High 461-490 and 505-522k. CI fails a change that takes Low over 290 or 160k, or High over 540 or
+  600k (E3). A new `MeshInstance3D` or a new kind of scenery is a draw call:
   be sparing.
 
 ## 3. The list
@@ -340,7 +340,12 @@ a "from the review" list that repeats item numbers, and then an "after the list"
 the top of the file as two short lists, Done (with the iteration) and Open (this file), without
 losing the log below it.
 
-**E3. Draw-call and triangle budget in CI.** *M.* The benchmark prints them; make a QA step
+**E3. Draw-call and triangle budget in CI.** *M.* **Done:** `--benchmark --budget-draw-calls=<n>
+--budget-triangles=<k>` exits 1 over either, and CI runs Low (290, 160k) and High (540, 600k) on
+Highway 1 after the screenshots. Measured here, on the software renderer: Low 251-259 draw calls and
+134-139k triangles, Medium 323-331 and 287-310k, High 461-490 and 505-522k (the old note's 406 at
+High was from before the benchmark timed real frames; it's averaged over the drive now). The headroom
+is about 12% on draw calls and 15% on triangles: a new scenery kind is more than that. The benchmark prints them; make a QA step
 that fails if High goes over, say, 450 draw calls (it's 406) or Low over 280. A change that
 adds a scenery kind then fails loudly, not quietly.
 

@@ -42,6 +42,7 @@ extends Node3D
 ##                        headless with --fixed-fps 60 to go faster than real time)
 ##   --smoke-test         load everything, drop the car on the road, check it, exit 0/1
 ##   --benchmark          autopilot at 70 mph for 40 s, print fps, draw calls, triangles
+##                        (--budget-draw-calls=<n> --budget-triangles=<k>: exit 1 if over)
 ##   --time=<frames>      with --gallery: after each picture, time that many frames of it held
 ##                        still (a steadier way to compare two shaders than --benchmark)
 ##   --screenshot=<path>  let the car settle, save a PNG, exit
@@ -381,7 +382,10 @@ func _ready() -> void:
 	elif args.has("gallery"):
 		_gallery(args.gallery, int(args.get("time", 0)))
 	elif args.has("benchmark"):
-		add_child(Benchmark.new())
+		var bench := Benchmark.new()
+		bench.max_draw_calls = float(args.get("budget-draw-calls", 0))
+		bench.max_triangles_k = float(args.get("budget-triangles", 0))
+		add_child(bench)
 
 
 ## Who's driving. Returns the drift script when that's the test being run.
