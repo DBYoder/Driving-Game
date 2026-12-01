@@ -1,7 +1,8 @@
 # Graphics: the work list for the next session
 
 Written at the end of iteration 21 (2026-12-01), to be handed to another model or person
-and read cold. **`docs/GRAPHICS.md`** is the history (the plan, the loop, a log of every
+and read cold. **Done since:** A1 (iteration 22), B1 and B2 (iteration 23); each item says so
+where it stands. **`docs/GRAPHICS.md`** is the history (the plan, the loop, a log of every
 iteration and why). This is what's left, in the order to do it, with enough to start each
 item without asking. Where an item needs the owner to decide, it says so: ask, don't guess.
 
@@ -130,7 +131,8 @@ leave **D** until the owner has said yes to a big download.
 
 ### A. Verify first
 
-**A1. Look at all five conditions.** *S.*
+**A1. Look at all five conditions.** *S.* **Done (iteration 22):** nothing worse; rain at the
+lens fixed; bare winter trees added as B13.
 - Harvest and winter were last captured at iteration 11, and storm and night at iteration 14
   (most iterations since only photographed summer). Many shader changes since then touch every
   condition (the terrain's field tone and drift, the
@@ -159,7 +161,8 @@ leave **D** until the owner has said yes to a big download.
 
 ### B. Things that look wrong or plain (seen in captures)
 
-**B1. Semi trucks.** *M.*
+**B1. Semi trucks.** *M.* **Done (iteration 23),** with every vehicle's lamps put on its model.
+The semi came to 2.8x its triangles (1,572), not 2x: still one draw call, 0.2% of a High frame.
 - Seen in a lineup render of every traffic model (iteration 21's session): the cab is a small
   stack of boxes with a dark box on top that reads as a floating hat; the trailer is one plain
   white slab with a gap to the cab, nothing coupling them, no panel lines, rear doors, side
@@ -176,7 +179,7 @@ leave **D** until the owner has said yes to a big download.
   still pass (`test_buggies`, `test_polish`, `test_models`); a test checks the trailer and cab
   are joined (their boxes touch or overlap through the coupling).
 
-**B2. Grain truck.** *S–M.* Same cab as the semi (so it gets B1's), and a plain red box for its
+**B2. Grain truck.** *S–M.* **Done (iteration 23).** Same cab as the semi (so it gets B1's), and a plain red box for its
 bed. A real one has a hoist, a tailgate, sloped front, ribs, a tarp roll. `_grain_truck` (~202).
 
 **B3. The deer.** *S to look, M to fix.* I haven't looked at it up close. It's boxes
@@ -260,6 +263,15 @@ Write down what's plain and fix the worst.
 dusk, the cloud shapes in each condition, the sun, the stars, lightning in the storm
 (`sky.gdshader`, `weather.gd`).
 
+**B13. Bare winter trees.** *M.* Seen in iteration 22's winter capture: a winter tree is the
+summer crown's shape in striped brown, solid, so up close every one is a big brown pod
+(`pinned-house-flat-strip-63m`, `tour-creek-bridge` in winter). A real one is a see-through
+tangle of twigs with the sky through it. Where: `scenery.gdshader`, the leaves branch (the
+`bare` share comes from `Condition`). Options, cheapest first: thin the crown toward its edge
+and break its outline with a twig pattern that darkens toward the trunk (no transparency); or
+`discard` a twig-shaped pattern in winter only (alpha scissor: costs early depth rejection on the
+crowns, so measure, and ask the owner if it shows). Keep the trunk and a few big limbs solid.
+
 **B12. Wheels.** *S–M.* Traffic wheels are black blobs with a flat gray disc; the player's car
 has hubcaps and looks fine (`car_model.gd` `_wheel_face`). Tractor and combine tires could have
 lugs. Low priority.
@@ -311,7 +323,8 @@ losing the log below it.
 that fails if High goes over, say, 450 draw calls (it's 406) or Low over 280. A change that
 adds a scenery kind then fails loudly, not quietly.
 
-**E4. Add the new pictures to `tools/gfx_shots.json`.** *S.* Pin a shot for each of iterations
+**E4. Add the new pictures to `tools/gfx_shots.json`.** *S.* (The trucks are in: a shot's
+`"vehicles"` puts traffic in view, standing still.) Pin a shot for each of iterations
 14–21 that doesn't have one: a ditch in summer and in winter, a plowed road, a steel barn, a
 hip roof (`hip-roof-house`, exists), a smoking car, a field drift view.
 

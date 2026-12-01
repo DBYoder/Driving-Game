@@ -42,6 +42,12 @@ gas, brake, boost, handbrake and horn on the right), tappable menus and garage, 
 phone's own keyboard for the leaderboard name, sideways full screen, and lighter graphics
 to start with. The web build is single-threaded now, so it runs on iPhones too.
 
+**v0.9.12: real semis.** The semis are long-hood tractors with sleepers, coupled at the fifth
+wheel to a ribbed dry van with its doors, tape and underride bar; the grain trucks have a
+proper grain box, tarp and tailgate. Every vehicle's lamps are on it at night (some hung in the
+air beside it), and a raindrop falling past the camera no longer draws a bar across the
+screen (docs/GRAPHICS.md, iterations 22 and 23).
+
 **v0.9.11: nothing clips through anything, and the smoke is round.** The posts of the road signs stood out through the
 signs (the speed limit sign's cut across its own face); now a post stands behind its sign, and
 a wide one is on two. Street signs, county line signs and a mile marker stood on the roads they

@@ -11,6 +11,7 @@ const LIGHTNING_SECONDS := Vector2(7.0, 18.0)
 const ICE_TREE_REACH := 12.0  ## trees reaching this close to the centerline shade the road: black ice there
 const ICE_PATCH := 15.0  ## meters of ice around each shaded spot or bridge end
 const MIX_RATE := 22050.0
+const NEAR_FADE := Vector2(1.2, 4.0)  ## m from the camera: rain and snow unseen nearer, whole beyond
 
 var car: Car
 var camera: Camera3D
@@ -139,6 +140,12 @@ func _particles(amount: int, lifetime: float, box: Vector3, size: Vector2, color
 	m.albedo_color = color
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y if streaks else BaseMaterial3D.BILLBOARD_ENABLED
 	m.billboard_keep_scale = true
+	# A drop or flake right at the lens (or falling through the car's roof into the cab, in
+	# the in-car view) would be a bar or blot across the screen: unseen that close, faded
+	# in further out.
+	m.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+	m.distance_fade_min_distance = NEAR_FADE.x
+	m.distance_fade_max_distance = NEAR_FADE.y
 	quad.material = m
 	p.mesh = quad
 	p.emitting = false

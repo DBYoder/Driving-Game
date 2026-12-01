@@ -30,8 +30,14 @@ static func finish(st: SurfaceTool) -> ArrayMesh:
 	return mesh
 
 
+## For tests: while this is an Array, every box() appends [size, center, yaw] to it.
+static var boxes_made: Variant = null
+
+
 ## A box, optionally rotated about Y.
 static func box(st: SurfaceTool, size: Vector3, center: Vector3, color: Color, yaw := 0.0) -> void:
+	if boxes_made != null:
+		(boxes_made as Array).append([size, center, yaw])
 	var basis := Basis(Vector3.UP, yaw)
 	var h := size / 2.0
 	for axis in 3:

@@ -104,3 +104,17 @@ func test_winter_roads_are_plowed() -> void:
 	var street: String = preload("res://shaders/street.gdshader").code
 	check(road.contains("g_plowed(") and street.contains("g_plowed("), "the road and the streets plowed, the snow on their edges")
 	check(road.contains("* (1.0 - plowed)"), "and a line under the snow doesn't shine in the headlights")
+
+
+func test_rain_and_snow_are_unseen_at_the_lens() -> void:
+	# A drop falling a meter from the camera was a white bar across the screen (and in the
+	# in-car view they fell through the roof).
+	var w := Weather.new()
+	w.setup(null, null, null, null)
+	for p: CPUParticles3D in [w._rain, w._snow]:
+		var m := (p.mesh as QuadMesh).material as StandardMaterial3D
+		check(m.distance_fade_mode == BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA, "faded by distance")
+		check(m.distance_fade_min_distance >= 1.0, "unseen within a meter (%.1f)" % m.distance_fade_min_distance)
+		check(m.distance_fade_max_distance > m.distance_fade_min_distance and m.distance_fade_max_distance <= 5.0,
+			"and whole a few meters out (%.1f)" % m.distance_fade_max_distance)
+	w.free()

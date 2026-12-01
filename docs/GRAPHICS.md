@@ -964,3 +964,85 @@ not showing.
 **Tests:** none new. The change keeps behavior exactly, so the pixel comparison above is the test,
 and the existing 78 tests that load these shaders pass. (A GDScript test can't read a shader's
 branches; a golden-image test needs deterministic renders, item E1 of `docs/GRAPHICS_NEXT.md`.)
+
+### Iteration 22 (2026-12-01): all five conditions looked at again, and rain at the lens
+
+Item A1 of `docs/GRAPHICS_NEXT.md`: harvest and winter hadn't been captured since iteration 11, storm
+and night since 14, and most changes since touch every condition.
+
+**How it was looked at:** `capture it22-before` of both routes in all five conditions (250 pictures),
+every contact sheet opened, and side-by-sides against the last capture of each condition
+(it11-after for harvest and winter, it14-after for night and storm) of the shots the changes since
+would show in: the yards and the towns at night, the plowed edge, the creek and the woods in
+winter, the fields from above at harvest, the car close up in the storm.
+
+**What it found:**
+- **Nothing the shader changes made worse.** Night is iteration 14's night (the yard lights' pools,
+  lit windows, the lines and signs shining); winter has its snow on the new ditch and the woods'
+  floor, and the plowed edge reads as slush against the snow-covered shoulder; harvest's fields
+  differ from one to the next a little more (iteration 19), as meant.
+- **Rain at the lens (fixed here).** In the storm, three of 36 pictures had a white bar a fifth of
+  the screen wide straight down the middle: one raindrop falling about a meter from the camera.
+  The rain's streaks are 2.5 cm by 80 cm billboards; that close one fills the screen. Nothing had
+  changed (it14's capture just didn't catch one; about 5% of frames do, so in play it flickers past
+  every second or two), and in the in-car view the drops fall straight through the roof into the
+  cab. Rain and snow now fade out by distance from the camera (`distance_fade`, pixel alpha):
+  unseen within 1.2 m, whole beyond 4 m (`Weather.NEAR_FADE`). A render of the game's own
+  streak at 0.8, 2.5 and 8 m shows the near bar gone and the others as they were.
+- **Bare winter trees are solid brown pods** (seen, not fixed: new item B13). Up close, a winter
+  tree is the summer crown's shape drawn in striped brown, opaque, where a real one is a see-through
+  tangle of twigs with the sky through it. Unchanged since iteration 4; it's the plainest thing in
+  winter.
+
+**Cost:** the fade is a few instructions per rain or snow pixel, only when they fall.
+
+**Test:** `test_rain_and_snow_are_unseen_at_the_lens`.
+
+### Iteration 23 (2026-12-01): semis and grain trucks, and lamps on the vehicles
+
+Items B1 and B2. **What was wrong:** the semi was a box of a cab with a dark box sitting on its
+roof for a windshield, and a white slab of a trailer standing apart from it, joined by nothing. The
+grain truck was the same cab and a red box. Built of boxes that went through each other (the
+glass box through the cab, the hood through it). And at night, checking the lamps against the new
+models found that half the traffic's lamps hung in the air: the grain truck's headlights 0.6 m ahead
+of its bumper, the semi's tail lights under its trailer, the combine's 1.5 m behind it and 0.4 m out
+to each side, the plow's 0.4 m behind, every beacon a meter in front of its cab. They were placed by
+each vehicle's footprint, not on its model.
+
+**What changed** (`traffic_models.gd`, still one mesh and one draw call each):
+- **The semi:** a long-hood tractor: chrome bumper and grille, a sloping hood between the fenders,
+  headlights on the fenders, a cab with a raked windshield and mirrors on arms, chrome fuel tanks
+  under the doors, a sleeper with its roof faired up to it, five amber lamps across the roof, twin
+  stacks, the frame, and a fifth wheel under the trailer's kingpin with the drive tandem under that.
+  The trailer is a 50-foot dry van: posts every 1.2 m down white sides over a dark bottom rail with
+  red and white reflective tape, amber side markers, two rear doors with their lock rods in a frame,
+  the sill and the red and white underride bar, mud flaps, landing gear wound up, the tandem on
+  its slider.
+- **The grain truck:** the same nose and day cab (no sleeper), a ribbed grain box with the tarp
+  pulled over the load and its roll bar along the far edge, a front wall standing over the cab, the
+  hoist in the gap, a tailgate hinged along its top with a grain door low in the middle, a lamp
+  bar, flaps and a tandem.
+- **Every lamp on its vehicle:** `LAMPS` puts each kind's head and tail lamps on its own model (the
+  semi's on its fenders and the trailer's sill, the combine's high on its cab, the plow's over its
+  blade), `BEACONS` puts the beacon on the roof. The semi adds its trailer's amber side markers, its
+  roof lamps and the red clearance lamps across the back at night.
+- Helpers for the next models: `_truck_front` (a nose and day cab), `_slab` (a box with a sloped top),
+  `_strip` (panels side by side in one plane, so a stripe never flickers against what it's on).
+- **The trucks are pinned:** a gallery shot can put vehicles in view
+  (`"vehicles": [[kind, 1 or -1, meters ahead]]`; with `--no-traffic` they stand still), and the
+  tour has `semi-from-behind`, `semi-oncoming` and `grain-truck-from-behind`.
+
+**How it was shown:** four views of each (front, side, back, from above) and both at night, from
+a scratch lineup scene; then the pinned tour shots in all five conditions.
+
+**Cost, as measured:** the semi is 1,572 triangles (it was 560), the grain truck 912 (444). Still one
+draw call each. A semi adds about 1,000 triangles to a frame that draws about 460,000 at High
+(0.2%) and 135,000 at Low (0.75%), with at most a few in view. The handoff list said "not more
+than about 2x"; the semi is 2.8x, and the detail is what makes it read as a semi from behind.
+
+**Tests** (`test_traffic_models.gd`, each checked to fail on the old models):
+`test_the_semi_is_a_tractor_coupled_to_its_trailer` (the trailer's floor sits on the fifth wheel,
+with a gap behind the sleeper), `test_the_trucks_parts_meet_and_none_goes_through_another` (every
+box pair of both trucks, the way iteration 18 checked the props; `MeshKit.boxes_made` records
+them), `test_every_lamp_sits_on_its_vehicle` (rays from each lamp find the model within 3 cm; on
+the old models it found the 16 lamps above).

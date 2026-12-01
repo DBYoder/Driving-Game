@@ -947,6 +947,8 @@ func _gallery(path: String, time_frames := 0) -> void:
 		traffic.reset()
 		if shot.get("traffic", false):
 			traffic.populate_near()
+		for v: Array in shot.get("vehicles", []):  # [kind, 1 going our way or -1 oncoming, m ahead]
+			traffic._add(String(v[0]), float(v[1]), car.station + float(v[2]))
 		car.visible = not shot.get("hide_car", false)
 		camera.mode = int(shot.get("view", 0))
 		camera.set_process(true)
