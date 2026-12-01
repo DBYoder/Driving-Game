@@ -56,6 +56,8 @@ const float SILO_MAX_SIDE = 9.0;
 const float BIN_EAVES = 0.78;
 const float BIN_PEAK = 0.95;
 const float BIN_ROOF_RING = 0.55;
+const float COLUMNAR = 0.1;  // of the broadleaf trees, this share columnar (Scenery.COLUMNAR)...
+const float SPREADING = 0.1;  // ...and this share spreading, flat-topped (Scenery.SPREADING)
 const float WINDOW_HEAD = 0.45;  // the upper floor's window tops, meters under the eaves
 
 // How much of a box reaching `reach` either side of 0 covers a pixel `px` wide at `d` (0 to
@@ -277,11 +279,21 @@ void vertex() {
 		vec3 middle = vec3(0.0, 0.6, 0.0);  // (SceneryMeshes' crowns)
 		vec3 p = VERTEX - middle;
 		if (evergreen < 0.5) {
-			float narrow = mix(0.82, 1.0, h01(at + 17.0));
+			// About one in ten columnar (narrow and tall, from low down), one in ten spreading
+			// (as wide as it's drawn, its top flat), the rest round: never wider than drawn.
+			// Scenery works out each tree's form and its own share of width and height once
+			// (INSTANCE_CUSTOM g and b: Scenery.crown_form), not here for every vertex.
+			float form = INSTANCE_CUSTOM.g;
+			float vary = INSTANCE_CUSTOM.b;
+			float columnar = step(form, COLUMNAR);
+			float spreading = step(1.0 - SPREADING, form);
+			float narrow = mix(mix(0.82, 1.0, vary), 0.55, columnar);
+			narrow = mix(narrow, 1.0, spreading);
 			float lump = min(1.0 + (h01(at + VERTEX.xz * 37.0 + VERTEX.y * 11.0) - 0.5) * 0.18, 1.0 / narrow);
 			p.xz *= narrow * lump * mix(1.0, 0.62, bare);  // (bare, a vase of branches, not a canopy)
-			p.y *= mix(0.88, 1.2, h01(at + 41.0));
-			VERTEX = middle + p;
+			p.y *= mix(mix(0.88, 1.2, fract(vary * 7.31)), 1.15, columnar);
+			p.y *= p.y > 0.0 ? 1.0 - 0.45 * spreading : 1.0 - 0.1 * spreading;
+			VERTEX = middle - vec3(0.0, 0.05 * columnar, 0.0) + p;
 		}
 		crown = p;
 	}

@@ -211,6 +211,25 @@ func test_some_sheds_are_quonsets() -> void:
 	check(code.contains("float quonset = step(31.0, ea);") and code.contains("ea -= 32.0 * quonset;"), "the shader reads the flag")
 
 
+func test_trees_take_their_own_forms() -> void:
+	# Every broadleaf was the same rounded crown, give or take: now about one in ten is
+	# columnar and one in ten spreading, never wider than drawn.
+	var columnar := 0
+	var spreading := 0
+	var n := 2000
+	for i in n:
+		var form := Scenery.crown_form(i)
+		check(form.x >= 0.0 and form.x < 1.0 and form.y >= 0.0 and form.y < 1.0, "in the instance's color range")
+		columnar += int(form.x < Scenery.COLUMNAR)
+		spreading += int(form.x > 1.0 - Scenery.SPREADING)
+	check(columnar > n * 0.07 and columnar < n * 0.13 and spreading > n * 0.07 and spreading < n * 0.13,
+		"about a tenth each (%d and %d of %d)" % [columnar, spreading, n])
+	var code: String = preload("res://shaders/scenery.gdshader").code
+	check(code.contains("COLUMNAR = %.1f" % Scenery.COLUMNAR) and code.contains("SPREADING = %.1f" % Scenery.SPREADING), "the shader and Scenery agree")
+	check(code.contains("float form = INSTANCE_CUSTOM.g;") and code.contains("narrow = mix(narrow, 1.0, spreading);")
+		and code.contains("1.0 / narrow)"), "read once per tree, and never wider than drawn")
+
+
 func test_far_models_are_lighter() -> void:
 	for kind: String in Scenery.KINDS:
 		var near := SceneryMeshes.build(kind, 0).surface_get_array_len(0)

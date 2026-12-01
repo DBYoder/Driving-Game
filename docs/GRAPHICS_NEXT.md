@@ -1,7 +1,7 @@
 # Graphics: the work list for the next session
 
 Written at the end of iteration 21 (2026-12-01), to be handed to another model or person
-and read cold. **Done since:** A1 (iteration 22), B1 and B2 (iteration 23), B3 (24), B4 (25), B5 (26), B6's silos (27), B7 (28); each item says so
+and read cold. **Done since:** A1 (iteration 22), B1 and B2 (iteration 23), B3 (24), B4 (25), B5 (26), B6's silos (27), B7 (28), B8 (29); each item says so
 where it stands. **`docs/GRAPHICS.md`** is the history (the plan, the loop, a log of every
 iteration and why). This is what's left, in the order to do it, with enough to start each
 item without asking. Where an item needs the owner to decide, it says so: ask, don't guess.
@@ -242,7 +242,7 @@ cylinder: in `scenery.gdshader`'s `vertex()` the roof's vertices are already mov
 gambrel); for a quonset, bend the gable roof's profile into an arc. Flag it on the instance's
 eaves value (it uses +2/+4 for lean-tos, +8 hip, +16 plain gable: use +32). Pin it.
 
-**B8. Tree crown shapes.** *S.* Plan item 6's unfinished half: every broadleaf is the same
+**B8. Tree crown shapes.** *S.* **Done (iteration 29).** Plan item 6's unfinished half: every broadleaf is the same
 rounded crown; the shader varies width and height by a hash (`scenery.gdshader`, the leaves
 branch of `vertex()`). Add a columnar shape for about 10% (narrow to 0.5 and tall to 1.3) and a
 broad, flat-topped one for about 10%; they must still never be wider than the crown the bake

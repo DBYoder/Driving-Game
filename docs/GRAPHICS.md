@@ -1204,3 +1204,28 @@ done.
 **Tests:** `test_some_sheds_are_quonsets` (the profile's in line with the gable; only sheds, never a
 hog barn's length, picked by `Scenery.quonset`, a share of the ones that could be; the shader reads the
 flag); `test_steel_barns_have_plain_gables` allows the Quonset's own flag.
+
+### Iteration 29 (2026-12-01): trees of their own forms
+
+Item B8 (plan item 6's other half). **What was wrong:** every broadleaf was the same rounded crown,
+varied only a little in width and height.
+
+**What changed:**
+- About one broadleaf in ten is columnar (narrowed to 0.55 and taller, its crown starting lower) and
+  one in ten spreading (as wide as it's drawn, its top flattened); the rest round as before. A crown
+  is only ever narrowed, never widened past what's drawn, which the bake keeps buildings clear of
+  (`tools/buildings.py tree_room`).
+- Each tree's form and its own share of width and height are worked out once, by `Scenery.crown_form`,
+  and handed over in the instance's spare custom green and blue. They used to be hashed from the
+  tree's position at every vertex of its crown.
+
+**How it was shown:** the trees behind the car and in the woods by the creek, in summer, harvest
+and winter (the shapes show most in the bare woods).
+
+**Cost, as measured:** the first version hashed the form at every leaf vertex like the rest: the woods
+view came out slower in all three alternating pairs (+1, +12 and +26 ms on about 220). With the forms
+handed over per tree (two hashes a leaf vertex fewer than before this iteration): the woods 204 against
+193 ms a frame, faster in two of three pairs, the drone view mixed.
+
+**Test:** `test_trees_take_their_own_forms` (about a tenth each, in range, the shader and Scenery
+agree, read once per tree, never wider than drawn).

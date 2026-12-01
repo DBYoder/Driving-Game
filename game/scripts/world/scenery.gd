@@ -44,6 +44,8 @@ const MIN_WALL_M := 2.2
 const HIP_ONE_STORY := 0.4  ## of the one-story houses, this share have hip roofs...
 const HIP_TWO_STORY := 0.12  ## ...of the two-story ones, this...
 const HIP_SQUARE := 0.3  ## ...and this more, if the house is near square
+const COLUMNAR := 0.1  ## of the broadleaf trees, this share columnar (scenery.gdshader)...
+const SPREADING := 0.1  ## ...and this share spreading, flat-topped
 const QUONSET := 0.15  ## of the sheds that could be (QUONSET_SPAN wide, no longer than QUONSET_MAX), this share are Quonsets
 const QUONSET_SPAN := Vector2(8.0, 18.0)
 const QUONSET_MAX := 36.0  ## (longer, it's a hog barn's shape: scenery.gdshader HOG_BARN_M)
@@ -482,9 +484,17 @@ func _place_tree(by_kind: Dictionary, i: int) -> void:
 	var spin := _hash(i * 3 + 1) * TAU
 	var xf := Transform3D(Basis(Vector3.UP, spin) * Basis.from_scale(Vector3(crown, height, crown)), Vector3(x, ground - 0.3, z))
 	var shade := 0.85 + 0.3 * _hash(i * 7 + 2)
-	# (Custom red 0 marks a conifer: green all year, snow on its boughs. scenery.gdshader)
+	# (Custom red 0 marks a conifer: green all year, snow on its boughs; green and blue are
+	# a broadleaf's crown form. scenery.gdshader)
+	var form := crown_form(i)
 	_append(by_kind[kind], xf, Color(shade, shade * (0.95 + 0.1 * _hash(i * 11)), shade * 0.9),
-		Color(0, 1, 1, 1) if kind == "conifer" else Color(1, 1, 1, 1))
+		Color(0.0 if kind == "conifer" else 1.0, form.x, form.y, 1.0))
+
+
+## A broadleaf's crown, for scenery.gdshader (its instance's custom green and blue): x under
+## COLUMNAR it's columnar, over 1 - SPREADING spreading, else round; y its own width and height.
+static func crown_form(i: int) -> Vector2:
+	return Vector2(_hash(i * 13 + 5), _hash(i * 19 + 9))
 
 
 ## One multimesh per kind present in the block.
