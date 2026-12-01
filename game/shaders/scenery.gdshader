@@ -70,9 +70,11 @@ float cover(float d, float reach, float px) {
 // A wall's siding, as a shade on its color: a house's lap boards (a shadow line under each),
 // a barn's vertical boards and battens, a steel shed's ribs (a light and a dark edge), a
 // store's brick courses, a bin's corrugated steel (the ripples, and a seam between each
-// ring of sheets); each fading out as it gets too fine to see. `at` is meters along the
-// wall and up it, `px` how many of them a pixel covers (fwidth: taken once, in fragment()).
-float siding_shade(vec3 at, vec2 px) {
+// ring of sheets), a co-op elevator's slip-formed concrete (its walls fluted into the bins they
+// hold); each fading out as it gets too fine to see. `at` is meters along the wall and up it,
+// `px` how many of them a pixel covers (fwidth: taken once, in fragment()), `wall_m` the wall's
+// length.
+float siding_shade(vec3 at, vec2 px, float wall_m) {
 	float along = at.x;
 	float up = at.y;
 	float fa = px.x;
@@ -85,6 +87,14 @@ float siding_shade(vec3 at, vec2 px) {
 	} else if (at.z < 2.5) {
 		float batten = abs(fract(along / 0.4) - 0.5) * 0.4;  // meters from the batten
 		return 1.0 - 0.14 * (1.0 - smoothstep(0.025, 0.035, batten)) * (1.0 - smoothstep(0.03, 0.08, fa));
+	} else if (at.z > 7.5) {
+		// A co-op elevator: a row of round concrete bins, about 7 m across, darker where they
+		// join; the slip-form's faint rings.
+		float n = max(1.0, round(wall_m / 7.0));
+		float x = fract((along + wall_m * 0.5) / (wall_m / n)) * 2.0 - 1.0;
+		float ring = fract(up / 1.2);
+		return (0.8 + 0.22 * sqrt(max(1.0 - x * x, 0.0)))
+			* (1.0 - 0.05 * (1.0 - smoothstep(0.0, 0.04, min(ring, 1.0 - ring))) * (1.0 - smoothstep(0.02, 0.06, fu)));
 	} else if (at.z > 5.5) {
 		if (at.z > 6.5) {
 			// A glass-lined steel silo: its sheets' vertical seams, a ring every 1.4 m.
@@ -305,7 +315,7 @@ void fragment() {
 	sun_dist = length(VERTEX);
 	float contact = mix(0.64, 1.0, smoothstep(0.1, 1.5, wall.x)) * mix(0.84, 1.0, smoothstep(0.05, 0.7, wall.y));
 	vec2 px = vec2(fwidth(siding.x), fwidth(siding.y));  // (meters a pixel: outside every branch)
-	vec3 base = COLOR.rgb * contact * siding_shade(siding, px);
+	vec3 base = COLOR.rgb * contact * siding_shade(siding, px, facade.x);
 	// A house's windows, by the meter: white frames, two sashes of dark glass with the sky a
 	// little in their tops, each on its floor; most lit at night. (wall.x is siding.y.)
 	float glass = 0.0;

@@ -105,6 +105,22 @@ func test_silos_are_silos_not_tall_bins() -> void:
 		check(silos.size() >= 2, "%s: some of its bins are silos (%d)" % [r.id, silos.size()])
 
 
+func test_a_coop_elevator_is_its_bins_and_its_leg() -> void:
+	# It was a white box with a smaller one on top: now its walls are fluted into the round
+	# bins a slip-formed elevator is, and its leg rises past the roof.
+	check(SceneryMeshes.SIDING.get("elevator", 0.0) == 8.0, "an elevator's walls have their own siding")
+	var code: String = preload("res://shaders/scenery.gdshader").code
+	check(code.contains("} else if (at.z > 7.5) {") and code.contains("round(wall_m / 7.0)"), "the shader flutes them, a bin every 7 m or so")
+	var arrays := SceneryMeshes.build("elevator", 0).surface_get_arrays(0)
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var leg_top := 0.0
+	for i in verts.size():
+		if absf(uv[i].x - SceneryMeshes.WALL_TRIM) < 0.01 and absf(verts[i].x) > 0.4:
+			leg_top = maxf(leg_top, verts[i].y)
+	check(leg_top > 0.9 and leg_top <= 1.0, "a leg up past the roof (%.2f), under the model's top" % leg_top)
+
+
 func test_each_kind_has_its_siding() -> void:
 	for kind: String in ["house", "barn", "shed", "store", "bin", "elevator"]:
 		var arrays := SceneryMeshes.build(kind, 0).surface_get_arrays(0)

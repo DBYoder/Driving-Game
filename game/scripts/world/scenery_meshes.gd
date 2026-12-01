@@ -29,7 +29,7 @@ const WALLS := 0.0
 const ROOF := 1.0
 const ROOF_TRIM := 2.0
 const WALL_TRIM := 3.0
-const SIDING := {"house": 1.0, "barn": 2.0, "shed": 3.0, "store": 4.0, "bin": 5.0}  ## (none: elevators, concrete)
+const SIDING := {"house": 1.0, "barn": 2.0, "shed": 3.0, "store": 4.0, "bin": 5.0, "elevator": 8.0}  ## (6, 7: a silo's, in the shader)
 const GABLE_END := Vector2(0.0, 1.0)
 const TRUNK_RADIUS := 0.045  ## a broadleaf's trunk, as a share of its crown's width (the model's unit crown is 1 wide)
 const CONIFER_TRUNK := 0.05
@@ -97,10 +97,15 @@ static func build(kind: String, lod: int) -> ArrayMesh:
 			_store(st, lod)
 		"bin":
 			_bin(st, lod)
-		"elevator":  # a co-op's leg and headhouse: a tall box, a smaller one on top
+		"elevator":  # a co-op's concrete elevator (the shader flutes its walls into joined bins), its headhouse and leg
 			MeshKit.box(st, Vector3(1.0, 0.86, 1.0), Vector3(0, 0.43, 0), WALL)
 			MeshKit.box(st, Vector3(0.55, 0.14, 0.7), Vector3(0.1, 0.93, 0), WALL)
 			MeshKit.box(st, Vector3(0.58, 0.02, 0.73), Vector3(0.1, 0.99, 0), ROOF_STEEL)
+			# The leg: the bucket elevator's casing, up past the roof at the far end (inside
+			# the footprint: a co-op's buildings stand close).
+			_part(st, WALL_TRIM, Color(0.62, 0.63, 0.64))
+			MeshKit.box(st, Vector3(0.06, 0.98, 0.1), Vector3(-0.46, 0.49, 0.2), PLAIN)
+			_part(st, WALLS)
 			if lod == 0:
 				for y: float in [0.25, 0.5, 0.75]:
 					MeshKit.box(st, Vector3(1.01, 0.012, 1.01), Vector3(0, y, 0), TRIM)  # the seams of the slip-formed walls

@@ -1,7 +1,7 @@
 # Graphics: the work list for the next session
 
 Written at the end of iteration 21 (2026-12-01), to be handed to another model or person
-and read cold. **Done since:** A1 (iteration 22), B1 and B2 (iteration 23), B3 (24), B4 (25), B5 (26), B6's silos (27), B7 (28), B8 (29); B9 and B11 looked at, nothing to fix (30); B13 partly (30); B10's sidewalks (31); each item says so
+and read cold. **Done since:** A1 (iteration 22), B1 and B2 (iteration 23), B3 (24), B4 (25), B5 (26), B6's silos (27), B7 (28), B8 (29); B9 and B11 looked at, nothing to fix (30); B13 partly (30); B10's sidewalks (31); B6's co-ops (32); each item says so
 where it stands. **`docs/GRAPHICS.md`** is the history (the plan, the loop, a log of every
 iteration and why). This is what's left, in the order to do it, with enough to start each
 item without asking. Where an item needs the owner to decide, it says so: ask, don't guess.
@@ -222,8 +222,8 @@ the windows; a porch on more sides and a foundation line are still open.
 - Done when: a 30 m house and a 9 m house both have evenly spaced, real-sized windows; the
   contact sheets at night still show lit windows.
 
-**B6. Silos and the co-ops.** *M–L.* **Silos done (iteration 27);** the co-ops' legs, catwalks and
-headhouses are still open. Silos were round bins with
+**B6. Silos and the co-ops.** *M–L.* **Done (iterations 27 and 32);** the co-ops' catwalks and spouts
+still open. Silos were round bins with
 a cone roof like every bin (the iteration 13 corrugation is on all of them). A farm silo is a
 tall, narrow concrete-stave tower (horizontal hoops every 0.5 m, a dome), and a co-op is a
 group of tall steel bins with a leg (a tall box), catwalks and a headhouse
@@ -276,7 +276,8 @@ and break its outline with a twig pattern that darkens toward the trunk (no tran
 `discard` a twig-shaped pattern in winter only (alpha scissor: costs early depth rejection on the
 crowns, so measure, and ask the owner if it shows). Keep the trunk and a few big limbs solid.
 
-**B12. Wheels.** *S–M.* Traffic wheels are black blobs with a flat gray disc; the player's car
+**B12. Wheels.** *S–M.* (Looked at in iteration 23's truck lineups: fine at the distances traffic is
+seen. Left.) Traffic wheels are black blobs with a flat gray disc; the player's car
 has hubcaps and looks fine (`car_model.gd` `_wheel_face`). Tractor and combine tires could have
 lugs. Low priority.
 

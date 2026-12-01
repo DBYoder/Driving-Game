@@ -1207,3 +1207,24 @@ none across a crossing street, none on a shop's side, none onto IA 1's shoulder,
 and `test_town_streets_have_curbs_and_sidewalks` (every sidewalk vertex the game lays, on both routes,
 checked with the game's own lookups: off every street, clear of buildings and IA 1, on the ground).
 Pinned: `kalona-c-ave`, `kalona-4th-st`.
+
+### Iteration 32 (2026-12-01): the co-ops' elevators
+
+Item B6, its other half. **What was wrong:** a co-op's concrete elevator (Kalona's, Wellman's) was a
+plain white box with a smaller box on top, seams and all: nothing said it held grain.
+
+**What changed** (no new kind or draw call):
+- Its walls have their own siding (`SceneryMeshes.SIDING.elevator`, 8): `scenery.gdshader` flutes
+  each wall into the round bins a slip-formed elevator is, about 7 m across, darker where they join,
+  with the slip-form's faint rings.
+- Its leg, the bucket elevator's casing, rises past the roof at the far end, inside the footprint
+  (a co-op's buildings stand 0.5 m apart).
+- Still open: the catwalks and spouts between the elevator and its steel bins.
+
+**How it was shown:** Wellman's co-op from above (`pinned-co-op-leg-read-as-barn`,
+`pinned-co-op-bin-read-as-barn`) and from the road, summer and winter.
+
+**Cost:** one more branch in the siding's shading, only on an elevator's walls; 12 triangles an
+elevator (15 of them on both routes).
+
+**Test:** `test_a_coop_elevator_is_its_bins_and_its_leg`.
