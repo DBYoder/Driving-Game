@@ -115,3 +115,43 @@ func test_driveways_have_mailboxes_and_fences_leave_them_a_gap() -> void:
 		var blocked := props.filter(func(p): return p.kind == "fence" and f._on_lane(p.position, r.nearest_station(p.position)))
 		check(blocked.is_empty(), "%s: no fence across a driveway (%d)" % [r.id, blocked.size()])
 		f.free()
+
+
+func test_fences_and_bales_stand_clear_of_the_trunks() -> void:
+	for id: String in ["highway1", "highway22"]:
+		var way := RouteData.load_route(id)
+		var field := PropField.new()
+		field.route = way
+		field.fields = Fields.new(way)
+		var trees := way.trees
+		var cells := {}  # (a grid of the test's own: not RouteData's)
+		for k in trees.size() / 5:
+			var key := Vector2i(floori(trees[k * 5] / 50.0), floori(trees[k * 5 + 1] / 50.0))
+			if not cells.has(key):
+				cells[key] = []
+			(cells[key] as Array).append(k)
+		var through := []
+		var spans := 0
+		var bales := 0
+		for c in ceili(way.length / PropField.CHUNK_LENGTH):
+			for prop in field.generate(c):
+				if prop.kind != "fence" and prop.kind != "bale":
+					continue
+				spans += int(prop.kind == "fence")
+				bales += int(prop.kind == "bale")
+				var at := Vector2(prop.position.x, prop.position.z)
+				var cell := Vector2i(floori(at.x / 50.0), floori(at.y / 50.0))
+				for dx in range(-1, 2):
+					for dz in range(-1, 2):
+						for k: int in cells.get(Vector2i(cell.x + dx, cell.y + dz), []):
+							var trunk := Vector2(trees[k * 5], trees[k * 5 + 1])
+							var radius := 2.0 * minf(trees[k * 5 + 3], trees[k * 5 + 2] * 0.625) * (0.05 if trees[k * 5 + 4] > 0.5 else 0.045)
+							var reach := radius + (PropField.BALE_RADIUS if prop.kind == "bale" else 0.05)
+							var d := at.distance_to(trunk)
+							if prop.kind == "fence":
+								var along := Vector2(sin(prop.yaw), cos(prop.yaw)) * 2.0
+								d = Geometry2D.get_closest_point_to_segment(trunk, at - along, at + along).distance_to(trunk)
+							if d < reach:
+								through.append("%s at (%.0f, %.0f)" % [prop.kind, at.x, at.y])
+		check(spans > 500 and bales > 50, "%s: %d fence spans and %d bales" % [id, spans, bales])
+		check(through.is_empty(), "%s: fences through a trunk and bales on one: %s" % [id, through])

@@ -14,6 +14,8 @@ const MAILBOX_OFFSET := 7.3  ## just past the gravel shoulder
 const FENCE_OFFSET := 19.0  ## the right-of-way line, past the ditch
 const BALE_RADIUS := 0.85
 const BALE_WIDTH := 1.5
+const FENCE_SPAN := 4.0  ## a fence span's length (PropMeshes.fence_span)
+const FENCE_POST := 0.1  ## and what its posts and boards leave beside a trunk
 const CROSSROAD_CLEARANCE := 20.0
 const LANE_MAILBOX := 5.0  ## a driveway's mailbox stands this far along the road from its middle
 const LANE_REACH := 120.0  ## (a driveway's no longer than this along the road from its mouth)
@@ -178,7 +180,8 @@ func generate(chunk: int) -> Array:
 			var s := s0 + 2.0
 			while s < s1 - 2.0:
 				if not _near_crossroad(s) and _hay_ground(_roadside(s, side * (FENCE_OFFSET + 8.0))) \
-						and not _on_lane(_roadside(s, side * FENCE_OFFSET), s):
+						and not _on_lane(_roadside(s, side * FENCE_OFFSET), s) \
+						and not _through_a_trunk(_roadside(s, side * FENCE_OFFSET), _yaw_at(s)):
 					props.append(_prop(next_id, "fence", _roadside(s, side * FENCE_OFFSET), _yaw_at(s)))
 					next_id += 1
 				s += 4.0
@@ -193,10 +196,35 @@ func generate(chunk: int) -> Array:
 				if not _hay_ground(p):
 					continue
 				p.y += BALE_RADIUS
-				props.append(_prop(next_id, "bale", p, rng.randf_range(0.0, TAU)))
+				var turn := rng.randf_range(0.0, TAU)  # (drawn either way: the same bales everywhere else)
+				if _on_a_trunk(p, BALE_RADIUS):
+					continue
+				props.append(_prop(next_id, "bale", p, turn))
 				next_id += 1
 			break
 	return props
+
+
+## Is a tree's trunk within `reach` m of (x, z) of `p`?
+func _on_a_trunk(p: Vector3, reach: float) -> bool:
+	var trees := route.trees
+	for k: int in route.trees_near(p.x, p.z):
+		if Vector2(p.x - trees[k * 5], p.z - trees[k * 5 + 1]).length() < Scenery.trunk_radius(trees, k) + reach:
+			return true
+	return false
+
+
+## Does a fence span at `p`, turned `yaw` (4 m long, along its local Z), run through a trunk?
+func _through_a_trunk(p: Vector3, yaw: float) -> bool:
+	var trees := route.trees
+	var along := Vector2(sin(yaw), cos(yaw)) * FENCE_SPAN / 2.0
+	var a := Vector2(p.x, p.z) - along
+	var b := Vector2(p.x, p.z) + along
+	for k: int in route.trees_near(p.x, p.z):
+		var trunk := Vector2(trees[k * 5], trees[k * 5 + 1])
+		if Geometry2D.get_closest_point_to_segment(trunk, a, b).distance_to(trunk) < Scenery.trunk_radius(trees, k) + FENCE_POST:
+			return true
+	return false
 
 
 func _hay_ground(p: Vector3) -> bool:

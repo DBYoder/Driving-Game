@@ -18,6 +18,9 @@ const SIGN_OFFSET := 5.6  ## stop signs and lights stand this far from IA 1's mi
 const LIGHT_OFFSET := 8.0
 const LINE_WIDTH := 0.45  ## stop line, across the lane
 const PAINT_LIFT := 0.015
+const BLADE_AT := 3.05  ## the street-name blade over a stop sign: its middle's height, and its depth...
+const BLADE_HEIGHT := 0.2  ## ...the post stops under it, and nothing goes up through it
+const NAME_AT := 6.4  ## a signal mast's street-name sign, hung on its arm over the heads (their tops are at 6.16)
 ## IA 1's lights: green, yellow, then all red while Mormon Trek goes (and all red again).
 const CYCLE := [["ia1", 26.0], ["ia1_yellow", 4.0], ["all_red", 2.0], ["cross", 18.0],
 	["cross_yellow", 4.0], ["all_red", 2.0]]
@@ -230,7 +233,7 @@ func _build_side_stop(center: float, crossroad: Dictionary) -> void:
 func _stop_sign(holder: Node3D, street: String, all_way := true) -> void:
 	stop_signs += 1
 	var gray := _material(Color(0.55, 0.55, 0.57))
-	_box(holder, Vector3(0.07, 3.2, 0.07), Vector3(0, 1.6, 0), gray)
+	_box(holder, Vector3(0.07, BLADE_AT - BLADE_HEIGHT / 2.0, 0.07), Vector3(0, (BLADE_AT - BLADE_HEIGHT / 2.0) / 2.0, 0), gray)  # (up to the blade's underside)
 	var face := Vector3(0, 2.15, 0.05)
 	_octagon(holder, 0.40, face + Vector3(0, 0, -0.015), gray)  # the back
 	_octagon(holder, 0.40, face, _material(Color.WHITE))
@@ -240,16 +243,16 @@ func _stop_sign(holder: Node3D, street: String, all_way := true) -> void:
 	holder.add_child(stop)
 	if all_way:
 		_box(holder, Vector3(0.5, 0.16, 0.02), Vector3(0, 1.6, 0.05), _material(Color.WHITE))
-		_box(holder, Vector3(0.47, 0.13, 0.022), Vector3(0, 1.6, 0.05), _material(RED.darkened(0.15)))
+		_box(holder, Vector3(0.47, 0.13, 0.01), Vector3(0, 1.6, 0.056), _material(RED.darkened(0.15)))  # (on the front only: 1 mm proud)
 		var plate := _label("ALL WAY", 22, Color.WHITE)
 		plate.position = Vector3(0, 1.6, 0.075)
 		holder.add_child(plate)
 	# The street name, on a blade across the top of the post.
 	var blade := Node3D.new()
 	holder.add_child(blade)
-	blade.position = Vector3(0, 3.05, 0)
+	blade.position = Vector3(0, BLADE_AT, 0)
 	blade.rotation.y = PI / 2.0
-	_box(blade, Vector3(1.1, 0.2, 0.02), Vector3.ZERO, _material(Roadside.SIGN_GREEN))
+	_box(blade, Vector3(1.1, BLADE_HEIGHT, 0.02), Vector3.ZERO, _material(Roadside.SIGN_GREEN))
 	for side: float in [1.0, -1.0]:
 		var name_label := _label(street, 26, Color.WHITE)
 		name_label.position = Vector3(0, 0, 0.012 * side)
@@ -261,7 +264,7 @@ func _stop_sign(holder: Node3D, street: String, all_way := true) -> void:
 func _yield_sign(holder: Node3D) -> void:
 	yield_signs += 1
 	var gray := _material(Color(0.55, 0.55, 0.57))
-	_box(holder, Vector3(0.07, 2.9, 0.07), Vector3(0, 1.45, 0), gray)
+	_box(holder, Vector3(0.07, 2.55, 0.07), Vector3(0, 1.275, 0), gray)  # (the triangle's top edge is at 2.625)
 	var face := Vector3(0, 2.35, 0.05)
 	_triangle(holder, 0.55, face + Vector3(0, 0, -0.015), gray)  # the back
 	_triangle(holder, 0.55, face, _material(RED.darkened(0.15)))
@@ -407,7 +410,7 @@ func _build_lights(center: float, stop_line: float, crossroad: Dictionary) -> vo
 func _mast(holder: Node3D, arm: float, heads: Array, ia1: bool, street: String) -> void:
 	var metal := _material(Color(0.42, 0.43, 0.45))
 	_box(holder, Vector3(0.28, 7.2, 0.28), Vector3(0, 3.6, 0), metal)
-	_box(holder, Vector3(arm + 0.3, 0.16, 0.16), Vector3(-arm / 2.0, 6.6, 0), metal)
+	_box(holder, Vector3(arm + 0.15, 0.16, 0.16), Vector3(-(arm + 0.15) / 2.0, 6.6, 0), metal)  # (from the pole's middle out)
 	for x: float in heads:
 		var head := Node3D.new()
 		holder.add_child(head)
@@ -431,9 +434,9 @@ func _mast(holder: Node3D, arm: float, heads: Array, ia1: bool, street: String) 
 			lamps.append(lamp)
 		signal_heads.append({"lamps": lamps, "ia1": ia1})
 	# The cross street's name on the arm.
-	_box(holder, Vector3(1.6, 0.36, 0.03), Vector3(-arm * 0.45, 6.25, 0.1), _material(Roadside.SIGN_GREEN))
+	_box(holder, Vector3(1.6, 0.36, 0.03), Vector3(-arm * 0.45, NAME_AT, 0.1), _material(Roadside.SIGN_GREEN))
 	var label := _label(street, 34, Color.WHITE)
-	label.position = Vector3(-arm * 0.45, 6.25, 0.12)
+	label.position = Vector3(-arm * 0.45, NAME_AT, 0.12)
 	holder.add_child(label)
 
 

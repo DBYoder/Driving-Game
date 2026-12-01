@@ -31,6 +31,8 @@ const ROOF_TRIM := 2.0
 const WALL_TRIM := 3.0
 const SIDING := {"house": 1.0, "barn": 2.0, "shed": 3.0, "store": 4.0, "bin": 5.0}  ## (none: elevators, concrete)
 const GABLE_END := Vector2(0.0, 1.0)
+const TRUNK_RADIUS := 0.045  ## a broadleaf's trunk, as a share of its crown's width (the model's unit crown is 1 wide)
+const CONIFER_TRUNK := 0.05
 ## A house's roof: out past the walls this far at the eaves and at the ends (scenery.gdshader
 ## has them too, to bring a hip roof's ends down to its eaves).
 const HOUSE_EAVES := 0.05
@@ -90,7 +92,7 @@ static func build(kind: String, lod: int) -> ArrayMesh:
 				_patch(st, Vector3(0.5, 0.06, 0.2), Vector2(0.3, 0.12), Vector3(1, 0, 0), DOOR)
 		"tree":
 			if lod == 0:
-				_prism(st, 0.045, 0.0, 0.42, 3, TRUNK)
+				_prism(st, TRUNK_RADIUS, 0.0, 0.42, 3, TRUNK)
 				_crown(st, Vector3(0, 0.6, 0), Vector3(0.5, 0.39, 0.5), 6)
 			else:
 				_blob(st, Vector3(0, 0.6, 0), Vector3(0.5, 0.4, 0.5), 4, 0.125)
@@ -104,7 +106,7 @@ static func build(kind: String, lod: int) -> ArrayMesh:
 				_prism(st, 0.17, 0.88, 0.96, 3, LAMP)
 		"conifer":
 			if lod == 0:
-				_prism(st, 0.05, 0.0, 0.16, 4, TRUNK)
+				_prism(st, CONIFER_TRUNK, 0.0, 0.16, 4, TRUNK)
 				_cone(st, 0.1, 0.62, 0.5, 6, 0.36)
 				_cone(st, 0.45, 1.0, 0.34, 6, 0.30)
 			else:

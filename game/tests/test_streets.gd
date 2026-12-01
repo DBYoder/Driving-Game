@@ -119,6 +119,49 @@ func test_no_crops_in_the_woods() -> void:
 	check(uv2[row * t.grid + col].x > 0.85, "and the ground there's drawn as the woods' floor")
 
 
+func test_a_street_is_found_across_a_cell_border() -> void:
+	# A street 258 m along (in the second 256 m cell) with its edge reaching 0.6 m over the
+	# border: the first cell has to see it too (a sign was put on one, and a wheel on it
+	# was on grass).
+	var r := RouteData.new()
+	var points := PackedFloat32Array()
+	for x in range(100, 141, 10):
+		points.append_array(PackedFloat32Array([float(x), 0.0, 0.0, 0.0, 258.0]))
+	r.streets = [{"name": "Test Rd", "kind": "paved", "half_width": 3.6, "joins": [false, false], "points": points}]
+	var streets := Streets.new(r)
+	check(streets.street_at(120.0, 259.0).get("name", "") == "Test Rd", "on it, in its own cell")
+	check(streets.street_at(120.0, 255.0).get("name", "") == "Test Rd", "and 3 m off its middle, over the border in the cell before")
+	check(streets.street_at(120.0, 253.0).is_empty(), "but not 5 m off it")
+	check(streets.street_at(160.0, 255.0).is_empty(), "nor past its end")
+
+
+func test_poles_stand_aside_for_the_trees() -> void:
+	var r := RouteData.new()
+	var trees := PackedFloat32Array()
+	# Eight trees in one 24 m cell, the last with its crown over (60, 60).
+	for k in 7:
+		trees.append_array(PackedFloat32Array([50.0 + k * 0.3, 50.0, 10.0, 3.0, 0.0]))
+	trees.append_array(PackedFloat32Array([58.0, 58.0, 16.0, 4.5, 0.0]))
+	r.trees = trees
+	var lines := PowerLines.new()
+	lines.route = r
+	check(r.trees_near(60.0, 60.0).size() == 8, "all eight trees of the cell are found (%d)" % r.trees_near(60.0, 60.0).size())
+	check(r.trees_near(500.0, -500.0).is_empty(), "and none where there are none")
+	check(lines.crown_over(Vector3(60.0, 0.0, 60.0)), "a pole 2.8 m from a tree with a 4.5 m crown is under it (the last tree in its cell)")
+	check(lines.crown_over(Vector3(52.0, 0.0, 53.5)), "and the first ones' too")
+	check(not lines.crown_over(Vector3(66.0, 0.0, 66.0)), "11 m off it isn't")
+	check(lines.crown_over(Vector3(63.0, 0.0, 58.0)), "5.0 m off is under it: a 4.5 m crown and the 0.6 m a pole keeps clear")
+	check(not lines.crown_over(Vector3(63.5, 0.0, 58.0)), "5.5 m off isn't")
+	lines.free()
+	var real := PowerLines.new()
+	real.setup(route, Streets.new(route))
+	var under := 0
+	for t: Transform3D in real.poles:
+		under += int(real.crown_over(t.origin))
+	check(under == 0, "no pole on Highway 1 stands in a tree (%d do)" % under)
+	real.free()
+
+
 func test_power_lines_follow_the_road() -> void:
 	var lines := PowerLines.new()
 	lines.setup(route, Streets.new(route))

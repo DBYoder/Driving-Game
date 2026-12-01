@@ -22,6 +22,7 @@ const CLEAR_OF_BRIDGES := 12.0
 const CLEAR_OF_BUILDINGS := 2.0  ## a pole (and its crossarm) this far from any wall
 const SWITCH_EVERY := 3.0 * RouteData.MILE_M  ## roughly how often it crosses the road
 const POLE_RADIUS := 0.16
+const CROWN_CLEAR := 0.6  ## a pole stands this far outside any tree's crown
 
 var route: RouteData
 var poles: Array[Transform3D] = []  ## base of each pole; basis x = along the crossarm
@@ -54,12 +55,23 @@ func _place(streets: Streets) -> void:
 		var base := route.position_at(s) + right * OFFSET * side
 		var ground := route.terrain.height_at(base.x, base.z)
 		if is_nan(ground) or route.in_landmark(base.x, base.z) or route.near_junction(base.x, base.z) \
-				or _on_street(streets, base) or route.near_building(base.x, base.z, CLEAR_OF_BUILDINGS):
+				or _on_street(streets, base) or route.near_building(base.x, base.z, CLEAR_OF_BUILDINGS) \
+				or crown_over(base):
 			s += 6.0
 			continue
 		base.y = ground - 0.2
 		poles.append(Transform3D(Basis(right, Vector3.UP, right.cross(Vector3.UP)), base))
 		s += SPACING
+
+
+## Is (x, z) of `p` under a tree's crown (CROWN_CLEAR m to spare), as the scenery draws it?
+## A pole stands aside for one, as it does for a building.
+func crown_over(p: Vector3) -> bool:
+	var trees := route.trees
+	for k: int in route.trees_near(p.x, p.z):
+		if Vector2(p.x - trees[k * 5], p.z - trees[k * 5 + 1]).length() < Scenery.crown_radius(trees, k) + CROWN_CLEAR:
+			return true
+	return false
 
 
 func _crossroad_near(s: float, reach: float) -> Dictionary:

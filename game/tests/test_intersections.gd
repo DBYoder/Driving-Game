@@ -81,6 +81,55 @@ func test_the_start_and_finish_get_their_own_signs() -> void:
 	check(not Intersections.at_line(route, _crossroad("W H Ave")), "but signs the rest")
 
 
+## Every box in a prop (a holder and what hangs off it), as bounds in the holder's space.
+func _boxes(node: Node3D, parent := Transform3D(), root := true) -> Array:
+	var out := []
+	var xf := Transform3D() if root else parent * node.transform
+	for child: Node in node.get_children():
+		if child is MeshInstance3D and (child as MeshInstance3D).mesh is BoxMesh:
+			out.append(_world_box(child as MeshInstance3D, xf))
+		elif child is Node3D:
+			out.append_array(_boxes(child as Node3D, xf, false))
+	return out
+
+
+func _world_box(node: MeshInstance3D, parent: Transform3D) -> AABB:
+	var size := (node.mesh as BoxMesh).size
+	return (parent * node.transform) * AABB(-size / 2.0, size)
+
+
+func test_street_name_blades_and_signs_are_not_skewered() -> void:
+	var inter := Intersections.new()
+	inter.setup(route)
+	var blades := 0
+	var masts := 0
+	for holder: Node in inter.get_children():
+		if not holder is Node3D:
+			continue
+		var boxes := _boxes(holder as Node3D)
+		# A stop sign's street blade (a 1.1 x 0.2 plate): the post stops under it.
+		var blade := boxes.filter(func(b: AABB): return absf(b.size.z - 1.1) < 0.01 and absf(b.size.y - Intersections.BLADE_HEIGHT) < 0.01)
+		var post := boxes.filter(func(b: AABB): return absf(b.size.x - 0.07) < 0.001 and absf(b.size.z - 0.07) < 0.001 and b.size.y > 2.0)
+		if not blade.is_empty() and not post.is_empty():
+			blades += 1
+			check((post[0] as AABB).end.y <= (blade[0] as AABB).position.y + 0.0005,
+				"the stop sign's post (to %.2f m) stops under its blade (from %.2f m)" % [(post[0] as AABB).end.y, (blade[0] as AABB).position.y])
+		# A signal mast: the arm ends in the pole, and the street name's over the heads.
+		var pole := boxes.filter(func(b: AABB): return absf(b.size.x - 0.28) < 0.001 and b.size.y > 7.0)
+		if not pole.is_empty():
+			masts += 1
+			var arm := boxes.filter(func(b: AABB): return absf(b.size.y - 0.16) < 0.001 and b.size.x > 3.0)
+			check(not arm.is_empty() and (arm[0] as AABB).end.x <= (pole[0] as AABB).get_center().x + 0.001,
+				"the arm ends in the pole's middle, not out its far side")
+			var heads := boxes.filter(func(b: AABB): return absf(b.size.x - 0.42) < 0.001 and absf(b.size.y - 1.12) < 0.001)
+			var name_sign := boxes.filter(func(b: AABB): return absf(b.size.x - 1.6) < 0.001 and absf(b.size.y - 0.36) < 0.001)
+			for h: AABB in heads:
+				for n: AABB in name_sign:
+					check(not (h.intersects(n.grow(-0.001))), "the street name sign's clear of the signal heads")
+	check(blades >= 1 and masts >= 1, "%d stop sign blades and %d signal masts checked" % [blades, masts])
+	inter.free()
+
+
 func test_sliding_tires_leave_marks() -> void:
 	var car := Car.new()
 	car.stats = CarStats.preset("legend")

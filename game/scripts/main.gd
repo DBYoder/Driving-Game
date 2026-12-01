@@ -163,7 +163,7 @@ func _ready() -> void:
 	scenery.density = Settings.scenery
 	var roadside := Roadside.new()
 	add_child(roadside)
-	roadside.setup(route)
+	roadside.setup(route, streamer.streets)
 	lots = Lots.new()
 	add_child(lots)
 	lots.setup(route)

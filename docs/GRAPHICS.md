@@ -115,6 +115,8 @@ cheap to draw. Done:
 - ~~Gables on the plainer barns~~ (iteration 15, plan item 2): the steel ones.
 - ~~Plowed roads in winter~~ (iteration 16): the road was summer-clean through the snow.
 - ~~Ditch grass~~ (iteration 17, plan item 7).
+- ~~Things clipping through each other~~ (iteration 18, the owner's report): signs, and what
+  the sweep after it found.
 
 Seen and not done yet:
 - **Hip roofs from the lidar.** Pass 11 picks them per house. Reading them off the lidar
@@ -771,3 +773,73 @@ the ditch and its back slope up to the field were the same smooth, even grass as
 mile 9 in the storm.
 
 **Cost:** none. A few instructions on the verge band.
+
+
+### Iteration 18 (2026-12-01): things clipping through each other
+
+**What was wrong** (the owner, from a screenshot: "the sign post clips through both sides
+of the sign... check for that, and other objects that may be inappropriately clipping"):
+- **Every sign's post went through its face.** A sign's post was a box centered on the same
+  plane as its face (the post 8 cm deep, the face 4), so it stood out 2 cm from the front
+  and the back. That's the speed limit sign, the street-name signs, the mile markers and
+  the route markers. The speed limit plate's black border also stood out the back.
+- **The sweep found more.** A detector recorded every box each prop builder makes and
+  flagged pairs that cross each other so that each pokes out of the other. A second check
+  put every sign, mailbox, pole, fence and bale on both routes and both ways back against
+  the trees, buildings, streets and each other.
+
+**What changed:**
+- **Signs** (`roadside.gd`):
+  - The post stands flush behind the face, and a sign wider than 1.6 m is on two posts.
+  - The border and inset on the plates are on the front only, 2 and 4 mm proud.
+- **Stop signs** (`intersections.gd`): the post stops under the street-name blade. It used
+  to go up through it and stick out 5 cm above. The yield sign's post ends behind the
+  triangle.
+- **The signal mast:** its street-name sign moved up on the arm, clear of the signal heads
+  (it cut 9 cm into their tops). The arm ends in the pole's middle, not 1 cm out its far
+  side. The ALL WAY plate's red inset is on its front only.
+- **Where signs stand** (`Roadside._room_for_a_sign`): off every street and driveway
+  (1.4 m from its surface) and 3 m from the next sign. They look back along the road
+  first, then on past. Before:
+  - On Highway 1, Hazelwood Ave SW's street-name sign and the JOHNSON-WASHINGTON county
+    line sign stood on the gravel roads they named, and the Ruppert Rd and Hawk Ridge Dr
+    signs stood in one place.
+  - On Highway 22, the first mile marker stood on Larch Ave.
+  - On the way back, the KALONA city limits sign stood on 110th St.
+- **The street lookup** (`Streets.street_at`) only looked in the one 256 m cell holding the
+  point, so a street just across a cell's border, its edge reaching over, was missed: the
+  Kalona sign's street was exactly that. It checks the next cell when the point is within a
+  street's width of the border.
+- **Poles** (`PowerLines.crown_over`): they step aside for a tree's crown (and 0.6 m of
+  room), as they do for a building. Under a crown, with that room, were 29 of Highway 1's
+  562 poles and 15 of Highway 22's 273. Now none of 555 and 269 are.
+- **Fences and bales** (`PropField`): none runs through a trunk or sits on one. That was 3
+  cases in all.
+- **The shared lookup:** `RouteData.trees_near` (a grid built the first time, 34 ms), with
+  `Scenery.crown_radius` and `trunk_radius` saying how big a tree is drawn.
+
+**Checked and fine:**
+- Nothing stands inside a building or a trunk.
+- The cars, the landmark buildings, the fences' boards and the welcome sign's frame overlap
+  only where parts are meant to join: a rod's end in a signal head, a crossarm in a pole, a
+  board nailed to a post.
+- A mailbox 30 cm from a driveway's edge, by the driveway's mouth, is where it should be.
+
+**Shown:** `build/gfx/it18-clipping/signs-1.png` and `signs-2.png` (before | after): the
+speed limit sign from the front and the back, a street-name sign on two posts with the
+county sign off the road, the stop sign's blade, and the signal mast's sign over the heads.
+
+**Cost:** one more post on the wide signs, and a tree lookup built once when the world
+loads (34 ms). Nothing is drawn that wasn't.
+
+**Tests:**
+- `test_highway_22_starts_in_the_4_way_stop_pointed_west`: every post flush behind its
+  face, nothing out the back, two posts on wide signs.
+- `test_signs_stand_clear_of_the_streets_and_each_other` (all four ways).
+- `test_street_name_blades_and_signs_are_not_skewered`.
+- `test_a_street_is_found_across_a_cell_border`.
+- `test_poles_stand_aside_for_the_trees`: a pole's crown test with eight trees in a cell
+  (the first version kept only the first tree of each cell).
+- `test_fences_and_bales_stand_clear_of_the_trunks`.
+
+Each of these fails on the old code and passes on the new.

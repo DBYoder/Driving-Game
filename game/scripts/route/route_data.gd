@@ -43,6 +43,7 @@ var horizon: HorizonTerrain
 var buildings: Array = []
 ## Real trees from the lidar: 5 floats each (x, z, height, crown radius, conifer 0/1).
 var trees := PackedFloat32Array()
+var _tree_cells := {}  ## cell (x * 4096 + z) -> Array of tree indices: built the first time trees_near is asked
 ## Named creeks, city limits and the county line (tools/bake_places.py).
 var places := {"creeks": [], "cities": [], "counties": []}
 ## Side roads and town streets (tools/bake_streets.py): Dictionaries with name, kind
@@ -328,6 +329,29 @@ func in_landmark(x: float, z: float) -> bool:
 		if absf(d.dot(Vector2(cos(yaw), -sin(yaw)))) <= half.x and absf(d.dot(Vector2(sin(yaw), cos(yaw)))) <= half.y:
 			return true
 	return false
+
+
+const TREE_CELL := 24.0
+
+## The trees (indices into `trees`, five floats each: x, z, height, crown radius, conifer)
+## whose trunks stand in the 3 x 3 cells of TREE_CELL m round (x, z): every tree within
+## 24 m of it, and some further. (Things put down by the road step round them: the power
+## poles, the fences, the hay bales; Scenery.crown_radius and trunk_radius say how big.)
+func trees_near(x: float, z: float) -> Array:
+	if _tree_cells.is_empty() and not trees.is_empty():
+		for k in trees.size() / 5:
+			var key := floori(trees[k * 5] / TREE_CELL) * 4096 + floori(trees[k * 5 + 1] / TREE_CELL)
+			if _tree_cells.has(key):
+				(_tree_cells[key] as Array).append(k)  # (an Array: a packed one would be a copy)
+			else:
+				_tree_cells[key] = [k]
+	var out := []
+	var cx := floori(x / TREE_CELL)
+	var cz := floori(z / TREE_CELL)
+	for dx in range(-1, 2):
+		for dz in range(-1, 2):
+			out.append_array(_tree_cells.get((cx + dx) * 4096 + cz + dz, []))
+	return out
 
 
 ## Is (x, z) within `clearance` m (up to BUILDING_REACH) of a building's footprint? (Things

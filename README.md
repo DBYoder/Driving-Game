@@ -42,6 +42,12 @@ gas, brake, boost, handbrake and horn on the right), tappable menus and garage, 
 phone's own keyboard for the leaderboard name, sideways full screen, and lighter graphics
 to start with. The web build is single-threaded now, so it runs on iPhones too.
 
+**v0.9.11: nothing clips through anything.** The posts of the road signs stood out through the
+signs (the speed limit sign's cut across its own face); now a post stands behind its sign, and
+a wide one is on two. Street signs, county line signs and a mile marker stood on the roads they
+were beside, two signs in one place, 44 utility poles in the crowns of trees, and a few fences
+and hay bales on trunks: all of them clear now (docs/GRAPHICS.md, iteration 18).
+
 **v0.9.10: a July afternoon's greens.** The summer fields were a pale lime, the corn and the
 beans alike and the grass nearly straw: now the corn's a deep green, the beans a shade
 lighter and the grass greener than both (docs/GRAPHICS.md, iteration 14). The white and gray
