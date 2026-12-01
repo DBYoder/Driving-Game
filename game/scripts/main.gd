@@ -771,6 +771,7 @@ func apply_condition(c: Condition) -> void:
 	traffic.apply_condition(c)
 	cops.night = c.night > 0.5
 	deer.rate = c.deer_rate
+	deer.set_coat(c.deer_coat)
 	deer.reset(_seed)
 	run.condition = c
 	run.car_changed()
@@ -949,6 +950,12 @@ func _gallery(path: String, time_frames := 0) -> void:
 			traffic.populate_near()
 		for v: Array in shot.get("vehicles", []):  # [kind, 1 going our way or -1 oncoming, m ahead]
 			traffic._add(String(v[0]), float(v[1]), car.station + float(v[2]))
+		deer.reset(_seed)
+		if shot.has("deer"):  # [m ahead, m right of the centerline]: a herd of three crossing, held there
+			var spot := deer.add_spot(car.station + float(shot.deer[0]), 1.0, 3, false)
+			spot.used = true
+			for i in spot.herd:
+				deer._add_animal(spot, i, float(shot.deer[1]) + i * 3.0)
 		car.visible = not shot.get("hide_car", false)
 		camera.mode = int(shot.get("view", 0))
 		camera.set_process(true)

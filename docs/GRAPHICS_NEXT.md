@@ -1,7 +1,7 @@
 # Graphics: the work list for the next session
 
 Written at the end of iteration 21 (2026-12-01), to be handed to another model or person
-and read cold. **Done since:** A1 (iteration 22), B1 and B2 (iteration 23); each item says so
+and read cold. **Done since:** A1 (iteration 22), B1 and B2 (iteration 23), B3 (24); each item says so
 where it stands. **`docs/GRAPHICS.md`** is the history (the plan, the loop, a log of every
 iteration and why). This is what's left, in the order to do it, with enough to start each
 item without asking. Where an item needs the owner to decide, it says so: ask, don't guess.
@@ -182,7 +182,7 @@ The semi came to 2.8x its triangles (1,572), not 2x: still one draw call, 0.2% o
 **B2. Grain truck.** *S–M.* **Done (iteration 23).** Same cab as the semi (so it gets B1's), and a plain red box for its
 bed. A real one has a hoist, a tailgate, sloped front, ribs, a tarp roll. `_grain_truck` (~202).
 
-**B3. The deer.** *S to look, M to fix.* I haven't looked at it up close. It's boxes
+**B3. The deer.** *S to look, M to fix.* **Done (iteration 24).** I haven't looked at it up close. It's boxes
 (`game/scripts/hazards/deer.gd` `_body_mesh`, `_make_animal`). The capture turns deer off
 (`--no-deer`), so look at one in the game (`godot --path game -- --qa-deer --no-traffic` makes
 a herd cross), or build a lineup scene, as I did for the traffic: a `Node3D` script that puts

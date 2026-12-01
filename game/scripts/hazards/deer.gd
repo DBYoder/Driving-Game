@@ -43,6 +43,11 @@ const DAMAGE_PER_MS := 1.1  ## car health per m/s of closing speed
 const DODGE_POINTS := 100
 const GONE_RANGE := 450.0
 const HORN_RANGE := 160.0  ## m ahead of the car that a honk spooks deer
+const SUMMER_COAT := Color(0.6, 0.38, 0.21)
+const WINTER_COAT := Color(0.44, 0.37, 0.3)
+const WHITE := Color(0.9, 0.88, 0.82)  ## belly, throat, the underside of the tail, the rump
+const HIP_Y := 0.92  ## the legs swing from here (each leg's mesh hangs from its hip)
+const HIPS := [Vector3(-0.14, HIP_Y, -0.48), Vector3(0.14, HIP_Y, -0.48), Vector3(-0.13, HIP_Y, 0.46), Vector3(0.13, HIP_Y, 0.46)]
 
 
 class Animal:
@@ -64,6 +69,7 @@ class Animal:
 	var threat := false  ## was in the car's path, close
 	var judged := false
 	var spooked := false  ## honked at: running for it
+	var buck := false  ## antlers (about one in three)
 
 
 class Spot:
@@ -93,7 +99,11 @@ var _honking := false
 ## The closest a deer has been to the car when it appeared (checked by the QA drive).
 var nearest_pop_in := INF
 var _mesh: ArrayMesh
-var _leg_mesh: ArrayMesh
+var _buck_mesh: ArrayMesh
+var _foreleg: ArrayMesh
+var _hind_leg: ArrayMesh
+## The coat: a summer's red-brown, gray-brown from the fall (Condition.deer_coat; set_coat).
+var coat := SUMMER_COAT
 var _rng := RandomNumberGenerator.new()
 
 
@@ -103,9 +113,22 @@ func setup(r: RouteData, c: Car, game_run: Run, p: PropField, t: Traffic, seed_v
 	run = game_run
 	props = p
 	traffic = t
-	_mesh = _body_mesh()
-	_leg_mesh = _leg()
+	_build_meshes()
 	reset(seed_value)
+
+
+## The season's coat (the deer made after this wear it: Main calls reset straight after).
+func set_coat(c: Color) -> void:
+	if c != coat or _mesh == null:
+		coat = c
+		_build_meshes()
+
+
+func _build_meshes() -> void:
+	_mesh = _body_mesh(false)
+	_buck_mesh = _body_mesh(true)
+	_foreleg = _leg(false)
+	_hind_leg = _leg(true)
 
 
 ## Clear the deer away and pick this run's crossing spots.
@@ -253,6 +276,7 @@ func _add_animal(spot: Spot, i: int, from: float) -> Animal:
 	var start := route.position_at(a.station) - a.dir * from
 	a.pos = Vector3(start.x, _ground(start, a.station), start.z)
 	a.phase = _rng.randf() * TAU
+	a.buck = posmod(int(a.station * 10.0), 3) == 0  # (not from _rng: the deer's own dice stay as they were)
 	a.node = _make_animal(a)
 	add_child(a.node)
 	_place(a)
@@ -440,38 +464,91 @@ func _place(a: Animal) -> void:
 func _make_animal(a: Animal) -> Node3D:
 	var root := Node3D.new()
 	var body := MeshInstance3D.new()
-	body.mesh = _mesh
+	body.mesh = _buck_mesh if a.buck else _mesh
 	body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	root.add_child(body)
-	for z: float in [-0.5, 0.5]:
-		for x: float in [-0.14, 0.14]:
-			var hip := Node3D.new()
-			hip.position = Vector3(x, 0.92, z)
-			var leg := MeshInstance3D.new()
-			leg.mesh = _leg_mesh
-			leg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-			hip.add_child(leg)
-			root.add_child(hip)
-			a.legs.append(hip)
+	for at: Vector3 in HIPS:
+		var hip := Node3D.new()
+		hip.position = at
+		var leg := MeshInstance3D.new()
+		leg.mesh = _foreleg if at.z < 0.0 else _hind_leg
+		leg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		hip.add_child(leg)
+		root.add_child(hip)
+		a.legs.append(hip)
 	return root
 
 
-## A low-poly white-tailed deer facing -Z: body, neck, head, ears, the white flag.
-func _body_mesh() -> ArrayMesh:
-	var tan := Color(0.55, 0.40, 0.25)
-	var st := MeshKit.begin()
-	MeshKit.box(st, Vector3(0.42, 0.5, 1.25), Vector3(0, 1.15, 0), tan)
-	MeshKit.box(st, Vector3(0.36, 0.12, 1.0), Vector3(0, 0.88, 0), Color(0.85, 0.82, 0.75))  # belly
-	MeshKit.box(st, Vector3(0.18, 0.55, 0.22), Vector3(0, 1.55, -0.62), tan)  # neck
-	MeshKit.box(st, Vector3(0.2, 0.22, 0.42), Vector3(0, 1.82, -0.78), tan)  # head
-	MeshKit.box(st, Vector3(0.06, 0.16, 0.05), Vector3(-0.1, 1.98, -0.68), tan)  # ears
-	MeshKit.box(st, Vector3(0.06, 0.16, 0.05), Vector3(0.1, 1.98, -0.68), tan)
-	MeshKit.box(st, Vector3(0.1, 0.08, 0.08), Vector3(0, 1.78, -1.0), Color(0.1, 0.08, 0.07))  # nose
-	MeshKit.box(st, Vector3(0.14, 0.2, 0.06), Vector3(0, 1.3, 0.64), Color(0.95, 0.95, 0.92))  # tail
+## A low-poly white-tailed deer facing -Z, flat-shaded: a deep-chested body tapering to the
+## rump, the neck reaching forward, a head narrowing to the muzzle, big ears turned out, the
+## tail up as a white flag (they're seen running), white under the belly, the throat and the
+## tail; a buck's antlers.
+func _body_mesh(buck: bool) -> ArrayMesh:
+	var back := coat.darkened(0.15)
+	var st := MeshKit.begin(true)
+	# Sections along the body: [z, half width, bottom, top].
+	_loft(st, [[-0.62, 0.12, 1.0, 1.24], [-0.42, 0.19, 0.84, 1.34], [0.05, 0.19, 0.88, 1.27],
+		[0.42, 0.18, 0.92, 1.3], [0.62, 0.12, 0.98, 1.26]], back, coat, WHITE, coat, WHITE)
+	_loft(st, [[-0.5, 0.1, 1.08, 1.3], [-0.72, 0.075, 1.46, 1.64]], back, coat, coat.lightened(0.25), coat, coat)  # neck
+	_loft(st, [[-0.66, 0.085, 1.52, 1.74], [-0.84, 0.07, 1.53, 1.7], [-0.98, 0.04, 1.53, 1.61]],
+		back, coat, WHITE, coat, Color(0.08, 0.07, 0.07))  # head, the nose dark
+	_loft(st, [[0.58, 0.055, 1.16, 1.26], [0.7, 0.07, 1.3, 1.42], [0.76, 0.045, 1.44, 1.5]], back, WHITE, WHITE, WHITE, WHITE)  # tail
+	for side: float in [-1.0, 1.0]:
+		MeshKit.box(st, Vector3(0.02, 0.03, 0.03), Vector3(side * 0.075, 1.66, -0.82), Color(0.05, 0.04, 0.04))  # eye
+		var ear: Array[Vector3] = [Vector3(side * 0.04, 1.72, -0.68), Vector3(side * 0.1, 1.72, -0.7),
+			Vector3(side * 0.22, 1.86, -0.7), Vector3(side * 0.15, 1.89, -0.68)]  # (its hollow faces forward)
+		var facing := Vector3(side * 0.2, 0.0, -1.0)
+		MeshKit.quad(st, ear[0], ear[1], ear[2], ear[3], facing, Color(0.85, 0.76, 0.68))
+		MeshKit.quad(st, ear[0], ear[1], ear[2], ear[3], -facing, coat)
+		if buck:
+			# Each beam sweeps up, out and forward from the brow, two tines rising off it.
+			var antler := Color(0.78, 0.72, 0.58)
+			var beam: Array[Vector3] = [Vector3(side * 0.05, 1.72, -0.72), Vector3(side * 0.15, 1.9, -0.68),
+				Vector3(side * 0.2, 1.97, -0.8), Vector3(side * 0.13, 1.98, -0.95)]
+			for k in 3:
+				_stick(st, beam[k], beam[k + 1], 0.016, antler)
+			_stick(st, beam[1], beam[1] + Vector3(0, 0.15, -0.02), 0.012, antler)
+			_stick(st, beam[2], beam[2] + Vector3(-side * 0.01, 0.14, -0.02), 0.012, antler)
 	return MeshKit.finish(st)
 
 
-func _leg() -> ArrayMesh:
-	var st := MeshKit.begin()
-	MeshKit.box(st, Vector3(0.08, 0.92, 0.08), Vector3(0, -0.46, 0), Color(0.45, 0.33, 0.21))
+## A body of sections along z ([z, half width, bottom, top] each), joined by flat faces:
+## its top, sides and belly in their colors, and its ends capped.
+static func _loft(st: SurfaceTool, sections: Array, top: Color, sides: Color, belly: Color, front: Color, back: Color) -> void:
+	for i in sections.size() - 1:
+		var a: Array = sections[i]
+		var b: Array = sections[i + 1]
+		var a_lo := [Vector3(-a[1], a[2], a[0]), Vector3(a[1], a[2], a[0])]
+		var a_hi := [Vector3(-a[1], a[3], a[0]), Vector3(a[1], a[3], a[0])]
+		var b_lo := [Vector3(-b[1], b[2], b[0]), Vector3(b[1], b[2], b[0])]
+		var b_hi := [Vector3(-b[1], b[3], b[0]), Vector3(b[1], b[3], b[0])]
+		MeshKit.quad(st, a_hi[0], a_hi[1], b_hi[1], b_hi[0], Vector3.UP, top)
+		MeshKit.quad(st, a_lo[0], a_lo[1], b_lo[1], b_lo[0], Vector3.DOWN, belly)
+		MeshKit.quad(st, a_lo[1], b_lo[1], b_hi[1], a_hi[1], Vector3.RIGHT, sides)
+		MeshKit.quad(st, a_lo[0], b_lo[0], b_hi[0], a_hi[0], Vector3.LEFT, sides)
+	for end: int in [0, sections.size() - 1]:
+		var c: Array = sections[end]
+		var out := Vector3(0, 0, signf(float(c[0]) - float(sections[1 if end == 0 else end - 1][0])))
+		MeshKit.quad(st, Vector3(-c[1], c[2], c[0]), Vector3(c[1], c[2], c[0]), Vector3(c[1], c[3], c[0]),
+			Vector3(-c[1], c[3], c[0]), out, front if end == 0 else back)
+
+
+## A thin four-sided stick from a to b.
+static func _stick(st: SurfaceTool, a: Vector3, b: Vector3, radius: float, color: Color) -> void:
+	MeshKit.cylinder(st, radius, a.distance_to(b), (a + b) / 2.0, color, color, 4, b - a)
+
+
+## A leg hanging from its hip at y = 0 to the hoof at -HIP_Y: a hind leg's ham is broad, a
+## foreleg slim; both narrow to the cannon bone, the hoof dark.
+func _leg(hind: bool) -> ArrayMesh:
+	var upper := coat.darkened(0.08)
+	var lower := coat.lightened(0.1)
+	var st := MeshKit.begin(true)
+	if hind:
+		MeshKit.box(st, Vector3(0.12, 0.44, 0.2), Vector3(0, -0.12, 0.01), upper)  # the ham
+		MeshKit.box(st, Vector3(0.055, 0.52, 0.06), Vector3(0, -0.6, 0.03), lower)
+	else:
+		MeshKit.box(st, Vector3(0.09, 0.42, 0.1), Vector3(0, -0.17, 0), upper)
+		MeshKit.box(st, Vector3(0.05, 0.48, 0.055), Vector3(0, -0.62, 0), lower)
+	MeshKit.box(st, Vector3(0.06, 0.06, 0.08), Vector3(0, -HIP_Y + 0.03, 0.02 if hind else -0.01), Color(0.12, 0.1, 0.09))
 	return MeshKit.finish(st)

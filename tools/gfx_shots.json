@@ -1,5 +1,5 @@
 {
- "_about": "The graphics loop's fixed pictures (tools/gfx_loop.py capture): per route, a tour (station along the road, view as the game's --view: 0 chase, 1 in car, 2 far chase, 3 drone, 4 hood; traffic: put some in view; vehicles: [[kind, 1 going the car's way or -1 oncoming, meters ahead], ...], standing still) and pinned shots of things that looked wrong once, framed on whichever building is nearest building_at [x, z] (game meters), so a fix stays watched. Add a pinned shot for anything you fix; keep the names.",
+ "_about": "The graphics loop's fixed pictures (tools/gfx_loop.py capture): per route, a tour (station along the road, view as the game's --view: 0 chase, 1 in car, 2 far chase, 3 drone, 4 hood; traffic: put some in view; vehicles: [[kind, 1 going the car's way or -1 oncoming, meters ahead], ...], standing still; deer: [meters ahead, meters right of the centerline], a herd of three held mid-crossing) and pinned shots of things that looked wrong once, framed on whichever building is nearest building_at [x, z] (game meters), so a fix stays watched. Add a pinned shot for anything you fix; keep the names.",
  "highway1": {
   "tour": [
    {"name": "kalona-start-chase", "station": 185, "view": 0},
@@ -23,7 +23,8 @@
    {"name": "creek-bridge", "station": 15978, "eye": [3025.76, -1758.93], "eye_up": 9.0, "look": [3059.87, -1707.15], "look_up": 0.5, "fov": 60, "hide_car": true},
    {"name": "semi-from-behind", "station": 8000, "view": 0, "vehicles": [["semi", 1, 18]]},
    {"name": "semi-oncoming", "station": 8000, "view": 0, "vehicles": [["semi", -1, 30]]},
-   {"name": "grain-truck-from-behind", "station": 8000, "view": 0, "vehicles": [["grain_truck", 1, 13]]}
+   {"name": "grain-truck-from-behind", "station": 8000, "view": 0, "vehicles": [["grain_truck", 1, 13]]},
+   {"name": "deer-crossing", "station": 8000, "view": 0, "deer": [20, 1.0]}
   ],
   "pinned": [
    {"name": "barn-one-slope-mile-3", "building_at": [-1134.5, 4652.5]},

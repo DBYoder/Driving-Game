@@ -1046,3 +1046,35 @@ with a gap behind the sleeper), `test_the_trucks_parts_meet_and_none_goes_throug
 box pair of both trucks, the way iteration 18 checked the props; `MeshKit.boxes_made` records
 them), `test_every_lamp_sits_on_its_vehicle` (rays from each lamp find the model within 3 cm; on
 the old models it found the 16 lamps above).
+
+### Iteration 24 (2026-12-01): a deer that looks like one
+
+Item B3. **What was wrong** (looked at up close for the first time, from a scratch scene with the
+game's own deer standing and mid-stride, and then in the game): a box of a body with a white
+plank under it, a neck standing straight up from its front like a llama's, a box head, two stubs for
+ears, four sticks for legs, all shaded soft so the boxes went to blobs. No bucks, and the same
+summer red all year.
+
+**What changed** (`deer.gd`; still a body and four swinging legs, five draw calls a deer):
+- Flat-shaded, and lofted from sections (`_loft`: rectangles along the body joined by flat faces):
+  a deep chest tapering to the rump, the back darker, white under the belly and on the rump; the
+  neck reaching up and forward; a head narrowing to a dark nose, with eyes, white under the jaw;
+  big ears turned out, their hollows facing forward; the tail up as a white flag (they're seen
+  running).
+- Legs: a hind leg's broad ham, a slim foreleg, both narrowing to the cannon bone and a dark hoof.
+- About one deer in three is a buck with antlers: a beam each side sweeping up, out and forward,
+  two tines off it. Picked from the crossing's station, not the deer's dice, so the deer do just
+  what they did before.
+- The coat follows the season (`Condition.deer_coat`, `Deer.set_coat`): the summer's red-brown,
+  gray-brown at harvest and in winter.
+- Gallery shots can stage a herd (`"deer": [m ahead, m right of the centerline]`, held
+  mid-crossing); the tour has `deer-crossing`.
+
+**How it was shown:** side, front, back and close views of a doe and a buck in both coats, and the
+`deer-crossing` shot in summer, harvest, winter and night.
+
+**Cost, as measured:** a doe is 264 triangles with her legs and a buck 424 (the box deer was 144);
+the same five draw calls. A herd is three, and only while one's crossing.
+
+**Test:** `test_a_deer_looks_like_one` (legs reach the ground, the hams, the antlers, the head
+forward of the chest, the white, both coats).

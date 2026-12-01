@@ -44,9 +44,10 @@ to start with. The web build is single-threaded now, so it runs on iPhones too.
 
 **v0.9.12: real semis.** The semis are long-hood tractors with sleepers, coupled at the fifth
 wheel to a ribbed dry van with its doors, tape and underride bar; the grain trucks have a
-proper grain box, tarp and tailgate. Every vehicle's lamps are on it at night (some hung in the
+proper grain box, tarp and tailgate. The deer look like deer (bucks with antlers, a winter
+coat), not stacks of boxes. Every vehicle's lamps are on it at night (some hung in the
 air beside it), and a raindrop falling past the camera no longer draws a bar across the
-screen (docs/GRAPHICS.md, iterations 22 and 23).
+screen (docs/GRAPHICS.md, iterations 22 to 24).
 
 **v0.9.11: nothing clips through anything, and the smoke is round.** The posts of the road signs stood out through the
 signs (the speed limit sign's cut across its own face); now a post stands behind its sign, and
