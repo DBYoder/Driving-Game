@@ -169,3 +169,20 @@ func test_the_paint_catches_the_sky_till_its_scuffed() -> void:
 	check(TrafficModels.build("car", RandomNumberGenerator.new()).surface_get_material(0).roughness < 0.5, "traffic's paint shines too")
 	check(TrafficModels.build("buggy", RandomNumberGenerator.new()).surface_get_material(0).roughness > 0.8, "a buggy doesn't")
 	model.free()
+
+
+func test_engine_smoke_is_soft_round_puffs() -> void:
+	# It was a flat gray square: a hard-edged billboard stacked up from the hood.
+	var model := CarModel.new()
+	var smoke := model._make_smoke(4.5)
+	var m := smoke.material_override as StandardMaterial3D
+	check(m.albedo_texture != null and m.albedo_texture == TireMarks._puff_texture(), "a puff with soft edges (the tire dust's texture), not a square")
+	var corner := m.albedo_texture.get_image().get_pixel(0, 0)
+	var middle := m.albedo_texture.get_image().get_pixel(16, 16)
+	check(corner.a < 0.01 and middle.a > 0.9, "clear at the corners, solid in the middle (%.2f, %.2f)" % [corner.a, middle.a])
+	check(m.vertex_color_use_as_albedo and m.billboard_keep_scale, "each puff its own color and size")
+	check(smoke.color_ramp != null and smoke.color_ramp.get_color(0).a < 0.01 and smoke.color_ramp.get_color(smoke.color_ramp.get_point_count() - 1).a < 0.01,
+		"in and out at the ends of its life, not popping")
+	check(smoke.scale_amount_curve != null and smoke.scale_amount_curve.sample(1.0) > smoke.scale_amount_curve.sample(0.0) * 3.0, "swelling as it rises")
+	smoke.free()
+	model.free()

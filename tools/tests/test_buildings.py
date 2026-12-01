@@ -144,6 +144,14 @@ def test_a_building_is_framed_from_the_road():
     assert shot["look"] == [60.0, 200.0] and shot["hide_car"]
 
 
+def test_a_capture_can_be_narrowed_to_named_shots():
+    shots = [{"name": "tour-mile-5-corn"}, {"name": "tour-in-car"}, {"name": "pinned-house-strip-75m"}]
+    assert gfx_loop.only_named(shots, None) == shots and gfx_loop.only_named(shots, []) == shots
+    assert [s["name"] for s in gfx_loop.only_named(shots, ["mile-5"])] == ["tour-mile-5-corn"]
+    assert [s["name"] for s in gfx_loop.only_named(shots, ["in-car", "strip"])] == ["tour-in-car", "pinned-house-strip-75m"]
+    assert gfx_loop.only_named(shots, ["nothing"]) == []
+
+
 def test_compare_finds_what_changed(tmp_path, monkeypatch):
     monkeypatch.setattr(gfx_loop, "OUT", tmp_path)
     for label, shade in (("a", 40), ("b", 40)):

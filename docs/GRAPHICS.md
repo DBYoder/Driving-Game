@@ -64,7 +64,8 @@ item names where the fix lives. Done items move to the log.
 
 10. **Water that ripples** and reflects the sky on the creeks and the English River.
 11. **Car paint that catches the sky**, and better wheels.
-12. **Rain on the windshield** in the in-car view, and rounder smoke and dust.
+12. **Rain on the windshield** in the in-car view, and rounder smoke and dust. (Windshield
+    done in iteration 8; engine smoke in iteration 20; the tire dust was already soft.)
 
 ### 5. Rendering
 
@@ -117,6 +118,7 @@ cheap to draw. Done:
 - ~~Ditch grass~~ (iteration 17, plan item 7).
 - ~~Things clipping through each other~~ (iteration 18, the owner's report): signs, and what
   the sweep after it found.
+- ~~Round engine smoke~~ (iteration 20, plan item 12).
 - ~~Fields to the horizon~~ (iteration 19, plan item 9): in part. The far ground is the same
   shader as the near, so it varies; the horizon's own chunks (`horizon_terrain.gd`, past the
   detailed tiles) are untouched.
@@ -879,3 +881,31 @@ the detailed tiles: 64 m between vertices and no shader detail) are as they were
 - **A first version** did the drift per pixel, four noise lookups at about 10 pixel-hashes.
   The benchmark read 7 against 8 fps in two runs of each. That's inside the noise as well,
   but it's why the drift moved to the vertices.
+
+### Iteration 20 (2026-12-01): engine smoke that's round
+
+**What was wrong:** a car beaten past 60% health smokes from under the hood, and the smoke
+was a stack of hard-edged flat gray squares (a plain quad with no texture). It showed in
+every view: from behind, from the side, from the front.
+
+**What changed** (`CarModel._make_smoke`):
+- **The soft round puff** the tire dust already used (`TireMarks._puff_texture`), with each
+  particle keeping its own size and color.
+- **A life:** in at once and out slowly, black at the hood and gray higher up, each puff
+  swelling about 5 times over its 1.8 s as it rises and slows, turning as it goes.
+- **More of them** (40 for 24), since each is softer.
+
+**Shown:** `build/gfx/it20-smoke/before-and-after.png`: the damaged Legend (`--damage=0.9`)
+from the front, from behind and from the side.
+
+**Cost:** 16 more particles (CPU particles, one draw call as before), only while the car
+is smoking.
+
+**Test:** `test_engine_smoke_is_soft_round_puffs`.
+
+**Tooling added in the same push:**
+- `gfx_loop.py capture --shots=a,b`: with `--like=<earlier>`, retakes only the shots whose
+  names contain one of those. A before and after of a couple of shots takes 16 seconds:
+  `capture <after> --like=<before> --shots=mile-5,in-car --routes=highway1 --conditions=summer`,
+  then `compare <before> <after>`.
+- `run_tests.gd` takes file names after `--`: `-- test_models test_routes`.
