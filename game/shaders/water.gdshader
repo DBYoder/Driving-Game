@@ -3,6 +3,7 @@
 // renderer's reflections and Fresnel do that); frozen over in winter.
 shader_type spatial;
 render_mode cull_disabled;
+global uniform float world_clock;  // seconds, as the built-in clock, but held still for pictures (Main: --still)
 
 uniform vec3 water : source_color = vec3(0.27, 0.31, 0.26);  // muddy, like the English River
 uniform vec3 ice : source_color = vec3(0.80, 0.84, 0.88);
@@ -37,7 +38,7 @@ void vertex() {
 
 void fragment() {
 	vec2 p = world_pos.xz;
-	float t = TIME * 0.3;
+	float t = world_clock * 0.3;
 	float e = 0.2;
 	float h = ripples(p, t);
 	vec3 bump = normalize(vec3((h - ripples(p + vec2(e, 0.0), t)) / e * 0.12, 1.0, (h - ripples(p + vec2(0.0, e), t)) / e * 0.12));

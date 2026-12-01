@@ -20,6 +20,7 @@ var sky: ShaderMaterial
 var condition: Condition
 var gust := 0.0  ## side pressure right now, N/m² (QA and the HUD can read it)
 var flashes := 0
+var still := false  ## pictures that come out the same: no falling rain or snow, no lightning or gusts (Main: --still)
 var _rain: CPUParticles3D
 var _snow: CPUParticles3D
 var _rng := RandomNumberGenerator.new()  ## lightning and the rain's hiss: different every time
@@ -51,7 +52,10 @@ func setup(c: Car, cam: Camera3D, environment: Environment, sky_material: Shader
 	camera = cam
 	env = environment
 	sky = sky_material
-	_rng.randomize()
+	if still:
+		_rng.seed = 1
+	else:
+		_rng.randomize()
 	_gust_rng.seed = seed_value * 104729 + 7
 	_rain = _particles(900, 0.75, Vector3(26, 1, 26), Vector2(0.025, 0.8), Color(0.72, 0.78, 0.84, 0.35), true)
 	_snow = _particles(1400, 5.0, Vector3(32, 1, 32), Vector2(0.09, 0.09), Color(0.97, 0.98, 1.0, 0.95), false)
@@ -69,10 +73,10 @@ func apply(c: Condition) -> void:
 	condition = c
 	base_ambient = c.ambient_energy
 	_base_sky = c.sky_top
-	_rain.emitting = c.rain > 0.0
-	_rain.visible = c.rain > 0.0
-	_snow.emitting = c.snowfall > 0.0
-	_snow.visible = c.snowfall > 0.0
+	_rain.emitting = c.rain > 0.0 and not still
+	_rain.visible = c.rain > 0.0 and not still
+	_snow.emitting = c.snowfall > 0.0 and not still
+	_snow.visible = c.snowfall > 0.0 and not still
 	gust = 0.0
 	_gust_t = -1.0
 	_flash = -1.0
@@ -163,7 +167,7 @@ func _process(delta: float) -> void:
 	var drift := Vector3(condition.wind_gusts * 0.004 + gust * 0.01, 0, 0)
 	_snow.gravity = drift
 	_snow.global_position = camera.global_position + (ahead * 3.0 if car else Vector3.ZERO) + Vector3.UP * 10.0
-	if condition.lightning:
+	if condition.lightning and not still:
 		_lightning(delta)
 	_fill_audio()
 
@@ -192,7 +196,7 @@ func _lightning(delta: float) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if condition == null or car == null or condition.wind_gusts <= 0.0:
+	if condition == null or car == null or condition.wind_gusts <= 0.0 or still:
 		gust = 0.0
 		return
 	_next_gust -= delta

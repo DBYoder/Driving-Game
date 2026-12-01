@@ -46,6 +46,11 @@ extends Node3D
 ##   --time=<frames>      with --gallery: after each picture, time that many frames of it held
 ##                        still (a steadier way to compare two shaders than --benchmark)
 ##   --screenshot=<path>  let the car settle, save a PNG, exit
+##   --still              hold the world still for pictures: the corn's sway and the water's
+##                        ripples stopped, no falling rain or snow, lightning or gusts, no dust or
+##                        smoke, the camera where it's going, the night's lamps picked from
+##                        there; with --gallery, the same code
+##                        takes the same pictures (to within a few pixels)
 ##   --gallery=<json>     take a list of pictures from anywhere along the route (written
 ##                        by tools/gfx_loop.py: see _gallery), save PNGs, exit
 
@@ -101,6 +106,8 @@ var menus: Menus
 var touch_pad: TouchPad  ## the on-screen wheel and pedals (when Touch says so)
 var _driver: Object
 var _demo: Autopilot  ## drives the title screen's car
+var _still := false  ## --still: pictures that come out the same every time
+var _clock := 0.0
 var _demo_wait := 0.0
 var _practice := false  ## the garage was opened for a practice run
 var _pending_run := {}  ## the run on its way to the leaderboard
@@ -120,6 +127,7 @@ static var _challenge_day := ""
 
 func _ready() -> void:
 	var args := _parse_args()
+	_still = args.has("still")
 	var shooting := args.has("screenshot") or args.has("gallery")  # (pictures: the defaults, a fixed seed)
 	var testing_args := args.has("qa-drive") or args.has("qa-stress") or args.has("qa-drift") \
 		or args.has("qa-cops") or args.has("qa-deer") or args.has("qa-menus") or args.has("smoke-test") \
@@ -261,6 +269,7 @@ func _ready() -> void:
 	camera.setup(car)
 
 	weather = Weather.new()
+	weather.still = _still
 	add_child(weather)
 	weather.setup(car, camera, environment, sky_material, _seed)
 	radio = Radio.new()
@@ -411,6 +420,14 @@ func _pick_driver(args: Dictionary) -> DriftDriver:
 		_driver = PlayerDriver.new()
 	car.driver = _driver
 	return drift
+
+
+## The clock the corn and the water move by (the world_clock shader global, as TIME but
+## held still with --still), wrapped the way TIME rolls over.
+func _process(delta: float) -> void:
+	if not _still:
+		_clock = fposmod(_clock + delta, 3600.0)
+		RenderingServer.global_shader_parameter_set("world_clock", _clock)
 
 
 func _physics_process(delta: float) -> void:
@@ -966,12 +983,24 @@ func _gallery(path: String, time_frames := 0) -> void:
 		camera.snap()
 		for i in 30:  # (the car settles; the props, corn and near scenery catch up)
 			await get_tree().physics_frame
+		if _still:
+			camera.snap()  # (where it's following to, not where frame-timed easing has got it)
+			camera.set_process(false)
+			# The car's dust, the corn's leaves: kicked up at random and moved by the frames'
+			# own time, so cleared (and the weather's falling: Weather.still).
+			for p: Node in find_children("*", "CPUParticles3D", true, false):
+				(p as CPUParticles3D).emitting = false
+				(p as CPUParticles3D).visible = false
 		if shot.has("eye"):
 			camera.set_process(false)  # (held where it's put)
 			var eye := _over_ground(shot.eye, float(shot.get("eye_up", 2.0)))
 			var look := _over_ground(shot.look, float(shot.get("look_up", 0.0)))
 			camera.global_transform = Transform3D(Basis.IDENTITY, eye).looking_at(look, Vector3.UP)
 			camera.fov = float(shot.get("fov", 60.0))
+		if _still:
+			night_lamps.set_process(false)
+			if night_lamps.lit:
+				night_lamps.pick(camera.global_position)  # (from here: not wherever its timer last fell)
 		for i in 4:
 			await RenderingServer.frame_post_draw
 		var file := out.path_join(String(shot.get("name", "shot")) + ".png")

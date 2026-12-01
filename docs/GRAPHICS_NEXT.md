@@ -97,11 +97,10 @@ python -m pytest tools/tests server/tests -q
   resolve class"). A `PackedInt32Array` stored in a Dictionary and appended to through
   `dict[key].append` is appended to a copy: use an `Array`. Compare float box sizes with a
   tolerance (a `0.03` box reads back as `0.0299999`). Free nodes a test creates.
-- **Pictures aren't pixel-repeatable.** The corn and the wind move with real time, so two
-  renders of the same code differ in 40–80% of a picture's pixels by a little. To prove a
-  change did nothing: render the old code twice and the new code twice, mask every pixel that
-  differs within either pair (dilate by 2), and count what differs between old and new
-  outside the mask. See item E2 to fix this properly.
+- **Pictures are repeatable with `--still`** (`gfx_loop.py capture --still`): take the before and
+  the after both still and `compare` counts the pixels the change touched. Without it the corn and
+  the wind move with real time and two renders of the same code differ in 40–80% of their pixels
+  by a little.
 - **Shaders:** `fwidth()` (so `g_pixel()`) must not be called inside a non-uniform branch; take
   `px` once at the top and pass it down. Anything that's weighted by a mix factor that is
   exactly 0 over most of the ground should be inside `if (weight > 0.0)`. Per-vertex
@@ -329,7 +328,13 @@ flat; add a hip (four planes meeting) and a round (a cylinder) fit, store `"roof
 
 ### E. Tooling and housekeeping
 
-**E1. Gallery picture determinism.** *M.* A `--still` flag for `--gallery` that stops the wind
+**E1. Gallery picture determinism.** *M.* **Done, nearly:** `--still` (the game's and `gfx_loop.py
+capture --still`) holds the corn's sway and the water's ripples (both move by the `world_clock`
+shader global now, which `Main` advances, not `TIME`), drops falling rain and snow, lightning, gusts,
+dust and smoke, snaps the camera to where it's going and picks the night's lamps from there. Two
+renders of the same code: most shots identical or within a few pixels off by 1; the chase view at
+mile 5 within 0.1% (the car's lamps at night). `compare` reports the pixels changed. Not done: golden
+images committed for a test (megabytes, and they'd break with the software renderer's own version). A `--still` flag for `--gallery` that stops the wind
 sway and fixes every random seed (corn, particles, clouds), so two renders of the same code are
 identical. Then a test can compare a set of pictures against committed pictures (golden
 images), and "did this change anything else?" becomes exact. Start in `main.gd` `_gallery`.

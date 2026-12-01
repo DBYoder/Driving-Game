@@ -133,3 +133,22 @@ func test_bare_crowns_let_the_sky_through_at_their_edges() -> void:
 	check(code.contains("if (twiggy > 0.0) {") and code.contains("+ behind * 0.75 * thin"), "only on bare crowns: summer's leaves pay nothing")
 	check(not code.contains("discard"), "no alpha test")
 	scenery.free()
+
+
+func test_pictures_can_be_held_still() -> void:
+	# For a before and after that differ only where the change did (--still): everything that
+	# moves by the clock moves by world_clock, which Main holds still; no shader uses TIME.
+	check(ProjectSettings.has_setting("shader_globals/world_clock"), "the world_clock shader global")
+	var moving := 0
+	for file: String in DirAccess.get_files_at("res://shaders"):
+		if file.ends_with(".gdshader") or file.ends_with(".gdshaderinc"):
+			var code := FileAccess.get_file_as_string("res://shaders/" + file)
+			check(not code.contains("TIME"), "%s moves by world_clock, not TIME" % file)
+			moving += int(code.contains("world_clock"))
+	check(moving >= 2, "the corn and the water move by it (%d)" % moving)
+	var w := Weather.new()
+	w.still = true
+	w.setup(null, null, null, null)
+	w.apply(Condition.preset("storm"))
+	check(not w._rain.visible and not w._rain.emitting, "no falling rain in a still picture")
+	w.free()
