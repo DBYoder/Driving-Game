@@ -99,3 +99,7 @@ lamp_glow={
 "type": "float",
 "value": 0.0
 }
+world_clock={
+"type": "float",
+"value": 0.0
+}

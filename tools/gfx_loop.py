@@ -5,7 +5,7 @@ docs/GRAPHICS.md keeps the plan and the log.
     python tools/gfx_loop.py audit [--route=highway1]
     python tools/gfx_loop.py capture <label> [--routes=highway1,highway22] [--conditions=summer]
                                      [--sets=tour,pinned,worst] [--worst=12] [--like=<label>]
-                                     [--shots=<name>,<name>] [--godot=<path>]
+                                     [--shots=<name>,<name>] [--still] [--godot=<path>]
     python tools/gfx_loop.py compare <before> <after>
 
 audit     Every baked building held up against how real ones are built, and against the
@@ -21,7 +21,10 @@ capture   The same pictures every run: a tour of each route and pinned views of 
           --shots=a,b keeps only the shots whose names contain one of those (a name is
           like tour-mile-5-corn or pinned-house-strip-75m): with --like, a quick before and
           after of just those, in a minute: capture <after> --like=<before> --shots=mile-5
-          then compare <before> <after>.
+          then compare <before> <after>. --still holds the world still (the game's --still:
+          no sway, ripples, falling rain or snow, gusts or dust; the camera where it's
+          going): the same code takes the same pictures to within a few pixels, so a
+          before and after both taken --still differ only where the change did.
 compare   Two captures side by side, the most changed first: build/gfx/<before>-vs-<after>/
           (one image per shot that's in both, and a sheet of the most changed).
 """
@@ -162,7 +165,7 @@ def only_named(shots: list[dict], terms: list[str] | None) -> list[dict]:
 
 
 def capture(label: str, routes: list[str], conditions: list[str], sets: list[str], worst: int, godot: str,
-            like: str | None = None, only: list[str] | None = None) -> Path:
+            like: str | None = None, only: list[str] | None = None, still: bool = False) -> Path:
     """`like`: retake exactly the shots of an earlier capture (the same cameras: a before
     and after of everything it looked at, its worst buildings then included)."""
     run = OUT / label
@@ -187,7 +190,7 @@ def capture(label: str, routes: list[str], conditions: list[str], sets: list[str
             cmd = ["xvfb-run", "-a", "-s", "-screen 0 1280x720x24", godot, "--path", str(GAME),
                    "--rendering-driver", "opengl3", "--resolution", "1280x720", "--",
                    f"--gallery={spec}", f"--route={route}", f"--condition={cond}", "--car=legend",
-                   "--no-deer", "--no-cops", "--no-traffic"]
+                   "--no-deer", "--no-cops", "--no-traffic"] + (["--still"] if still else [])
             print(f"{route} {cond}: {len(shots)} shots...", flush=True)
             done = subprocess.run(cmd, capture_output=True, text=True, timeout=60 * 20)
             saved = [ln for ln in done.stdout.splitlines() if ln.startswith("gallery ")]
@@ -240,6 +243,17 @@ def difference(a: Path, b: Path) -> float:
     return float(np.abs(x - y).mean())
 
 
+def changed_pixels(a: Path, b: Path, threshold: int = 2) -> int:
+    """How many pixels differ by more than `threshold` (0-255, in any channel), at full size:
+    between two --still captures, the pixels the change touched."""
+    with Image.open(a) as ia, Image.open(b) as ib:
+        x = np.asarray(ia.convert("RGB"), int)
+        y = np.asarray(ib.convert("RGB"), int)
+    if x.shape != y.shape:
+        return x.shape[0] * x.shape[1]
+    return int((np.abs(x - y).max(axis=2) > threshold).sum())
+
+
 def compare(before: str, after: str) -> Path:
     a, b = OUT / before, OUT / after
     out = OUT / f"{before}-vs-{after}"
@@ -248,11 +262,11 @@ def compare(before: str, after: str) -> Path:
     for pa in sorted(a.glob("*/*/*.png")):
         pb = b / pa.relative_to(a)
         if pb.exists():
-            pairs.append((difference(pa, pb), pa, pb))
+            pairs.append((difference(pa, pb), pa, pb, changed_pixels(pa, pb)))
     pairs.sort(key=lambda t: -t[0])
     font = _font(18)
     sides = []
-    for diff, pa, pb in pairs:
+    for diff, pa, pb, pixels in pairs:
         rel = pa.relative_to(a)
         name = "__".join(rel.with_suffix("").parts)
         with Image.open(pa) as ia, Image.open(pb) as ib:
@@ -261,16 +275,16 @@ def compare(before: str, after: str) -> Path:
             both.paste(ia.convert("RGB"), (0, 30))
             both.paste(ib.convert("RGB"), (w + 8, 30))
         d = ImageDraw.Draw(both)
-        d.text((6, 5), f"{before}  ({name}, changed {diff:.1f})", fill=(240, 240, 240), font=font)
+        d.text((6, 5), f"{before}  ({name}, changed {diff:.1f}, {pixels} pixels)", fill=(240, 240, 240), font=font)
         d.text((w + 14, 5), after, fill=(240, 240, 240), font=font)
         path = out / f"{name}.png"
         both.save(path)
-        sides.append((diff, path, name))
+        sides.append((diff, path, name, pixels))
     if sides:
-        sheet([p for _, p, _ in sides[:24]], out / "most-changed.png", f"{before} vs {after}: the most changed",
-              cols=2, captions=[f"{n} ({d:.1f})" for d, _, n in sides[:24]])
-    (out / "changes.json").write_text(json.dumps([{"shot": n, "changed": round(d, 2)} for d, _, n in sides], indent=1))
-    print(f"{len(sides)} shots in both; most changed: " + ", ".join(f"{n} {d:.1f}" for d, _, n in sides[:5]))
+        sheet([p for _, p, _, _ in sides[:24]], out / "most-changed.png", f"{before} vs {after}: the most changed",
+              cols=2, captions=[f"{n} ({d:.1f}, {px} px)" for d, _, n, px in sides[:24]])
+    (out / "changes.json").write_text(json.dumps([{"shot": n, "changed": round(d, 2), "pixels": px} for d, _, n, px in sides], indent=1))
+    print(f"{len(sides)} shots in both; most changed: " + ", ".join(f"{n} {d:.1f} ({px} px)" for d, _, n, px in sides[:5]))
     print(f"-> {out}")
     return out
 
@@ -308,7 +322,7 @@ def main(argv: list[str]) -> None:
         capture(positional[0], (_opt(rest, "routes") or ",".join(ROUTES)).split(","),
                 (_opt(rest, "conditions") or "summer").split(","), (_opt(rest, "sets") or "tour,pinned,worst").split(","),
                 int(_opt(rest, "worst", "12")), godot_binary(_opt(rest, "godot")), _opt(rest, "like"),
-                _opt(rest, "shots").split(",") if _opt(rest, "shots") else None)
+                _opt(rest, "shots").split(",") if _opt(rest, "shots") else None, "--still" in rest)
     else:
         positional = [a for a in rest if not a.startswith("--")]
         if len(positional) != 2:

@@ -78,6 +78,7 @@ var lightning := false
 
 # Traffic and deer
 var deer_rate := 1.0
+var deer_coat := Deer.SUMMER_COAT  ## gray-brown from the fall on
 var same_direction := {"buggy": 0.0, "tractor": 0.3, "car": 0.7}  ## mix after the buggies
 var oncoming := {"semi": 0.2, "pickup": 0.3, "car": 0.5}
 
@@ -118,6 +119,7 @@ static func preset(condition_id: String) -> Condition:
 			c.leaf = Color(0.72, 0.42, 0.16)
 			c.fall = 1.0
 			c.deer_rate = 1.6
+			c.deer_coat = Deer.WINTER_COAT
 			c.same_direction = {"buggy": 0.0, "combine": 0.3, "tractor": 0.2, "grain_truck": 0.2, "car": 0.3}
 			c.oncoming = {"grain_truck": 0.3, "semi": 0.15, "pickup": 0.25, "car": 0.3}
 		"night":
@@ -198,6 +200,7 @@ static func preset(condition_id: String) -> Condition:
 			c.verge = Color(0.90, 0.91, 0.92)
 			c.stubble = Color(0.80, 0.80, 0.78)
 			c.harvested = 1.0
+			c.deer_coat = Deer.WINTER_COAT
 			c.road_verge = Color(0.88, 0.89, 0.91)
 			c.gravel = Color(0.76, 0.75, 0.73)
 			c.asphalt = Color(0.25, 0.25, 0.27)

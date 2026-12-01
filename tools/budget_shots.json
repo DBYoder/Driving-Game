@@ -1,0 +1,14 @@
+{
+ "_about": "CI's draw-call and triangle budget (.github/workflows/ci.yml): the game's --gallery with --budget-draw-calls and --budget-triangles averages these places on Highway 1, behind the car by day, and fails over budget. Fixed places, so any machine measures the same frames (the benchmark's are wherever it had got to). No pictures saved.",
+ "out": "",
+ "shots": [
+  {"name": "kalona-start", "station": 185, "view": 0},
+  {"name": "leaving-kalona", "station": 600, "view": 0},
+  {"name": "kalona-edge", "station": 1200, "view": 0},
+  {"name": "farmsteads", "station": 3800, "view": 0},
+  {"name": "kalona-cheese", "station": 6240, "view": 0},
+  {"name": "gravel-crossroad", "station": 9420, "view": 0},
+  {"name": "creek-bridge", "station": 15978, "view": 0},
+  {"name": "iowa-city", "station": 24300, "view": 0}
+ ]
+}

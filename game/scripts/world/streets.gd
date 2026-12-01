@@ -10,7 +10,13 @@ extends RefCounted
 ## the edge of IA 1's pavement.
 ##
 ## Mesh attributes: UV.x = meters from the street's middle (negative = left), UV.y =
-## meters along it, UV2.x = kind (0 paved, 1 gravel, 2 lane), UV2.y = its half width.
+## meters along it, UV2.x = kind (0 paved, 1 gravel, 2 lane; 0.25 a paved street in town,
+## with a concrete gutter; 3 a sidewalk), UV2.y = its half width.
+##
+## A paved street in town has a sidewalk along each side past a strip of grass, laid on the
+## ground in the same surface as the street, stopping short of other streets and driveways,
+## buildings and IA 1: where, the bake works out (RouteData.walks, tools/bake_lidar.py
+## sidewalks), so building a cell as it streams in does nothing but lay them.
 
 const CELL := 256.0
 const CELL_HALF_DIAGONAL := 181.0
@@ -18,19 +24,28 @@ const KINDS := ["paved", "gravel", "lane"]
 const SKIRT_OUT := 3.0  ## the skirt reaches this far past the edge...
 const SKIRT_DROP := 1.4  ## ...and this far down
 const IA1_EDGE := 4.3  ## where a street meeting IA 1 starts (IA 1's pavement is 4.26 m)
+const PARKWAY := 2.0  ## m of grass between a town street's edge and its sidewalk...
+const WALK := 1.5  ## ...the sidewalk this wide...
+const WALK_UP := 0.06  ## ...just over the ground...
+const WALK_EVERY := 2  ## ...with a row every this many of the street's points (they're 3 m apart)
+const CURBED := 0.25
+const SIDEWALK := 3.0
 
 var route: RouteData
 var streets: Array = []  ## Dictionaries: name, kind, half_width, joins, points (5 floats each)
 var cells: Array[Vector2i] = []
 var _runs := {}  ## cell -> [[street index, first point, last point], ...]
+var _boxes := {}  ## cell -> a Rect2 per run (as _runs), its points and its half width round them
 var _reach := 0.0  ## the widest street's half width: how far one reaches over a cell's border
 var _along: Array[PackedFloat32Array] = []  ## per street: meters along it at each point
+var _in_town: Array[bool] = []  ## per street: paved, in a town (curbs and sidewalks: RouteData.walks)
 
 
 func _init(r: RouteData) -> void:
 	route = r
 	streets = r.streets
 	for s in streets.size():
+		_in_town.append(r.walks.has(s))
 		_reach = maxf(_reach, float(streets[s].half_width))
 		var flat: PackedFloat32Array = streets[s].points
 		var n := flat.size() / 5
@@ -48,6 +63,14 @@ func _init(r: RouteData) -> void:
 				cell = c
 	for c: Vector2i in _runs:
 		cells.append(c)
+		var boxes: Array[Rect2] = []
+		for run: Array in _runs[c]:
+			var flat: PackedFloat32Array = streets[run[0]].points
+			var box := Rect2(flat[run[1] * 5], flat[run[1] * 5 + 4], 0.0, 0.0)
+			for i in range(run[1] + 1, run[2] + 1):
+				box = box.expand(Vector2(flat[i * 5], flat[i * 5 + 4]))
+			boxes.append(box.grow(float(streets[run[0]].half_width)))
+		_boxes[c] = boxes
 
 
 func cell_count() -> int:
@@ -71,6 +94,8 @@ func build_cell(i: int) -> ArrayMesh:
 			var street: Dictionary = streets[run[0]]
 			if street.kind in group:
 				_add_ribbon(run[0], run[1], run[2], verts, uvs, uv2s, indices)
+				if _in_town[run[0]]:
+					_add_walks(run[0], run[1], run[2], verts, uvs, uv2s, indices)
 		if indices.is_empty():
 			continue
 		var arrays := []
@@ -116,7 +141,12 @@ func street_at(x: float, z: float) -> Dictionary:
 func _street_in_cell(c: Vector2i, x: float, z: float) -> Dictionary:
 	if not _runs.has(c):
 		return {}
-	for run: Array in _runs[c]:
+	var at := Vector2(x, z)
+	var boxes: Array[Rect2] = _boxes[c]
+	for r in boxes.size():
+		if not boxes[r].has_point(at):
+			continue  # (nowhere near this run)
+		var run: Array = _runs[c][r]
 		var street: Dictionary = streets[run[0]]
 		var flat: PackedFloat32Array = street.points
 		for i in range(run[1], run[2]):
@@ -144,7 +174,7 @@ func _add_ribbon(index: int, i0: int, i1: int, verts: PackedVector3Array, uvs: P
 	var flat: PackedFloat32Array = street.points
 	var n := flat.size() / 5
 	var hw: float = street.half_width
-	var kind := float(KINDS.find(street.kind))
+	var kind := CURBED if _in_town[index] else float(KINDS.find(street.kind))
 	var offsets := PackedFloat32Array([-hw - SKIRT_OUT, -hw, 0.0, hw, hw + SKIRT_OUT])
 	var cols := offsets.size()
 	var first := verts.size()
@@ -170,6 +200,50 @@ func _add_ribbon(index: int, i0: int, i1: int, verts: PackedVector3Array, uvs: P
 			var a := first + row * cols + k
 			var b := a + cols
 			indices.append_array([a, b + 1, a + 1, a, b, b + 1])
+
+
+## A town street's sidewalks, both sides, over its points i0 to i1: a strip WALK wide,
+## PARKWAY past its edge, on the ground, a row every WALK_EVERY points (and at the run's
+## ends, so the next run's meet them), where the bake found room (RouteData.walks).
+func _add_walks(index: int, i0: int, i1: int, verts: PackedVector3Array, uvs: PackedVector2Array,
+		uv2s: PackedVector2Array, indices: PackedInt32Array) -> void:
+	var street: Dictionary = streets[index]
+	var flat: PackedFloat32Array = street.points
+	var n := flat.size() / 5
+	var hw: float = street.half_width
+	var rows: Array[int] = []
+	for i in range(i0, i1 + 1):
+		if i == i0 or i == i1 or i % WALK_EVERY == 0:
+			rows.append(i)
+	var room: Array = route.walks[index]
+	for side: float in [-1.0, 1.0]:
+		var flags: String = room[0 if side < 0.0 else 1]
+		var prev := -1  # the vertex index of the last good row's inner edge
+		for i in rows:
+			var p := _point(flat, i)
+			var fwd := (_point(flat, mini(i + 1, n - 1)) - _point(flat, maxi(i - 1, 0)))
+			fwd = Vector3(fwd.x, 0.0, fwd.z).normalized()
+			var right := Vector3(-fwd.z, 0.0, fwd.x) * side
+			var inner := p + right * (hw + PARKWAY)
+			var outer := inner + right * WALK
+			var hi := route.terrain.height_at(inner.x, inner.z)
+			var ho := route.terrain.height_at(outer.x, outer.z)
+			if flags[i] != "1" or is_nan(hi) or is_nan(ho):
+				prev = -1
+				continue
+			var first := verts.size()
+			verts.append(Vector3(inner.x, hi + WALK_UP, inner.z))
+			verts.append(Vector3(outer.x, ho + WALK_UP, outer.z))
+			for edge: float in [-WALK / 2.0, WALK / 2.0]:
+				uvs.append(Vector2(edge * side, _along[index][i]))
+				uv2s.append(Vector2(SIDEWALK, WALK / 2.0))
+			if prev >= 0:
+				# (wound like the street's, its front face up: flipped on the left side)
+				if side > 0.0:
+					indices.append_array([prev, first + 1, prev + 1, prev, first, first + 1])
+				else:
+					indices.append_array([prev, prev + 1, first + 1, prev, first + 1, first])
+			prev = first
 
 
 func _point(flat: PackedFloat32Array, i: int) -> Vector3:

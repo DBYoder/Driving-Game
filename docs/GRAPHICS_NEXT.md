@@ -1,7 +1,8 @@
 # Graphics: the work list for the next session
 
 Written at the end of iteration 21 (2026-12-01), to be handed to another model or person
-and read cold. **`docs/GRAPHICS.md`** is the history (the plan, the loop, a log of every
+and read cold. **Done since:** A1 (iteration 22), B1 and B2 (iteration 23), B3 (24), B4 (25), B5 (26), B6's silos (27), B7 (28), B8 (29); B9 and B11 looked at, nothing to fix (30); B13 partly (30); B10's sidewalks (31); B6's co-ops (32); B5's foundations (33); each item says so
+where it stands. **`docs/GRAPHICS.md`** is the history (the plan, the loop, a log of every
 iteration and why). This is what's left, in the order to do it, with enough to start each
 item without asking. Where an item needs the owner to decide, it says so: ask, don't guess.
 
@@ -96,11 +97,10 @@ python -m pytest tools/tests server/tests -q
   resolve class"). A `PackedInt32Array` stored in a Dictionary and appended to through
   `dict[key].append` is appended to a copy: use an `Array`. Compare float box sizes with a
   tolerance (a `0.03` box reads back as `0.0299999`). Free nodes a test creates.
-- **Pictures aren't pixel-repeatable.** The corn and the wind move with real time, so two
-  renders of the same code differ in 40–80% of a picture's pixels by a little. To prove a
-  change did nothing: render the old code twice and the new code twice, mask every pixel that
-  differs within either pair (dilate by 2), and count what differs between old and new
-  outside the mask. See item E2 to fix this properly.
+- **Pictures are repeatable with `--still`** (`gfx_loop.py capture --still`): take the before and
+  the after both still and `compare` counts the pixels the change touched. Without it the corn and
+  the wind move with real time and two renders of the same code differ in 40–80% of their pixels
+  by a little.
 - **Shaders:** `fwidth()` (so `g_pixel()`) must not be called inside a non-uniform branch; take
   `px` once at the top and pass it down. Anything that's weighted by a mix factor that is
   exactly 0 over most of the ground should be inside `if (weight > 0.0)`. Per-vertex
@@ -116,10 +116,10 @@ python -m pytest tools/tests server/tests -q
 - **Re-baking building data** (never edit `structures.json` by hand): `python
   tools/bake_lidar.py --tidy --route=highway1`, then `--yards --route=highway1`, and the same
   for `highway22`. That's offline. Re-reading the lidar itself downloads about 1.5 GB (item D1).
-- **Performance budget** (the benchmark's draw calls and triangles per frame, at the start of
-  the drive): High 406 draw calls and 460k triangles when last measured, at iteration 20; Medium
-  about 315 and 281k and Low about 250 and 135k when measured at iteration 3, so measure them
-  again before you rely on them. A new `MeshInstance3D` or a new kind of scenery is a draw call:
+- **Performance budget** (the benchmark's draw calls and triangles a frame, averaged over its
+  drive, measured at iterations 28 to 31): Low 251-259 and 134-139k, Medium 323-331 and 287-310k,
+  High 461-490 and 505-522k. CI fails a change that takes Low over 290 or 160k, or High over 540 or
+  600k (E3). A new `MeshInstance3D` or a new kind of scenery is a draw call:
   be sparing.
 
 ## 3. The list
@@ -130,7 +130,8 @@ leave **D** until the owner has said yes to a big download.
 
 ### A. Verify first
 
-**A1. Look at all five conditions.** *S.*
+**A1. Look at all five conditions.** *S.* **Done (iteration 22):** nothing worse; rain at the
+lens fixed; bare winter trees added as B13.
 - Harvest and winter were last captured at iteration 11, and storm and night at iteration 14
   (most iterations since only photographed summer). Many shader changes since then touch every
   condition (the terrain's field tone and drift, the
@@ -159,7 +160,8 @@ leave **D** until the owner has said yes to a big download.
 
 ### B. Things that look wrong or plain (seen in captures)
 
-**B1. Semi trucks.** *M.*
+**B1. Semi trucks.** *M.* **Done (iteration 23),** with every vehicle's lamps put on its model.
+The semi came to 2.8x its triangles (1,572), not 2x: still one draw call, 0.2% of a High frame.
 - Seen in a lineup render of every traffic model (iteration 21's session): the cab is a small
   stack of boxes with a dark box on top that reads as a floating hat; the trailer is one plain
   white slab with a gap to the cab, nothing coupling them, no panel lines, rear doors, side
@@ -176,10 +178,10 @@ leave **D** until the owner has said yes to a big download.
   still pass (`test_buggies`, `test_polish`, `test_models`); a test checks the trailer and cab
   are joined (their boxes touch or overlap through the coupling).
 
-**B2. Grain truck.** *S–M.* Same cab as the semi (so it gets B1's), and a plain red box for its
+**B2. Grain truck.** *S–M.* **Done (iteration 23).** Same cab as the semi (so it gets B1's), and a plain red box for its
 bed. A real one has a hoist, a tailgate, sloped front, ribs, a tarp roll. `_grain_truck` (~202).
 
-**B3. The deer.** *S to look, M to fix.* I haven't looked at it up close. It's boxes
+**B3. The deer.** *S to look, M to fix.* **Done (iteration 24).** I haven't looked at it up close. It's boxes
 (`game/scripts/hazards/deer.gd` `_body_mesh`, `_make_animal`). The capture turns deer off
 (`--no-deer`), so look at one in the game (`godot --path game -- --qa-deer --no-traffic` makes
 a herd cross), or build a lineup scene, as I did for the traffic: a `Node3D` script that puts
@@ -187,7 +189,7 @@ each `TrafficModels.build(kind, rng)` mesh in a row under a light and a camera, 
 and quits, about 40 lines, run with `xvfb-run`. Judge it: antlers on bucks? legs and a tail? a white
 rump? color by season (winter coat is grayer)? Fix what's weak.
 
-**B4. Muddy creek banks.** *M.*
+**B4. Muddy creek banks.** *M.* **Done (iteration 25).**
 - Why: it was left out of iteration 7. Where a creek meets the ground the grass runs right
   to the water. A real bank has a strip of bare, dark mud, and often a tangle of weeds.
 - Where: the terrain mesh's `UV2.y` is free (`terrain_tiles.gd` `build_mesh` sets it to 0);
@@ -203,11 +205,12 @@ rump? color by season (winter coat is grayer)? Fix what's weak.
 - Done when: the `tour-creek-bridge` shot shows banks; winter shows them frozen or snowy; the
   Python and Godot tests pass; a pinned shot is added.
 
-**B5. Windows that stretch on long walls, and plain house fronts.** *L.*
+**B5. Windows that stretch on long walls, and plain house fronts.** *L.* **Done (iteration 26)**,
+the windows; the foundation line in iteration 33; a porch on more sides is still open.
 - Why: the house model's windows are fixed fractions along the wall (`scenery_meshes.gd`
   `_house`, x at -0.34, -0.1, 0.12 and 0.34 of its length), so a 30 m house has 4 m-wide windows and a
   9 m one has narrow ones. Houses also lack a porch on most sides, and any foundation line.
-  (Plan item 3's unfinished half; the siding is done.)
+  (The siding was iteration 10.)
 - Do: draw windows in the shader by the meter, the way the siding is (see `siding_shade` and
   the `siding` varying: meters along and up the wall): a repeating pattern of windows every
   ~3 m along the wall, 1.0 x 1.3 m, dark glass with a lighter frame, skipped near the door
@@ -219,7 +222,8 @@ rump? color by season (winter coat is grayer)? Fix what's weak.
 - Done when: a 30 m house and a 9 m house both have evenly spaced, real-sized windows; the
   contact sheets at night still show lit windows.
 
-**B6. Silos and the co-ops.** *M–L.* Plan item 4's unfinished half. Silos are round bins with
+**B6. Silos and the co-ops.** *M–L.* **Done (iterations 27 and 32);** the co-ops' catwalks and spouts
+still open. Silos were round bins with
 a cone roof like every bin (the iteration 13 corrugation is on all of them). A farm silo is a
 tall, narrow concrete-stave tower (horizontal hoops every 0.5 m, a dome), and a co-op is a
 group of tall steel bins with a leg (a tall box), catwalks and a headhouse
@@ -229,38 +233,51 @@ kind (a model; add it to `Scenery.KINDS`, which is one more multimesh per block:
 calls) or, cheaper, pick the dome and the stave siding in the shader by the bin's proportions
 (height over width above about 3 means a silo), no new kind.
 
-**B7. Quonset huts.** *M.* Round-roofed sheds. Pick some low machine sheds by rule (like
+**B7. Quonset huts.** *M.* **Done (iterations 28 and 34):** a model of their own since 34, so the other
+sheds cost what they did. Round-roofed sheds. Pick some low machine sheds by rule (like
 `Scenery.hipped` picks hips: kind, size, a hash of the position), draw the roof as a half
 cylinder: in `scenery.gdshader`'s `vertex()` the roof's vertices are already moved by
 `y = ...` per kind of roof (the steel-barn gable is a good example: it straightens the
 gambrel); for a quonset, bend the gable roof's profile into an arc. Flag it on the instance's
 eaves value (it uses +2/+4 for lean-tos, +8 hip, +16 plain gable: use +32). Pin it.
 
-**B8. Tree crown shapes.** *S.* Plan item 6's unfinished half: every broadleaf is the same
+**B8. Tree crown shapes.** *S.* **Done (iteration 29).** Every broadleaf was the same
 rounded crown; the shader varies width and height by a hash (`scenery.gdshader`, the leaves
 branch of `vertex()`). Add a columnar shape for about 10% (narrow to 0.5 and tall to 1.3) and a
 broad, flat-topped one for about 10%; they must still never be wider than the crown the bake
 keeps clear of buildings (`tools/buildings.py` `tree_room`, `CROWN_SPREAD`: a crown is only
 ever *narrowed*, never widened).
 
-**B9. The horizon's own ground.** *S to look, M to fix.* Past the detailed tiles the ground is
+**B9. The horizon's own ground.** *S to look, M to fix.* **Looked at (iteration 30): no seam.** Past the detailed tiles the ground is
 `horizon_terrain.gd`: 64 m between vertices, no shader detail. Iteration 19 varied the near
 fields but left this alone. Look at the long views (`tour-mile-7-drone`, `tour-mile-9-long-view`)
 for a visible seam where the detailed ground gives way to the coarse; if there is one, give the
 coarse chunks the same tone and drift (it's one more `drift` read: `terrain.gdshader`'s vertex
 function) or blend toward the haze sooner.
 
-**B10. The towns.** *M.* I never looked at Kalona's or Iowa City's streets up close. Walk them:
+**B10. The towns.** *M.* **Sidewalks and curbs done (iteration 31), the side streets' lights
+(iteration 34);** parked cars, mailboxes and driveways along town streets still open. I never looked at Kalona's or Iowa City's streets up close. Walk them:
 add shots along the streets (`tour-kalona-cheese` and `tour-mormon-trek-finish` are the only
 ones in town), and look for: street trees, sidewalks and curbs, front-yard fences, mailboxes,
 parked cars, driveways, power poles in the wrong place, lamps at night (`night_lamps.gd`).
 Write down what's plain and fix the worst.
 
-**B11. The sky and clouds.** *S to look.* Not looked at since iteration 3. Check the haze at
+**B11. The sky and clouds.** *S to look.* **Looked at (iterations 22, 30): nothing stood out.** Not looked at since iteration 3. Check the haze at
 dusk, the cloud shapes in each condition, the sun, the stars, lightning in the storm
 (`sky.gdshader`, `weather.gd`).
 
-**B12. Wheels.** *S–M.* Traffic wheels are black blobs with a flat gray disc; the player's car
+**B13. Bare winter trees.** *M.* **Done as far as it goes (iteration 30):** the outline thins to the
+haze, the facets flatter; the owner turned down the see-through twigs (C5). Seen in iteration 22's winter capture: a winter tree is the
+summer crown's shape in striped brown, solid, so up close every one is a big brown pod
+(`pinned-house-flat-strip-63m`, `tour-creek-bridge` in winter). A real one is a see-through
+tangle of twigs with the sky through it. Where: `scenery.gdshader`, the leaves branch (the
+`bare` share comes from `Condition`). Options, cheapest first: thin the crown toward its edge
+and break its outline with a twig pattern that darkens toward the trunk (no transparency); or
+`discard` a twig-shaped pattern in winter only (alpha scissor: costs early depth rejection on the
+crowns, so measure, and ask the owner if it shows). Keep the trunk and a few big limbs solid.
+
+**B12. Wheels.** *S–M.* (Looked at in iteration 23's truck lineups: fine at the distances traffic is
+seen. Left.) Traffic wheels are black blobs with a flat gray disc; the player's car
 has hubcaps and looks fine (`car_model.gd` `_wheel_face`). Tractor and combine tires could have
 lugs. Low priority.
 
@@ -271,12 +288,27 @@ through a mailbox (it smashes) or a utility pole (solid, like a tree). Signs sta
 gravel shoulder, so it takes leaving the road. Options: leave it; solid posts; breakable like a
 mailbox for points. It's a gameplay change.
 
-**C2. Attached garages and L-shaped houses** (plan item 5). They'd need buildings that touch,
+**C2. Attached garages and L-shaped houses.** They'd need buildings that touch,
 and the owner has said buildings should not touch (iteration 12 gave every pair at least 3-4 m).
 Don't build it unless the owner says touching is fine for these.
 
-**C3. Anti-aliasing on Medium** (plan item 13). FXAA does nothing in this renderer; the only
+**C3. Anti-aliasing on Medium.** FXAA does nothing in this renderer; the only
 option is 2x MSAA, which has a real cost. Left for High. Ask before changing the presets.
+
+**C5. Alpha-tested twigs on bare winter trees** (B13). **Declined by the owner: leave it.** Breaking a bare crown's outline needs `discard`,
+which costs early depth rejection on whatever material has it, and overdraw on every bare crown in
+winter. Trees could take a material of their own in winter (no more draw calls), so buildings keep
+theirs. Iteration 30 did what's free; ask before doing this.
+
+**C6. A Quonset model of its own** (B7, iteration 28). **Done (iteration 34), at the owner's word.** Quonsets cost 1.9% more triangles a frame on High
+(nothing measurable on Low or Medium) because every near shed carries the arch's extra points. A model
+of their own would make that zero, for one more draw call in the blocks that have one. Ask.
+
+**C7. Street lights on the towns' side streets** (B10, iteration 31). **Done (iteration 34), at the owner's word.** Only the main streets have them,
+so the rest of town is dark at night. Poles and cobra heads at the corners (from `streets.json`, like
+`Landmarks._street_lights`), their pools in `NightLamps` (free: it's the ground's shader) and their halos
+in the street lights' existing `Glow` batch; but the poles are a new mesh: a draw call or two in town.
+Ask.
 
 **C4. Anything that adds a draw call** to every frame (a new scenery kind, a second terrain
 pass, a post-processing pass): the owner's brief is no cost, so ask.
@@ -297,21 +329,37 @@ flat; add a hip (four planes meeting) and a round (a cylinder) fit, store `"roof
 
 ### E. Tooling and housekeeping
 
-**E1. Gallery picture determinism.** *M.* A `--still` flag for `--gallery` that stops the wind
+**E1. Gallery picture determinism.** *M.* **Done, nearly:** `--still` (the game's and `gfx_loop.py
+capture --still`) holds the corn's sway and the water's ripples (both move by the `world_clock`
+shader global now, which `Main` advances, not `TIME`), drops falling rain and snow, lightning, gusts,
+dust and smoke, snaps the camera to where it's going and picks the night's lamps from there. Two
+renders of the same code: most shots identical or within a few pixels off by 1; the chase view at
+mile 5 within 0.1% (the car's lamps at night). `compare` reports the pixels changed. Not done: golden
+images committed for a test (megabytes, and they'd break with the software renderer's own version). A `--still` flag for `--gallery` that stops the wind
 sway and fixes every random seed (corn, particles, clouds), so two renders of the same code are
 identical. Then a test can compare a set of pictures against committed pictures (golden
 images), and "did this change anything else?" becomes exact. Start in `main.gd` `_gallery`.
 
-**E2. The plan in `docs/GRAPHICS.md` is a tangle.** *S.* It started as a numbered backlog, grew
+**E2. The plan in `docs/GRAPHICS.md` is a tangle.** *S.* **Done:** its top is Done and Open now, the
+log untouched. It started as a numbered backlog, grew
 a "from the review" list that repeats item numbers, and then an "after the list" log. Rewrite
 the top of the file as two short lists, Done (with the iteration) and Open (this file), without
 losing the log below it.
 
-**E3. Draw-call and triangle budget in CI.** *M.* The benchmark prints them; make a QA step
-that fails if High goes over, say, 450 draw calls (it's 406) or Low over 280. A change that
-adds a scenery kind then fails loudly, not quietly.
+**E3. Draw-call and triangle budget in CI.** *M.* **Done:** `--budget-draw-calls=<n>
+--budget-triangles=<k>` exits 1 over either. CI measures them with `--gallery` over fixed places on
+Highway 1 (`tools/budget_shots.json`, by day, behind the car): Low 235 and 160k, High 390 and 440k,
+against 207 and 139k, 345 and 384k measured (iteration 34; the same to a draw call run to run). It
+first ran `--benchmark`, but that averages wherever the drive had got to, and on CI's runner at High
+(2 s a frame) it never left the start line, Kalona's busiest spot: 626 draw calls against a budget of
+540 with nothing changed. `--benchmark` still takes a budget, for a machine of your own. The headroom
+is about 13% on draw calls and 15% on triangles: a new scenery kind is more than that.
 
-**E4. Add the new pictures to `tools/gfx_shots.json`.** *S.* Pin a shot for each of iterations
+**E4. Add the new pictures to `tools/gfx_shots.json`.** *S.* **Done:** pinned since: the trucks (a
+shot's `"vehicles"` puts traffic in view, standing still), the deer (`"deer"`), the creek's banks, the
+Quonsets, a steel barn, Kalona's streets; the ditch, the plowed road and the fields' drift are in the
+tour (`mile-5-corn`, `gravel-crossroad`, `mile-7-drone`) in every condition. Not pinned: a smoking
+car (a shot that damages the car would leave it damaged for the shots after; `--damage=0.9` shows it). Pin a shot for each of iterations
 14–21 that doesn't have one: a ditch in summer and in winter, a plowed road, a steel barn, a
 hip roof (`hip-roof-house`, exists), a smoking car, a field drift view.
 

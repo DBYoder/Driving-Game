@@ -15,7 +15,11 @@ var heights := PackedFloat32Array()
 var road_distance := PackedByteArray()  ## meters from the centerline, per vertex
 var yard_distance := PackedByteArray()  ## meters from the nearest building, per vertex (may be empty)
 var woods := PackedByteArray()  ## how much of the ground's under the trees' crowns (0-255), per vertex (may be empty)
+## How near a creek's or river's water, per vertex (may be empty): (BANK_FAR - meters from the
+## water's edge) * 10, so 0 is BANK_FAR or further (tools/bake_lidar.py creek_banks).
+var banks := PackedByteArray()
 var _by_coord := {}
+const BANK_FAR := 20.5
 var _indices := {}  ## vertices per side -> PackedInt32Array
 
 
@@ -37,6 +41,7 @@ static func load_from(dir: String, desc: Dictionary) -> TerrainTiles:
 		return null
 	t.yard_distance = _per_vertex(dir.path_join("yard_dist.bin"), expected)
 	t.woods = _per_vertex(dir.path_join("woods.bin"), expected)
+	t.banks = _per_vertex(dir.path_join("banks.bin"), expected)
 	return t
 
 
@@ -121,6 +126,14 @@ func woods_smooth(x: float, z: float) -> float:
 	return _smooth(woods, x, z) / 255.0
 
 
+## Meters from the water's edge of the nearest creek or river (less than 0 out under the
+## water), interpolated the same way; BANK_FAR or more: none near, or outside the corridor.
+func bank_smooth(x: float, z: float) -> float:
+	if banks.is_empty() or not _by_coord.has(Vector2i(floori(x / size), floori(z / size))):
+		return BANK_FAR
+	return BANK_FAR - _smooth(banks, x, z) / 10.0
+
+
 func _smooth(values: PackedByteArray, x: float, z: float) -> float:
 	var c := Vector2i(floori(x / size), floori(z / size))
 	if not _by_coord.has(c):
@@ -150,7 +163,7 @@ func build_mesh(i: int, lod := 0) -> ArrayMesh:
 	var oz := coords[i].y * size
 	var verts := PackedVector3Array()
 	var uvs := PackedVector2Array()
-	var shade := PackedVector2Array()  ## (UV2.x: the woods, 0-1)
+	var shade := PackedVector2Array()  ## (UV2.x: the woods, 0-1; UV2.y: the creeks' banks, 0-1)
 	verts.resize(n * n)
 	uvs.resize(n * n)
 	shade.resize(n * n)
@@ -166,7 +179,8 @@ func build_mesh(i: int, lod := 0) -> ArrayMesh:
 			verts[row * n + col] = Vector3(ox + fc * step, h, oz + fr * step)
 			var yard := 255.0 if yard_distance.is_empty() else float(yard_distance[base + fr * grid + fc])
 			uvs[row * n + col] = Vector2(road_distance[base + fr * grid + fc], yard)
-			shade[row * n + col] = Vector2(0.0 if woods.is_empty() else woods[base + fr * grid + fc] / 255.0, 0.0)
+			shade[row * n + col] = Vector2(0.0 if woods.is_empty() else woods[base + fr * grid + fc] / 255.0,
+				0.0 if banks.is_empty() else banks[base + fr * grid + fc] / 255.0)
 
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)

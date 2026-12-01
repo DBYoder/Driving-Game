@@ -1,5 +1,5 @@
 {
- "_about": "The graphics loop's fixed pictures (tools/gfx_loop.py capture): per route, a tour (station along the road, view as the game's --view: 0 chase, 1 in car, 2 far chase, 3 drone, 4 hood; traffic: put some in view) and pinned shots of things that looked wrong once, framed on whichever building is nearest building_at [x, z] (game meters), so a fix stays watched. Add a pinned shot for anything you fix; keep the names.",
+ "_about": "The graphics loop's fixed pictures (tools/gfx_loop.py capture): per route, a tour (station along the road, view as the game's --view: 0 chase, 1 in car, 2 far chase, 3 drone, 4 hood; traffic: put some in view; vehicles: [[kind, 1 going the car's way or -1 oncoming, meters ahead], ...], standing still; deer: [meters ahead, meters right of the centerline], a herd of three held mid-crossing) and pinned shots of things that looked wrong once, framed on whichever building is nearest building_at [x, z] (game meters), so a fix stays watched. Add a pinned shot for anything you fix; keep the names.",
  "highway1": {
   "tour": [
    {"name": "kalona-start-chase", "station": 185, "view": 0},
@@ -20,12 +20,22 @@
    {"name": "car-close", "station": 2400, "eye": [-1115.23, 9497.68], "eye_up": 1.7, "look": [-1111.88, 9505.71], "look_up": 0.7, "fov": 50},
    {"name": "hog-barn-side", "station": 6318, "eye": [-1175.0, 5534.5], "eye_up": 7.0, "look": [-1215.0, 5509.5], "look_up": 2.0, "fov": 55, "hide_car": true},
    {"name": "hip-roof-house", "station": 3814, "eye": [-1068.5, 8103.5], "eye_up": 8.0, "look": [-1082.5, 8091.5], "look_up": 3.0, "fov": 55, "hide_car": true},
-   {"name": "creek-bridge", "station": 15978, "eye": [3025.76, -1758.93], "eye_up": 9.0, "look": [3059.87, -1707.15], "look_up": 0.5, "fov": 60, "hide_car": true}
+   {"name": "creek-bridge", "station": 15978, "eye": [3025.76, -1758.93], "eye_up": 9.0, "look": [3059.87, -1707.15], "look_up": 0.5, "fov": 60, "hide_car": true},
+   {"name": "semi-from-behind", "station": 8000, "view": 0, "vehicles": [["semi", 1, 18]]},
+   {"name": "semi-oncoming", "station": 8000, "view": 0, "vehicles": [["semi", -1, 30]]},
+   {"name": "grain-truck-from-behind", "station": 8000, "view": 0, "vehicles": [["grain_truck", 1, 13]]},
+   {"name": "deer-crossing", "station": 8000, "view": 0, "deer": [20, 1.0]},
+   {"name": "creek-banks-low", "station": 15978, "eye": [3040.0, -1740.0], "eye_up": 4.0, "look": [3059.87, -1707.15], "look_up": 0.0, "fov": 55, "hide_car": true},
+   {"name": "kalona-c-ave", "station": 185, "eye": [-1040.0, 11898.0], "eye_up": 1.6, "look": [-760.0, 11903.0], "look_up": 1.4, "fov": 60, "hide_car": true},
+   {"name": "kalona-4th-st", "station": 185, "eye": [-566.0, 11520.0], "eye_up": 1.6, "look": [-564.0, 11850.0], "look_up": 1.6, "fov": 60, "hide_car": true},
+   {"name": "kalona-4th-st-north", "station": 185, "eye": [-566.0, 11800.0], "eye_up": 1.6, "look": [-564.0, 11990.0], "look_up": 2.0, "fov": 60, "hide_car": true}
   ],
   "pinned": [
    {"name": "barn-one-slope-mile-3", "building_at": [-1134.5, 4652.5]},
    {"name": "house-strip-75m", "building_at": [-1167.3, 5595.9]},
    {"name": "silo-read-as-shed", "building_at": [-1185.5, 6360.5]},
+   {"name": "quonset-mile-4", "building_at": [-1178.5, 6403.5]},
+   {"name": "steel-barn-iowa-city", "building_at": [11983.5, -6599.0]},
    {"name": "house-one-slope-mile-1", "building_at": [-1093.5, 1805.0]},
    {"name": "shed-one-slope-40m", "building_at": [7293.5, -3723.0]},
    {"name": "house-one-slope-strip", "building_at": [7375.0, -3881.5]},
@@ -59,7 +69,8 @@
    {"name": "shed-strip-116m", "building_at": [3704.0, -1231.0]},
    {"name": "house-strip-44m", "building_at": [-6343.7, 1152.5]},
    {"name": "trees-at-farmhouse-mile-1", "building_at": [2914.57, -1104.55]},
-   {"name": "trees-at-farmhouse-mile-2", "building_at": [2434.5, -1126.5]}
+   {"name": "trees-at-farmhouse-mile-2", "building_at": [2434.5, -1126.5]},
+   {"name": "quonset-near-kalona", "building_at": [-4858.0, 1072.5]}
   ]
  }
 }

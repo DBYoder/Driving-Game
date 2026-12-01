@@ -403,3 +403,87 @@ def test_a_tree_is_not_moved_onto_a_parking_lot(tmp_path, monkeypatch):
     _, kept = bl.tidy([house], trees, tmp_path, np.array([[5000.0, -5000.0], [5000.0, 5000.0]]))
     lot = shapely.Polygon([(10, -6), (30, -6), (30, 6), (10, 6)])
     assert not any(lot.contains(shapely.Point(float(x), float(z))) for x, z, *_ in kept)
+
+
+def test_the_creeks_banks_are_by_the_water():
+    route = {"terrain": {"tile_size_m": 256.0, "grid": 33, "tiles": [[0, 0, 0.0], [1, 0, 0.0], [5, 5, 0.0]]}}
+    creek = {"name": "Ramsey Creek", "points": [128.0, -10.0, 128.0, 300.0]}  # north-south through tile 0's middle
+    river = {"name": "Iowa River", "points": [384.0, -10.0, 384.0, 300.0]}    # and through tile 1's
+    b = bl.creek_banks(route, [creek, river])
+    meters = bl.BANK_FAR_M - b / 10.0
+    assert b.shape == (3, 33, 33)
+    assert meters[0, 16, 16] == -bl.CREEK_HALF_M         # on the creek's line: under its water
+    assert meters[0, 16, 17] == 8.0 - bl.CREEK_HALF_M    # 8 m out: 4 m up from its edge
+    assert meters[0, 16, 19] == 24.0 - bl.CREEK_HALF_M and b[0, 16, 19] == 5   # 20 m up: the last step
+    assert b[0, 16, 20] == 0                              # 32 m out: past the banks (and none at all reads the same)
+    assert meters[1, 16, 17] == 8.0 - bl.RIVER_HALF_M    # a river's water is wider
+    assert b[1, 16, 16] == 255                            # (as far under the water as the byte goes)
+    assert not b[2].any()                                 # a tile with no water near it
+    assert not bl.creek_banks(route, []).any()
+
+
+def test_town_streets_get_sidewalks_where_there_is_room():
+    route = {"terrain": {"tile_size_m": 256.0, "grid": 33, "tiles": [[0, 0, 0.0], [1, 0, 0.0]]},
+             "points": [500.0, 0.0, -50.0, 500.0, 0.0, 300.0]}  # IA 1, north-south at x = 500
+    town = {"name": "Kalona", "outline": [0, 0, 400, 0, 400, 256, 0, 256]}
+    def street(name, pts, kind="paved", hw=3.6, **kw):
+        flat = []
+        for x, z in pts:
+            flat += [x, 0.0, 0.0, 0.0, z]
+        return {"name": name, "kind": kind, "half_width": hw, "joins": [False, False], "points": flat, **kw}
+    main = street("C Ave", [(x, 128.0) for x in range(10, 251, 3)])          # east-west through town
+    cross = street("4th St", [(130.0, z) for z in range(10, 251, 3)])         # crossing it
+    gravel = street("Gravel Rd", [(x, 200.0) for x in range(10, 120, 3)], kind="gravel")
+    shop = {"x": 60.0, "z": 120.0, "length": 10.0, "width": 6.0, "yaw": 0.0}  # its back on C Ave's left side
+    walks = bl.sidewalks(route, [main, cross, gravel], [shop], [town])
+    assert set(walks) == {0, 1}                       # the paved streets in town; not the gravel road
+    left, right = walks[0]
+    xs = [x for x in range(10, 251, 3)]
+    at = lambda x: xs.index(x)
+    assert right[at(100)] == "1" and left[at(100)] == "1"  # a plain stretch: both sides
+    assert right[at(130)] == "0" and left[at(130)] == "0"  # across 4th St: none on the street
+    assert left[at(58)] == "0" and right[at(58)] == "1"    # by the shop, on its side only
+    assert not bl.sidewalks(route, [main], [], [])     # no towns, no sidewalks
+    to_ia1 = street("To IA 1", [(x, 60.0) for x in range(440, 498, 3)])     # runs up to IA 1 at x = 500
+    town2 = {"name": "T", "outline": [300, 0, 520, 0, 520, 256, 300, 256]}
+    xs2 = list(range(440, 498, 3))
+    for flags in bl.sidewalks(route, [to_ia1], [], [town2])[0]:
+        assert all(f == "1" for x, f in zip(xs2, flags) if x < 488)                  # along the street
+        assert all(f == "0" for x, f in zip(xs2, flags) if x > 500 - bl.SIDEWALK_IA1_CLEAR_M)  # not onto IA 1's shoulder
+
+
+def test_side_streets_get_lights_at_corners_and_along_blocks():
+    route = {"terrain": {"tile_size_m": 256.0, "grid": 33, "tiles": [[0, 0, 0.0], [1, 0, 0.0]]},
+             "points": [500.0, 0.0, -50.0, 500.0, 0.0, 300.0]}  # IA 1 at x = 500
+    def street(name, pts, hw=3.6):
+        flat = []
+        for x, z in pts:
+            flat += [x, 0.0, 0.0, 0.0, z]
+        return {"name": name, "kind": "paved", "half_width": hw, "joins": [False, False], "points": flat}
+    streets = [street("C Ave", [(x, 128.0) for x in range(10, 400, 3)]),      # 390 m long
+               street("4th St", [(130.0, z) for z in range(10, 251, 3)])]     # crossing it at (130, 128)
+    oak = np.array([[300.0, 133.0, 15.0, 6.0, 0.0]], dtype=np.float32)      # a big crown by C Ave at x = 300
+    lights = bl.street_lights(route, streets, [], oak, {0, 1})
+    xy = np.array([[x, z] for x, z, _ in lights])
+    assert len(lights) >= 6
+    corner = np.hypot(xy[:, 0] - 130.0, xy[:, 1] - 128.0)
+    assert (corner < 8.0).sum() == 1                       # one light on the corner
+    for x, z, yaw in lights:
+        on_c = abs(z - 128.0) < 8.0
+        edge = abs(z - 128.0) if on_c else abs(x - 130.0)
+        assert 3.6 + 0.9 < edge < 3.6 + 2.2                 # on the grass, past the curb, before the sidewalk
+        assert np.hypot(x - 300.0, z - 133.0) > 6.0        # not under the oak
+        assert x < 500.0 - bl.LIGHT_IA1_M                  # nor by IA 1
+        hx, hz = x + math.sin(yaw) * bl.LIGHT_REACH_M, z + math.cos(yaw) * bl.LIGHT_REACH_M
+        assert abs(hz - 128.0) < 3.6 or abs(hx - 130.0) < 3.6   # its head over a street
+        if on_c and abs(x - 130.0) > 8.0:
+            assert abs(math.cos(yaw)) > 0.99 and math.cos(yaw) * (128.0 - z) > 0   # its arm out over C Ave
+    along = sorted(x for x, z, _ in lights if abs(z - 128.0) < 8.0)
+    gaps = np.diff(along)
+    assert gaps.max() < 2 * bl.LIGHT_EVERY_M + 10          # a light every block-length, the oak's gap aside
+    assert bl.street_lights(route, streets, [], oak, set()) == []
+    for tx in range(110, 130):  # 4th St ending at C Ave: whichever corner it takes, the head's over a street
+        tee = [street("4th St", [(float(tx), z) for z in range(128, 251, 3)]), streets[0]]
+        for x, z, yaw in bl.street_lights(route, tee, [], oak, {0, 1}):
+            hx, hz = x + math.sin(yaw) * bl.LIGHT_REACH_M, z + math.cos(yaw) * bl.LIGHT_REACH_M
+            assert abs(hz - 128.0) < 3.6 or (abs(hx - tx) < 3.6 and hz > 128.0)   # not over the grass past the T

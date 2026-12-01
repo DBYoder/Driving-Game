@@ -48,6 +48,10 @@ const GOLD := Color(0.98, 0.76, 0.16)  ## Golden Hawks lettering
 const GOLD_BALL := Color(0.85, 0.70, 0.25, 0.0)
 const LIGHT_EVERY := 55.0  ## a town street's lights, along the road
 const LIGHT_OFFSET := 8.0  ## off the centerline: behind the gutter, on the grass
+const SIDE_LIGHT_HEIGHT := 7.5  ## a side street's light: shorter than the main street's...
+const SIDE_LIGHT_ARM := 1.8  ## ...its arm out over the street
+const SIDE_LIGHT_LINK := 200.0  ## m: lights this close are one town's (or one part of a town's): one mesh...
+const SIDE_LIGHT_RANGE := 1200.0  ## ...drawn while its farthest light's within this (by its middle)
 const LABEL_RANGE := 1100.0  ## like the road signs: a pixel or two in the haze past this
 const BARRICADE_ORANGE := Color(0.96, 0.42, 0.06, 0.0)
 const BARRICADE_WHITE := Color(0.95, 0.95, 0.92, 0.0)
@@ -87,10 +91,86 @@ func setup(r: RouteData) -> void:
 					_street_lights(l)
 	if route.road_end < route.length:
 		_road_end(route.road_end)
+	_side_street_lights()
 	for kind: String in lamps:
 		if not lamps[kind].is_empty():
 			add_child(Glow.batch(lamps[kind], {"street": Glow.STREET, "lot": Glow.STREET, "globe": Glow.GLOBE}[kind],
 				0.55 if kind == "globe" else 0.8))
+
+
+## The towns' side streets' lights (RouteData.street_lights, placed by the bake on the grass
+## at the corners and along the blocks): a galvanized pole, an arm out over the street and a
+## cobra head, lit at night (its halo in the main streets' Glow batch, its pool in NightLamps).
+## One mesh a town (side_light_groups), no shadows: a draw call or two where there's a town in
+## view (one a 400 m square was eight in Kalona). Solid, like the main street's.
+func _side_street_lights() -> void:
+	for group: Array in side_light_groups(route.street_lights, SIDE_LIGHT_LINK):
+		var middle := Vector3.ZERO
+		for k: int in group:
+			middle += Vector3(float(route.street_lights[k][0]), 0.0, float(route.street_lights[k][1])) / group.size()
+		var st := MeshKit.begin(true)
+		var built := 0
+		var reach := 0.0
+		for k: int in group:
+			var l: Array = route.street_lights[k]
+			var ground := route.terrain.height_at(float(l[0]), float(l[1]))
+			if is_nan(ground):
+				continue
+			var yaw := float(l[2])
+			var out := Vector3(sin(yaw), 0.0, cos(yaw))  # over the street
+			var foot := Vector3(float(l[0]), ground - 0.3, float(l[1])) - middle
+			var top := foot + Vector3.UP * (SIDE_LIGHT_HEIGHT + 0.3)
+			MeshKit.box(st, Vector3(0.18, top.y - foot.y, 0.18), (foot + top) / 2.0, POLE, yaw)
+			var tip := top + out * SIDE_LIGHT_ARM + Vector3.UP * 0.25
+			MeshKit.box(st, Vector3(0.08, 0.08, SIDE_LIGHT_ARM), (top + tip) / 2.0 - out * 0.05, POLE, yaw)
+			MeshKit.box(st, Vector3(0.34, 0.16, 0.6), tip + out * 0.2, POLE, yaw)
+			MeshKit.box(st, Vector3(0.26, 0.03, 0.46), tip + out * 0.2 - Vector3.UP * 0.095, LAMP, yaw)
+			lamps.street.append(middle + tip + out * 0.2 - Vector3.UP * 0.2)
+			_solid_at(Transform3D(Basis(), middle + (foot + top) / 2.0), Vector3(0.09, (top.y - foot.y) / 2.0, 0.09))
+			reach = maxf(reach, Vector2(foot.x, foot.z).length())
+			built += 1
+		if built == 0:
+			continue
+		var node := MeshInstance3D.new()
+		node.mesh = MeshKit.finish(st)
+		node.material_override = material
+		node.position = middle
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.visibility_range_end = SIDE_LIGHT_RANGE + reach
+		node.set_meta("side_street_lights", built)
+		add_child(node)
+
+
+## `lights` ([x, z, ...] each) in groups, by index: each light within `link` of another in its
+## group, none of any other group's (a town's, or a part of one far enough from the rest).
+static func side_light_groups(lights: Array, link: float) -> Array:
+	var grid := {}
+	for i in lights.size():
+		var c := Vector2i(floori(float(lights[i][0]) / link), floori(float(lights[i][1]) / link))
+		if not grid.has(c):
+			grid[c] = []
+		grid[c].append(i)
+	var seen := PackedByteArray()
+	seen.resize(lights.size())
+	var groups := []
+	for i in lights.size():
+		if seen[i] == 1:
+			continue
+		seen[i] = 1
+		var group: Array[int] = [i]
+		var k := 0
+		while k < group.size():
+			var a: Array = lights[group[k]]
+			var c := Vector2i(floori(float(a[0]) / link), floori(float(a[1]) / link))
+			for dx in [-1, 0, 1]:
+				for dz in [-1, 0, 1]:
+					for j: int in grid.get(Vector2i(c.x + dx, c.y + dz), []):
+						if seen[j] == 0 and Vector2(float(lights[j][0]) - float(a[0]), float(lights[j][1]) - float(a[1])).length() < link:
+							seen[j] = 1
+							group.append(j)
+			k += 1
+		groups.append(group)
+	return groups
 
 
 ## A lamp of `kind` at `local` in a builder's space (`g`).

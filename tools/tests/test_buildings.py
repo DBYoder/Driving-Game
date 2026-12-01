@@ -165,3 +165,25 @@ def test_compare_finds_what_changed(tmp_path, monkeypatch):
     assert changes[0]["shot"].endswith("changed") and changes[0]["changed"] > 10
     assert changes[1]["changed"] == 0
     assert (out / "most-changed.png").exists()
+
+
+def test_the_game_reads_silos_as_the_bake_does():
+    # scenery.gdshader domes a bin as tall and narrow as tower_kind's silos (SceneryMeshes too).
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[2] / "game"
+    shader = (root / "shaders" / "scenery.gdshader").read_text()
+    meshes = (root / "scripts" / "world" / "scenery_meshes.gd").read_text()
+    for name, value in (("SILO_RATIO", B.SILO_RATIO), ("SILO_MAX_SIDE", B.SILO_MAX_SIDE)):
+        assert f"const float {name} = {value};" in shader
+        assert f"const {name} := {value}" in meshes
+
+
+def test_changed_pixels_counts_what_a_change_touched(tmp_path):
+    a = np.zeros((20, 30, 3), dtype=np.uint8)
+    b = a.copy()
+    b[2:5, 3:7] = 200        # 12 pixels changed
+    b[10, 10] = 2            # within the threshold: the same
+    Image.fromarray(a).save(tmp_path / "a.png")
+    Image.fromarray(b).save(tmp_path / "b.png")
+    assert gfx_loop.changed_pixels(tmp_path / "a.png", tmp_path / "b.png") == 12
+    assert gfx_loop.changed_pixels(tmp_path / "a.png", tmp_path / "a.png") == 0

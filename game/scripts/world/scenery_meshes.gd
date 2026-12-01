@@ -8,10 +8,10 @@ extends RefCounted
 ## (shaders/scenery.gdshader): its walls, y 0 to 1 here, from the ground to the eaves, and
 ## its roof, y 1 to 2, from the eaves to the ridge. So one model takes every building's
 ## own roof pitch, from the lidar (a flat roof when the eaves are the ridge). UV.x says
-## which part a face is, plus a house's windows' row: they're built for a two-story house,
-## and on a one-story one (low eaves) the shader moves the lower row (LOWER_ROW) to the
-## middle of the wall and makes it taller, drops the upper row (UPPER_ROW) and brings the
-## door and porch (DOOR_ROW) up to suit:
+## which part a face is, plus DOOR_ROW for a house's door and porch: they're built for a
+## two-story house, and on a one-story one (low eaves) the shader brings them up to suit.
+## (A house's windows aren't in the model: the shader draws them by the meter on its walls,
+## WINDOW_EVERY apart, so a long house has more of them, not wider ones.)
 ##   WALLS      walls and gable ends; the instance's color tints them
 ##   ROOF       the roof; the instance's roof color (UV.y a shade), and UV2 the slope as
 ##              built here (run, rise) for the shader to light it at its real pitch
@@ -29,7 +29,7 @@ const WALLS := 0.0
 const ROOF := 1.0
 const ROOF_TRIM := 2.0
 const WALL_TRIM := 3.0
-const SIDING := {"house": 1.0, "barn": 2.0, "shed": 3.0, "store": 4.0, "bin": 5.0}  ## (none: elevators, concrete)
+const SIDING := {"house": 1.0, "barn": 2.0, "shed": 3.0, "quonset": 3.0, "store": 4.0, "bin": 5.0, "elevator": 8.0}  ## (6, 7: a silo's, in the shader)
 const GABLE_END := Vector2(0.0, 1.0)
 const TRUNK_RADIUS := 0.045  ## a broadleaf's trunk, as a share of its crown's width (the model's unit crown is 1 wide)
 const CONIFER_TRUNK := 0.05
@@ -37,9 +37,20 @@ const CONIFER_TRUNK := 0.05
 ## has them too, to bring a hip roof's ends down to its eaves).
 const HOUSE_EAVES := 0.05
 const HOUSE_ENDS := 0.03
-const LOWER_ROW := 10.0
-const UPPER_ROW := 20.0
 const DOOR_ROW := 30.0
+const BIN_EAVES := 0.78  ## a bin's wall's share of its height; its cone peaks at BIN_PEAK
+const BIN_PEAK := 0.95
+const BIN_ROOF_RING := 0.55  ## the ring of vertices up the cone, as a share of the way to its peak
+const SILO_RATIO := 1.6  ## a bin this many times as tall as it's wide is a silo (tools/buildings.py SILO_RATIO)...
+const SILO_MAX_SIDE := 9.0  ## ...if it's no wider than this (wider: a co-op's bin)
+const DOOR_X := -0.22  ## a house's front door, across its +z wall (scenery.gdshader keeps windows clear of it)
+## A house's windows, as scenery.gdshader draws them (window_centers): this wide and tall,
+## this far apart along a wall, none nearer a corner than WINDOW_CORNER or the door's middle
+## than WINDOW_DOOR.
+const WINDOW_SIZE := Vector2(1.0, 1.3)
+const WINDOW_EVERY := 3.0
+const WINDOW_CORNER := 1.1
+const WINDOW_DOOR := 1.4
 
 const WALL := Color(1.0, 1.0, 1.0, 0.0)
 const PLAIN := Color(1.0, 1.0, 1.0, 0.0)  ## trim's vertex color: its color is in the UVs
@@ -60,6 +71,11 @@ const SHED_TRIM := Color(0.86, 0.86, 0.85)
 ## Roof profiles, from the eaves on the +z side up to the ridge (z, y).
 const GABLE: Array[Vector2] = [Vector2(0.5, 1.0), Vector2(0.0, 2.0)]
 const GAMBREL: Array[Vector2] = [Vector2(0.5, 1.0), Vector2(0.37, 1.6), Vector2(0.0, 2.0)]  ## (scenery.gdshader straightens it for a steel barn)
+## A Quonset's gable: a shed's, with points along each slope in line with it, which
+## scenery.gdshader bends into an arch (fewer far off). Its own model, so no other shed
+## carries them.
+const QUONSET_GABLE: Array[Vector2] = [Vector2(0.5, 1.0), Vector2(0.4, 1.2), Vector2(0.28, 1.44), Vector2(0.15, 1.7), Vector2(0.0, 2.0)]
+const QUONSET_GABLE_FAR: Array[Vector2] = [Vector2(0.5, 1.0), Vector2(0.3, 1.4), Vector2(0.0, 2.0)]
 
 
 static var _siding := 0.0  ## the walls' siding in the model being built
@@ -77,15 +93,22 @@ static func build(kind: String, lod: int) -> ArrayMesh:
 		"barn":
 			_barn(st, lod)
 		"shed":
-			_shed(st, lod)
+			_shed(st, lod, GABLE)
+		"quonset":
+			_shed(st, lod, QUONSET_GABLE if lod == 0 else QUONSET_GABLE_FAR)
 		"store":
 			_store(st, lod)
 		"bin":
 			_bin(st, lod)
-		"elevator":  # a co-op's leg and headhouse: a tall box, a smaller one on top
+		"elevator":  # a co-op's concrete elevator (the shader flutes its walls into joined bins), its headhouse and leg
 			MeshKit.box(st, Vector3(1.0, 0.86, 1.0), Vector3(0, 0.43, 0), WALL)
 			MeshKit.box(st, Vector3(0.55, 0.14, 0.7), Vector3(0.1, 0.93, 0), WALL)
 			MeshKit.box(st, Vector3(0.58, 0.02, 0.73), Vector3(0.1, 0.99, 0), ROOF_STEEL)
+			# The leg: the bucket elevator's casing, up past the roof at the far end (inside
+			# the footprint: a co-op's buildings stand close).
+			_part(st, WALL_TRIM, Color(0.62, 0.63, 0.64))
+			MeshKit.box(st, Vector3(0.06, 0.98, 0.1), Vector3(-0.46, 0.49, 0.2), PLAIN)
+			_part(st, WALLS)
 			if lod == 0:
 				for y: float in [0.25, 0.5, 0.75]:
 					MeshKit.box(st, Vector3(1.01, 0.012, 1.01), Vector3(0, y, 0), TRIM)  # the seams of the slip-formed walls
@@ -124,18 +147,10 @@ static func _house(st: SurfaceTool, lod: int) -> void:
 	_corners(st, 0.012, WHITE)
 	_part(st, ROOF_TRIM, BRICK)
 	MeshKit.box(st, Vector3(0.06, 1.0, 0.09), Vector3(0.31, 1.75, -0.16), PLAIN)  # its foot down in the roof
-	# Two rows of windows (one, on a one-story house: see the top), the door and its porch.
-	for row: float in [LOWER_ROW, UPPER_ROW]:
-		var y := 0.27 if row == LOWER_ROW else 0.72
-		_part(st, WALLS + row)
-		for x: float in [-0.34, -0.1, 0.12, 0.34]:
-			for side: float in [-1.0, 1.0]:
-				_patch(st, Vector3(x, y, side * 0.5), Vector2(0.07, 0.22), Vector3(0, 0, side), WINDOW)
-		for end: float in [-1.0, 1.0]:
-			_patch(st, Vector3(end * 0.5, y, 0.18), Vector2(0.1, 0.22), Vector3(end, 0, 0), WINDOW)
+	# The door and its porch (the windows: the shader).
 	var porch := 0.4  # the porch roof's height at the wall
 	_part(st, WALLS + DOOR_ROW)
-	_patch(st, Vector3(-0.22, porch * 0.42, 0.5), Vector2(0.075, porch * 0.84), Vector3(0, 0, 1), DOOR)
+	_patch(st, Vector3(DOOR_X, porch * 0.42, 0.5), Vector2(0.075, porch * 0.84), Vector3(0, 0, 1), DOOR)
 	_part(st, WALL_TRIM + DOOR_ROW, PORCH_ROOF)
 	var a := Vector3(-0.42, porch, 0.5)
 	var b := Vector3(0.0, porch, 0.5)
@@ -186,9 +201,9 @@ static func _barn(st: SurfaceTool, lod: int) -> void:
 
 ## A steel machine shed: low-pitch roof, a dark wainscot, a big sliding door on the long
 ## side, an overhead door in the end, a walk door.
-static func _shed(st: SurfaceTool, lod: int) -> void:
+static func _shed(st: SurfaceTool, lod: int, profile: Array[Vector2]) -> void:
 	_walls(st)
-	_roof(st, GABLE, 0.02, 0.015, lod == 0, SHED_TRIM)
+	_roof(st, profile, 0.02, 0.015, lod == 0, SHED_TRIM)
 	_part(st, WALLS)
 	_patch(st, Vector3(-0.05, 0.42, 0.5), Vector2(0.32, 0.84), Vector3(0, 0, 1), Color(0.8, 0.8, 0.8, 0.0))
 	if lod != 0:
@@ -243,10 +258,12 @@ static func _store(st: SurfaceTool, lod: int) -> void:
 
 
 ## A round steel grain bin with a cone roof: ring seams, a concrete footing, the vent on
-## top. (All under y = 1: a bin has no roof stretch.)
+## top. (All under y = 1: a bin has no roof stretch.) The cone has a ring of vertices part
+## way up it (BIN_ROOF_RING), in line with it: on a silo (as tall as SILO_RATIO times its
+## width), scenery.gdshader pushes that ring out into a dome.
 static func _bin(st: SurfaceTool, lod: int) -> void:
 	var sides := 14 if lod == 0 else 8
-	var wall := 0.78
+	var wall := BIN_EAVES
 	var rings := 4 if lod == 0 else 1
 	for i in sides:
 		var a0 := TAU * i / sides
@@ -262,8 +279,11 @@ static func _bin(st: SurfaceTool, lod: int) -> void:
 			MeshKit.quad(st, p0 + Vector3.UP * y0, p1 + Vector3.UP * y0, p1 + Vector3.UP * y1, p0 + Vector3.UP * y1,
 				out, Color(shade, shade + 0.01, shade + 0.02, 0.0))
 		st.set_smooth_group(2)
-		MeshKit.tri(st, p0 + Vector3.UP * wall, p1 + Vector3.UP * wall, Vector3(0, 0.95, 0),
-			out + Vector3.UP * 0.6, ROOF_STEEL)
+		var t := BIN_ROOF_RING  # (the ring, in line with the cone from the eaves to its peak)
+		var m0 := p0 * (1.0 - t) + Vector3.UP * (wall + (BIN_PEAK - wall) * t)
+		var m1 := p1 * (1.0 - t) + Vector3.UP * (wall + (BIN_PEAK - wall) * t)
+		MeshKit.quad(st, p0 + Vector3.UP * wall, p1 + Vector3.UP * wall, m1, m0, out + Vector3.UP * 0.6, ROOF_STEEL)
+		MeshKit.tri(st, m0, m1, Vector3(0, BIN_PEAK, 0), out + Vector3.UP * 0.6, ROOF_STEEL)
 		st.set_smooth_group(-1)
 		if lod == 0:
 			MeshKit.quad(st, p0 * 1.04, p1 * 1.04, p1 * 1.04 + Vector3.UP * 0.03, p0 * 1.04 + Vector3.UP * 0.03,
@@ -434,6 +454,19 @@ static func _cone(st: SurfaceTool, y0: float, y1: float, radius: float, sides: i
 		var p1 := Vector3(cos(a1) * radius, y0, sin(a1) * radius)
 		var g := shade + 0.04 * float(i % 2)
 		MeshKit.tri(st, p0, p1, tip, (p0 + p1) / 2.0 - Vector3(0, y0, 0) + Vector3.UP * 0.4, Color(g, g, g, 1.0))
+
+
+## Where along a wall `wall_m` long scenery.gdshader puts a house's windows: meters from the
+## wall's middle (a door `door_m` from it keeps them clear: 999 for none). The shader's own
+## arithmetic, for the tests.
+static func window_centers(wall_m: float, door_m := 999.0) -> Array[float]:
+	var out: Array[float] = []
+	var n := floorf((wall_m - 2.0 * WINDOW_CORNER) / WINDOW_EVERY) + 1.0
+	for k in int(maxf(n, 0.0)):
+		var at := (k - (n - 1.0) * 0.5) * WINDOW_EVERY
+		if absf(at - door_m) >= WINDOW_DOOR:
+			out.append(at)
+	return out
 
 
 ## A flat rectangle (window, door) just proud of a wall facing `normal`.

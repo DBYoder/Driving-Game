@@ -1,0 +1,96 @@
+extends "res://tests/test_case.gd"
+## The traffic's models (TrafficModels): built of parts that meet, the semi's trailer on
+## its tractor, and every lamp lit at night on the vehicle, not in the air beside it.
+
+
+## The distances along a ray to every triangle of a mesh it passes through, nearest first.
+func _hits(mesh: ArrayMesh, from: Vector3, dir: Vector3) -> Array:
+	var v: PackedVector3Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var out := []
+	for i in range(0, v.size(), 3):
+		var p: Variant = Geometry3D.ray_intersects_triangle(from, dir, v[i], v[i + 1], v[i + 2])
+		if p != null:
+			out.append(from.distance_to(p))
+	out.sort()
+	return out
+
+
+## The boxes TrafficModels makes in `build`, as [size, center, yaw].
+func _boxes(make: Callable) -> Array:
+	MeshKit.boxes_made = []
+	make.call()
+	var boxes: Array = MeshKit.boxes_made
+	MeshKit.boxes_made = null
+	return boxes
+
+
+## How far two boxes go into each other if each pokes out of the other somewhere (one
+## part through another), or 0 (apart, touching, or one wholly inside the other).
+func _crossing(a: Array, b: Array) -> float:
+	var depth := INF
+	var a_out := false
+	var b_out := false
+	for k in 3:
+		var a_lo: float = a[1][k] - a[0][k] / 2.0
+		var a_hi: float = a[1][k] + a[0][k] / 2.0
+		var b_lo: float = b[1][k] - b[0][k] / 2.0
+		var b_hi: float = b[1][k] + b[0][k] / 2.0
+		var overlap := minf(a_hi, b_hi) - maxf(a_lo, b_lo)
+		if overlap < 0.012:
+			return 0.0
+		depth = minf(depth, overlap)
+		a_out = a_out or a_lo < b_lo - 0.01 or a_hi > b_hi + 0.01
+		b_out = b_out or b_lo < a_lo - 0.01 or b_hi > a_hi + 0.01
+	return depth if a_out and b_out else 0.0
+
+
+func test_the_semi_is_a_tractor_coupled_to_its_trailer() -> void:
+	# It was a box of a cab with a dark box on its roof, and a white slab behind with
+	# nothing joining them.
+	var semi := TrafficModels.build("semi", RandomNumberGenerator.new())
+	var kingpin := Vector3(0, TrafficModels.VAN_FLOOR + 0.5, TrafficModels.SEMI_TRAILER + 0.9)
+	var down := _hits(semi, kingpin, Vector3.DOWN)
+	check(down.size() >= 2 and is_equal_approx(down[0], 0.5), "the trailer's floor over the kingpin")
+	check(down.size() >= 2 and down[1] - down[0] < 0.02, "sits on the fifth wheel (%s)" % [down.slice(0, 2)])
+	var ahead := _hits(semi, Vector3(0, 2.5, TrafficModels.SEMI_TRAILER - 0.01), Vector3.FORWARD)
+	check(ahead.size() > 0 and ahead[0] > 0.3 and ahead[0] < 1.0, "a gap behind the sleeper, not into it (%s)" % [ahead.slice(0, 1)])
+	var up := _hits(semi, Vector3(0, 0.3, TrafficModels.SEMI_FRONT + 3.5), Vector3.UP)
+	check(up.size() >= 4, "hood over the frame: a nose, not a box")
+	var tris := (semi.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
+	check(tris < 2000, "still a light model (%d triangles)" % tris)
+
+
+func test_the_trucks_parts_meet_and_none_goes_through_another() -> void:
+	for kind: String in ["semi", "grain_truck"]:
+		var boxes := _boxes(func(): TrafficModels.build(kind, RandomNumberGenerator.new()))
+		check(boxes.size() > 20, "%s: built of its parts (%d)" % [kind, boxes.size()])
+		var through := []
+		for i in boxes.size():
+			for j in range(i + 1, boxes.size()):
+				if _crossing(boxes[i], boxes[j]) > 0.0:
+					through.append("%s at %s and %s at %s" % [boxes[i][0], boxes[i][1], boxes[j][0], boxes[j][1]])
+		check(through.is_empty(), "%s: no part through another: %s" % [kind, through.slice(0, 3)])
+
+
+func test_every_lamp_sits_on_its_vehicle() -> void:
+	# The grain truck's and the combine's floated in the air ahead of them, the semi's under
+	# its trailer; the beacons hung in front of the cabs.
+	for kind: String in Traffic.KINDS:
+		if kind == "buggy":
+			continue  # (its lanterns stand out on brackets, as a buggy's do)
+		var model := TrafficModels.build(kind, RandomNumberGenerator.new())
+		var lit := []  # (a lambda can't assign to a local outside it)
+		var lamps := _boxes(func(): lit.append(TrafficModels.lamps(kind, Traffic.KINDS[kind])))
+		(lit[0] as Node).free()
+		check(lamps.size() >= 4, "%s: lamps" % kind)
+		for lamp: Array in lamps:
+			var size: Vector3 = lamp[0]
+			var gap := INF
+			for axis in 3:
+				for sign: float in [-1.0, 1.0]:
+					var dir := Vector3.ZERO
+					dir[axis] = sign
+					var hits := _hits(model, lamp[1], dir)
+					if hits.size() > 0:
+						gap = minf(gap, hits[0] - size[axis] / 2.0)
+			check(gap < 0.03, "%s: the lamp at %s is on the vehicle (%.2f m off)" % [kind, lamp[1], gap])

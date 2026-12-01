@@ -41,3 +41,33 @@ func test_most_crossings_are_at_the_creeks() -> void:
 func test_same_seed_same_deer() -> void:
 	check(_spots(7) == _spots(7), "a run's deer are fixed by its seed")
 	check(_spots(7) != _spots(8), "a different run, different deer")
+
+
+## Whether any vertex of the mesh is this color (they're stored to 8 bits).
+func _has_color(mesh: ArrayMesh, color: Color) -> bool:
+	for k: Color in mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]:
+		if absf(k.r - color.r) < 0.004 and absf(k.g - color.g) < 0.004 and absf(k.b - color.b) < 0.004:
+			return true
+	return false
+
+
+func test_a_deer_looks_like_one() -> void:
+	# It was a stack of boxes, shaded soft into blobs: a box of a body with a white plank
+	# under it, a neck straight up, stub ears; no bucks, and the same coat all year.
+	var d := Deer.new()
+	d._build_meshes()
+	for leg: ArrayMesh in [d._foreleg, d._hind_leg]:
+		check_near(Deer.HIP_Y + leg.get_aabb().position.y, 0.0, 0.01, "a leg reaches from its hip to the ground")
+	check(d._hind_leg.get_aabb().size.z > d._foreleg.get_aabb().size.z + 0.05, "a hind leg's ham is broader than a foreleg")
+	check(d._buck_mesh.get_aabb().end.y > d._mesh.get_aabb().end.y + 0.08, "a buck carries antlers")
+	var head_front := d._mesh.get_aabb().position.z
+	check(head_front < -0.95, "the head reaches forward, out past the chest (%.2f)" % head_front)
+	check(_has_color(d._mesh, Deer.WHITE), "white belly, throat and flag")
+	var summer := Condition.preset("summer").deer_coat
+	for id: String in ["winter", "harvest"]:
+		var c := Condition.preset(id).deer_coat
+		check(c.s < summer.s - 0.15, "%s: the gray-brown coat (%s against %s)" % [id, c, summer])
+	check(_has_color(d._mesh, summer), "a summer coat")
+	d.set_coat(Condition.preset("winter").deer_coat)
+	check(_has_color(d._mesh, Deer.WINTER_COAT) and not _has_color(d._mesh, summer), "the winter coat once it's set")
+	d.free()

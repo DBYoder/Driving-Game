@@ -1,136 +1,41 @@
 # Graphics: the plan and the loop
 
-How the game's look gets better, one fix at a time. **The plan** is the backlog, biggest
-problems first. **The loop** is how each fix gets made and checked. **The log** records
-what each iteration changed and showed.
+How the game's look gets better, one fix at a time. **Done** and **open** say where it stands,
+**the loop** is how each fix gets made and checked, and **the log** records what each iteration
+changed, how it was shown and what it cost, as measured.
 
-## The plan
+## Done
 
-Ordered by how much each problem breaks the picture for someone driving the road. Each
-item names where the fix lives. Done items move to the log.
+By what it's of, with the iteration in the log:
+- **Buildings' shapes and spacing:** roofs that can't be real, fixed at the bake (1); room between
+  the trees and the buildings (2) and between the buildings (12).
+- **Roofs:** hip roofs on some houses (11), plain gables on the steel barns (15), Quonsets (28),
+  of their own model (34), silos' domes (27).
+- **Walls:** siding by the meter and the hog barns' curtains (10), corrugated bins (13), windows
+  by the meter (26), concrete-stave and blue steel silos (27), contact shading (6).
+- **Trees:** each its own color through the year, bare in winter, snow on the conifers (4);
+  columnar and spreading forms (29); bare crowns thinning to the haze at their edges (30).
+- **The ground:** snow on the lawns (3); the woods' floor (7); the corn from above (9); summer's
+  greens (14); the ditch's grass (17); fields that differ, to the horizon (19); muddy creek banks (25).
+- **Roads and towns:** asphalt up close (6), wet roads and paving (5, 6), plowed roads (16), curbs
+  and sidewalks in town (31), the side streets' lights (34).
+- **Water:** muddy, rippling, the sky in it (6).
+- **Vehicles and animals:** glossy paint (3), round engine smoke (20), semis and grain trucks and
+  every vehicle's lamps on it (23), the deer (24).
+- **Light and weather:** color per condition, the moon and the towns' glow (3), paint and signs
+  that shine in the headlights (5), rain on the windshield and the wipers (8), rain and snow unseen
+  at the lens (22).
+- **Things through each other:** signs, poles, fences and bales (18).
+- **Cost:** the weather and the terrain's rare layers cost nothing where they don't show, and the
+  benchmark times real frames (21).
+- **Looked at, nothing to fix:** every condition again (22), the horizon's ground and the sky (30).
 
-### 1. Buildings (from the lidar, so they're where the real ones are)
+## Open
 
-1. **Shapes that can't be real.** *Iteration 1.* Roofs read off the lidar come out wrong in
-   several ways:
-   - A gable cut along its ridge becomes two single-slope halves, or one when the other
-     half went to a neighbor. The game draws it as one wall standing up to the ridge, with
-     a huge slope behind it.
-   - A house or barn reads as one slope.
-   - Strips are left over from cutting joined roofs apart.
-   - A silo becomes a 22 m red box, and a co-op's bins and elevator become 30 m "barns".
-   - A row of buildings becomes one 75 m "house".
-
-   Fix: `tools/buildings.py`, called from the bake's `tidy()`.
-- ~~**Room between the buildings.**~~ Done in iteration 12 (the owner: "some buildings
-  collide... buildings should not touch, and should also have logical separation").
-2. **Roof forms.** *Iteration 11: hip roofs on some houses; iteration 15: plain gables
-   on the steel barns.* Barns have a gambrel and everything else a gable. Add hip roofs on some
-   houses, round-roofed quonsets, and low hog barns with curtain sides and a ridge vent.
-   Give a gable to the plainer barns (machine-built ones aren't gambrels). Pick by kind,
-   size and how near town, until the bake can read the roof's profile off the lidar.
-   Fix: `scenery_meshes.gd`, `shaders/scenery.gdshader`.
-3. **Walls that look built.** *Iteration 10: the siding and the hog barns' curtains.* Long walls are blank or carry a few stretched windows. Space
-   windows and doors to the wall's length, give machine sheds sliding doors, steel sheds
-   their panel lines, houses a porch and a foundation line. Fix: `scenery.gdshader`.
-4. **Bins and silos.** *Iteration 13: the bins' corrugated steel.*
-   - Bins: corrugated steel with cone roofs.
-   - Silos: concrete stave with a dome.
-   - Co-ops: bins in groups, with legs and catwalks.
-
-   Fix: `scenery_meshes.gd`.
-5. **Footprints.** Add attached garages and L-shaped houses as joined boxes, and turn a
-   building's pieces to the main building's yaw. Fix: `tools/bake_lidar.py` (the split).
-
-### 2. Trees and the green
-
-- ~~**Room between trees and buildings.**~~ Done in iteration 2.
-6. **Tree variety.** Every tree is the same round blob in about the same green. Add three
-   or four crown shapes (round, a tall cottonwood, columnar), vary their size and color,
-   plant windbreak rows of conifers, and give winter bare branches. Fix:
-   `scenery_meshes.gd`, `scenery.gdshader`, `condition.gd`.
-7. **Field edges and ditches.** *Iteration 17: the ditch grass.* Add taller ditch grass and the odd volunteer tree. Fix:
-   `shaders/terrain.gdshader`, `roadside.gd`.
-
-### 3. The ground and the road in weather
-
-8. **Wet roads in the storm.** Give the asphalt a sheen and spray off traffic. **Snow in
-   winter:** cover the shoulders and drifts in the furrows. Fix: `road.gdshader`,
-   `terrain.gdshader`, `weather.gd`.
-9. **Fields to the horizon.** *Iteration 19.* The far patchwork is uniform; vary it like the near fields.
-   Fix: `terrain.gdshader`, `horizon_terrain.gd`.
-
-### 4. Water, cars and effects
-
-10. **Water that ripples** and reflects the sky on the creeks and the English River.
-11. **Car paint that catches the sky**, and better wheels.
-12. **Rain on the windshield** in the in-car view, and rounder smoke and dust. (Windshield
-    done in iteration 8; engine smoke in iteration 20; the tire dust was already soft.)
-
-### 5. Rendering
-
-13. **Anti-aliasing on Medium** (FXAA or 2x MSAA in the Compatibility renderer). Watch the
-    pop-in distances (the QA drive reports them).
-
-### From the review (2026-11-30): improvements that cost nothing to draw
-
-The owner asked for improvements that don't cost performance. Each of these adds no draw
-calls, models, textures or passes: only values, a few instructions in shaders that already
-run, or data worked out at bake time.
-
-Tested in this renderer:
-- Color adjustments work, and they're done in the tonemapping pass it runs anyway.
-- Sky reflections work, and the sky is still, so its reflection is drawn once.
-- FXAA doesn't exist here (switching it on changed nothing), so anti-aliasing on Medium
-  would be 2× MSAA. That has a real cost: leave it on High.
-
-1. ~~Snow on the lawns~~ (pass 3).
-2. ~~Color per condition~~ (pass 3).
-3. ~~Paint and glass that catch the sky~~ (pass 3).
-4. ~~A brighter moon, and the towns' glow on the night sky~~ (pass 3).
-5. ~~Tree variety: each tree its own fall color and crown shape~~ (pass 4).
-6. ~~Bare winter trees, with snow on the conifers~~ (pass 4).
-7. ~~A wet road in the storm~~ (pass 5).
-8. ~~Road paint and signs that shine in the headlights~~ (pass 5).
-9. ~~Smoother asphalt up close~~ (pass 6).
-10. ~~Contact shading: the walls darker at their foot and under the eaves~~ (pass 6).
-11. ~~Water: muddy, rippling, the sky in it~~ (pass 6).
-12. ~~The woods' floor: no crop rows under the trees~~ (pass 7, baked). Muddy creek banks are
-    left for later.
-13. ~~Shading baked into the models' vertex colors~~: the trees had it already, and the walls'
-    is per pixel (pass 6). See iteration 7.
-
-### After the list: what the loop finds next
-
-With the 13 done, each pass looks at the latest capture for the most visible thing left,
-cheap to draw. Done:
-- ~~Rain on the windshield, and the wipers~~ (pass 8). The in-car view in the storm had
-  the world's rain streaks but nothing on the glass.
-- ~~Corn from above~~ (pass 9).
-- ~~Walls that look built~~ (pass 10, plan item 3): the siding, and the hog barns'
-  curtain sides.
-- ~~Hip roofs~~ on some houses (pass 11, plan item 2), picked per house.
-- ~~Room between the buildings~~ (iteration 12, the owner's report).
-- ~~Corrugated bins~~ (iteration 13, plan item 4).
-- ~~Summer greens~~ (iteration 14): the fields were a pale lime, corn and beans alike.
-- ~~Gables on the plainer barns~~ (iteration 15, plan item 2): the steel ones.
-- ~~Plowed roads in winter~~ (iteration 16): the road was summer-clean through the snow.
-- ~~Ditch grass~~ (iteration 17, plan item 7).
-- ~~Things clipping through each other~~ (iteration 18, the owner's report): signs, and what
-  the sweep after it found.
-- ~~Round engine smoke~~ (iteration 20, plan item 12).
-- ~~Fields to the horizon~~ (iteration 19, plan item 9): in part. The far ground is the same
-  shader as the near, so it varies; the horizon's own chunks (`horizon_terrain.gd`, past the
-  detailed tiles) are untouched.
-
-**What's left is in `docs/GRAPHICS_NEXT.md`**, a work list written to be handed to the next
-session: what to verify first, what looks wrong (with where to fix it), what to ask the owner,
-and what needs the lidar download. It supersedes the list below.
-
-Seen and not done yet:
-- **Hip roofs from the lidar.** Pass 11 picks them per house. Reading them off the lidar
-  needs the point clouds again (a 1.5 GB download).
-- **The rest of plan item 2:** quonsets.
+**`docs/GRAPHICS_NEXT.md`** is the work list, written to be handed to the next session: what to
+verify (A2, a real device's frame rate), what still looks plain (houses' porches, the towns'
+parked cars and mailboxes, wheels), the owner's calls (C1 to C4: what would cost
+draw calls or change the game; C5 declined, C6 and C7 done) and what needs the lidar again (D1).
 
 ## The loop
 
@@ -964,3 +869,426 @@ not showing.
 **Tests:** none new. The change keeps behavior exactly, so the pixel comparison above is the test,
 and the existing 78 tests that load these shaders pass. (A GDScript test can't read a shader's
 branches; a golden-image test needs deterministic renders, item E1 of `docs/GRAPHICS_NEXT.md`.)
+
+### Iteration 22 (2026-12-01): all five conditions looked at again, and rain at the lens
+
+Item A1 of `docs/GRAPHICS_NEXT.md`: harvest and winter hadn't been captured since iteration 11, storm
+and night since 14, and most changes since touch every condition.
+
+**How it was looked at:** `capture it22-before` of both routes in all five conditions (250 pictures),
+every contact sheet opened, and side-by-sides against the last capture of each condition
+(it11-after for harvest and winter, it14-after for night and storm) of the shots the changes since
+would show in: the yards and the towns at night, the plowed edge, the creek and the woods in
+winter, the fields from above at harvest, the car close up in the storm.
+
+**What it found:**
+- **Nothing the shader changes made worse.** Night is iteration 14's night (the yard lights' pools,
+  lit windows, the lines and signs shining); winter has its snow on the new ditch and the woods'
+  floor, and the plowed edge reads as slush against the snow-covered shoulder; harvest's fields
+  differ from one to the next a little more (iteration 19), as meant.
+- **Rain at the lens (fixed here).** In the storm, three of 36 pictures had a white bar a fifth of
+  the screen wide straight down the middle: one raindrop falling about a meter from the camera.
+  The rain's streaks are 2.5 cm by 80 cm billboards; that close one fills the screen. Nothing had
+  changed (it14's capture just didn't catch one; about 5% of frames do, so in play it flickers past
+  every second or two), and in the in-car view the drops fall straight through the roof into the
+  cab. Rain and snow now fade out by distance from the camera (`distance_fade`, pixel alpha):
+  unseen within 1.2 m, whole beyond 4 m (`Weather.NEAR_FADE`). A render of the game's own
+  streak at 0.8, 2.5 and 8 m shows the near bar gone and the others as they were.
+- **Bare winter trees are solid brown pods** (seen, not fixed: new item B13). Up close, a winter
+  tree is the summer crown's shape drawn in striped brown, opaque, where a real one is a see-through
+  tangle of twigs with the sky through it. Unchanged since iteration 4; it's the plainest thing in
+  winter.
+
+**Cost:** the fade is a few instructions per rain or snow pixel, only when they fall.
+
+**Test:** `test_rain_and_snow_are_unseen_at_the_lens`.
+
+### Iteration 23 (2026-12-01): semis and grain trucks, and lamps on the vehicles
+
+Items B1 and B2. **What was wrong:** the semi was a box of a cab with a dark box sitting on its
+roof for a windshield, and a white slab of a trailer standing apart from it, joined by nothing. The
+grain truck was the same cab and a red box. Built of boxes that went through each other (the
+glass box through the cab, the hood through it). And at night, checking the lamps against the new
+models found that half the traffic's lamps hung in the air: the grain truck's headlights 0.6 m ahead
+of its bumper, the semi's tail lights under its trailer, the combine's 1.5 m behind it and 0.4 m out
+to each side, the plow's 0.4 m behind, every beacon a meter in front of its cab. They were placed by
+each vehicle's footprint, not on its model.
+
+**What changed** (`traffic_models.gd`, still one mesh and one draw call each):
+- **The semi:** a long-hood tractor: chrome bumper and grille, a sloping hood between the fenders,
+  headlights on the fenders, a cab with a raked windshield and mirrors on arms, chrome fuel tanks
+  under the doors, a sleeper with its roof faired up to it, five amber lamps across the roof, twin
+  stacks, the frame, and a fifth wheel under the trailer's kingpin with the drive tandem under that.
+  The trailer is a 50-foot dry van: posts every 1.2 m down white sides over a dark bottom rail with
+  red and white reflective tape, amber side markers, two rear doors with their lock rods in a frame,
+  the sill and the red and white underride bar, mud flaps, landing gear wound up, the tandem on
+  its slider.
+- **The grain truck:** the same nose and day cab (no sleeper), a ribbed grain box with the tarp
+  pulled over the load and its roll bar along the far edge, a front wall standing over the cab, the
+  hoist in the gap, a tailgate hinged along its top with a grain door low in the middle, a lamp
+  bar, flaps and a tandem.
+- **Every lamp on its vehicle:** `LAMPS` puts each kind's head and tail lamps on its own model (the
+  semi's on its fenders and the trailer's sill, the combine's high on its cab, the plow's over its
+  blade), `BEACONS` puts the beacon on the roof. The semi adds its trailer's amber side markers, its
+  roof lamps and the red clearance lamps across the back at night.
+- Helpers for the next models: `_truck_front` (a nose and day cab), `_slab` (a box with a sloped top),
+  `_strip` (panels side by side in one plane, so a stripe never flickers against what it's on).
+- **The trucks are pinned:** a gallery shot can put vehicles in view
+  (`"vehicles": [[kind, 1 or -1, meters ahead]]`; with `--no-traffic` they stand still), and the
+  tour has `semi-from-behind`, `semi-oncoming` and `grain-truck-from-behind`.
+
+**How it was shown:** four views of each (front, side, back, from above) and both at night, from
+a scratch lineup scene; then the pinned tour shots in all five conditions.
+
+**Cost, as measured:** the semi is 1,572 triangles (it was 560), the grain truck 912 (444). Still one
+draw call each. A semi adds about 1,000 triangles to a frame that draws about 460,000 at High
+(0.2%) and 135,000 at Low (0.75%), with at most a few in view. The handoff list said "not more
+than about 2x"; the semi is 2.8x, and the detail is what makes it read as a semi from behind.
+
+**Tests** (`test_traffic_models.gd`, each checked to fail on the old models):
+`test_the_semi_is_a_tractor_coupled_to_its_trailer` (the trailer's floor sits on the fifth wheel,
+with a gap behind the sleeper), `test_the_trucks_parts_meet_and_none_goes_through_another` (every
+box pair of both trucks, the way iteration 18 checked the props; `MeshKit.boxes_made` records
+them), `test_every_lamp_sits_on_its_vehicle` (rays from each lamp find the model within 3 cm; on
+the old models it found the 16 lamps above).
+
+### Iteration 24 (2026-12-01): a deer that looks like one
+
+Item B3. **What was wrong** (looked at up close for the first time, from a scratch scene with the
+game's own deer standing and mid-stride, and then in the game): a box of a body with a white
+plank under it, a neck standing straight up from its front like a llama's, a box head, two stubs for
+ears, four sticks for legs, all shaded soft so the boxes went to blobs. No bucks, and the same
+summer red all year.
+
+**What changed** (`deer.gd`; still a body and four swinging legs, five draw calls a deer):
+- Flat-shaded, and lofted from sections (`_loft`: rectangles along the body joined by flat faces):
+  a deep chest tapering to the rump, the back darker, white under the belly and on the rump; the
+  neck reaching up and forward; a head narrowing to a dark nose, with eyes, white under the jaw;
+  big ears turned out, their hollows facing forward; the tail up as a white flag (they're seen
+  running).
+- Legs: a hind leg's broad ham, a slim foreleg, both narrowing to the cannon bone and a dark hoof.
+- About one deer in three is a buck with antlers: a beam each side sweeping up, out and forward,
+  two tines off it. Picked from the crossing's station, not the deer's dice, so the deer do just
+  what they did before.
+- The coat follows the season (`Condition.deer_coat`, `Deer.set_coat`): the summer's red-brown,
+  gray-brown at harvest and in winter.
+- Gallery shots can stage a herd (`"deer": [m ahead, m right of the centerline]`, held
+  mid-crossing); the tour has `deer-crossing`.
+
+**How it was shown:** side, front, back and close views of a doe and a buck in both coats, and the
+`deer-crossing` shot in summer, harvest, winter and night.
+
+**Cost, as measured:** a doe is 264 triangles with her legs and a buck 424 (the box deer was 144);
+the same five draw calls. A herd is three, and only while one's crossing.
+
+**Test:** `test_a_deer_looks_like_one` (legs reach the ground, the hams, the antlers, the head
+forward of the chest, the white, both coats).
+
+### Iteration 25 (2026-12-01): muddy creek banks
+
+Item B4. **What was wrong:** where a creek or river met the ground, the grass ran right to the
+water's edge, green into the water, as if the water were laid on a lawn.
+
+**What changed:**
+- **The bake** (`tools/bake_lidar.py creek_banks`, run by `--yards`): for every terrain vertex,
+  how far it is from the edge of a creek's or river's water (the places.json streams, the water
+  as `Bridges` draws it: 8 m wide for a creek, 24 for a river), a byte per vertex in `banks.bin`
+  like `woods.bin`, counting down from 20.5 m in tenths. 0 means far, so the horizon's own ground,
+  which has no such data, reads as far too. Highway 1 has 5,291 vertices within 3 m of the water,
+  Highway 22 6,725. `yard_dist.bin` and `woods.bin` came out of the same run unchanged.
+- **The game:** `TerrainTiles.banks` and `bank_smooth`, and the terrain mesh's free `UV2.y`.
+- **The shader** (`terrain.gdshader`, only where the band is: `if (bank < BANK_GRASS)`): bare wet
+  mud from the water to about a meter up (`BANK_MUD`, a ragged edge), then grass damp and darker
+  to 9 m (`BANK_GRASS`). Both take their color from the season's verge, as the woods' floor does:
+  brown mud in summer and at harvest, snow a little shaded in winter.
+
+**How it was shown:** `tour-creek-bridge`, Highway 22's English River from the road and the air,
+in summer, harvest and winter, and a new low view along Old Mans Creek, pinned as
+`creek-banks-low`. A false-color render (mud red, damp grass blue) checked the band's widths
+against the baked distances. The first try had 2.5 m of mud, which looked like a mudflat from a
+low camera; it's a meter now.
+
+**Cost, as measured:** with and without the band, `--gallery --time`, alternating: the creek view
+194 against 187 ms a frame (three pairs, mixed), a field from the chase camera 137 against 141 ms
+(seven pairs, from -2 to +17 ms, no steady sign), the drone view faster with the band in three of
+four pairs. Nothing that stands out of this renderer's noise. It's one more varying and one
+comparison per terrain pixel, and the band's noise lookups only within 9 m of a creek. Data: 1.3 MB
+(Highway 1) and 0.6 MB (Highway 22) more in the build, like `woods.bin`.
+
+**Tests:** `test_the_creeks_banks_are_by_the_water` (Python: the distances, rivers wider, none
+far off) and `test_the_creeks_have_muddy_banks` (Godot: loaded on both routes, the bank's edge
+within 3 m of the water's edge at every 5th point of every creek under a bridge, the shader
+draws it, the shader and data agree on the scale).
+
+### Iteration 26 (2026-12-01): windows by the meter
+
+Item B5 (plan item 3's other half). **What was wrong:** a house's windows were patches in the model
+at fixed shares of each wall (x at -0.34, -0.1, 0.12 and 0.34 of its length), so they stretched with
+the house: a 30 m house had 4 m-wide windows, a 9 m one slits, an end wall one off-center window, and
+a one-story house had its lower row moved and stretched by the shader. The far model (LOD 1) had none
+at all, so windows popped in as you drove up.
+
+**What changed:**
+- `scenery.gdshader` draws a house's windows on its walls by the meter (`siding`, meters along and up
+  each wall, which the siding already used): 1 by 1.3 m, 3 m apart and centered on each wall, none
+  within 1.1 m of a corner or 1.4 m of the front door; the ground floor's sill 0.9 m up, and on a
+  two-story house (eaves 4.4 m up or more) a row 0.45 m under the eaves. White frames, two sashes of
+  dark glass with a little sky in their tops, the edges smoothed by how much a pixel covers so a far
+  window goes soft, not jagged. At night about three in four are lit, each window its own (by the
+  house's place, the window and the floor), where every window used to glow.
+- The patches are gone from the model: a house is 86 triangles, not 126. The gables' attic windows
+  stay (they ride the roof's pitch, and a hip roof drops them).
+- The far houses get their windows too (it's the same shader), so nothing pops in.
+- `SceneryMeshes.window_centers` does the shader's arithmetic, for the tests; the constants are in
+  both, and a test checks they agree.
+
+**How it was shown:** `tour-hip-roof-house`, the farmhouses at mile 4 and mile 12 and the Kalona
+house, in summer, night and winter.
+
+**Cost, as measured:** the first version took `fwidth` of the wall's coordinates again on every
+scenery pixel, though the siding already had them: four alternating pairs of the hip-roof house
+close up came out 4.5 ms (4%) slower every time. Taken once and shared, five more pairs: 115.7 ms
+a frame before, 115.6 after, and Kalona's street mixed (116.7 and 118.7, either way round). The
+windows' own work is only on houses' walls. 40 fewer triangles a house.
+
+**Test:** `test_houses_windows_are_drawn_by_the_meter` (more windows on a longer wall, not wider;
+centered, clear of the corners and the door, evenly apart; no patches left on the walls; the shader
+and `SceneryMeshes` agree).
+
+### Iteration 27 (2026-12-01): silos
+
+Item B6, its silo half. **What was wrong:** a farm's silo was drawn as a grain bin stretched
+tall: corrugated steel rings, a steep cone roof and the bin's vent on top
+(`pinned-silo-read-as-shed`).
+
+**What changed** (no new kind, no new draw call):
+- A bin at least `SILO_RATIO` (1.6) times as tall as it's wide, and no wider than `SILO_MAX_SIDE`
+  (9 m), is a silo: the same rule as `tools/buildings.py tower_kind` (a test checks the three files
+  agree). 17 on Highway 1, 2 on Highway 22. The co-op's 16 m bin stays a bin.
+- `scenery.gdshader` brings the wall up to a dome as round as the silo is wide, from a ring of
+  vertices up the bin's cone (`SceneryMeshes.BIN_ROOF_RING`), in line with the cone on every other
+  bin so they look as they did; the vent folds away; the dome's lit as a dome.
+- Two in three are concrete-stave silos (courses, steel hoops every 0.55 m, the concrete streaked),
+  one in three a dark blue glass-lined steel one under an aluminum dome, picked by where it stands.
+- The co-op's leg, headhouse and catwalks are still the plain boxes: left open.
+
+**How it was shown:** the pinned silo, a close view of it and of a blue one at mile 4, in summer and
+winter (snow on the dome); the co-ops and a grain bin unchanged.
+
+**Cost:** the silo test per scenery vertex is a few comparisons; the hash and the reshaping only on a
+silo's vertices. A bin's roof has 14 more triangles (a quad where there was a triangle).
+
+**Tests:** `test_silos_are_silos_not_tall_bins` (the ring's on the cone's line, the shader and model
+agree, both routes have silos) and `test_the_game_reads_silos_as_the_bake_does` (Python).
+
+### Iteration 28 (2026-12-01): Quonsets
+
+Item B7. **What was wrong:** every shed had a pitched roof; the round-roofed Quonset, common on
+Iowa farms, wasn't there.
+
+**What changed:**
+- `Scenery.quonset` picks about one in seven of the sheds that could be one: 8 to 18 m across, no
+  longer than 36 m (longer is a hog barn's shape) and gable-roofed; 5 on Highway 1, 9 on Highway 22.
+  Flagged +32 on the instance's eaves value.
+- A shed's near model has a point part way down each slope of its gable (`SceneryMeshes.SHED_GABLE`),
+  in line with it, so every other shed looks as it did; `scenery.gdshader` lifts it onto an arch for
+  a Quonset (the roof round from the eaves over the top, the gable ends and barge boards with it), lit
+  as an arch, not as two slopes. The far model keeps its plain gable.
+- Pinned: `quonset-mile-4` (Highway 1, by the pinned silo) and `quonset-near-kalona` (Highway 22).
+
+**Cost, as measured, and a choice to make:** the first try put three points down each slope of every
+shed's near and far models: the benchmark's triangles a frame went up 3.4% at High and 4% at Medium,
+and Medium ran slower in all three pairs. A thousand sheds are in view at a time, nearly all far off,
+for 14 Quonsets. With one point, near models only: Low 134k triangles a frame both ways, Medium 300k
+against 301k (three pairs, frame times either way round), High 506k against 515k (+1.9%: near models
+reach 800 m there and four shadow splits draw them again), frame times the same. Draw calls unchanged.
+The way to make it free everywhere but at a Quonset is a model of its own: one more draw call (and its
+shadow's) in the blocks that have one. That's item C4's call for the owner, so it's written down, not
+done.
+
+**Tests:** `test_some_sheds_are_quonsets` (the profile's in line with the gable; only sheds, never a
+hog barn's length, picked by `Scenery.quonset`, a share of the ones that could be; the shader reads the
+flag); `test_steel_barns_have_plain_gables` allows the Quonset's own flag.
+
+### Iteration 29 (2026-12-01): trees of their own forms
+
+Item B8 (plan item 6's other half). **What was wrong:** every broadleaf was the same rounded crown,
+varied only a little in width and height.
+
+**What changed:**
+- About one broadleaf in ten is columnar (narrowed to 0.55 and taller, its crown starting lower) and
+  one in ten spreading (as wide as it's drawn, its top flattened); the rest round as before. A crown
+  is only ever narrowed, never widened past what's drawn, which the bake keeps buildings clear of
+  (`tools/buildings.py tree_room`).
+- Each tree's form and its own share of width and height are worked out once, by `Scenery.crown_form`,
+  and handed over in the instance's spare custom green and blue. They used to be hashed from the
+  tree's position at every vertex of its crown.
+
+**How it was shown:** the trees behind the car and in the woods by the creek, in summer, harvest
+and winter (the shapes show most in the bare woods).
+
+**Cost, as measured:** the first version hashed the form at every leaf vertex like the rest: the woods
+view came out slower in all three alternating pairs (+1, +12 and +26 ms on about 220). With the forms
+handed over per tree (two hashes a leaf vertex fewer than before this iteration): the woods 204 against
+193 ms a frame, faster in two of three pairs, the drone view mixed.
+
+**Test:** `test_trees_take_their_own_forms` (about a tenth each, in range, the shader and Scenery
+agree, read once per tree, never wider than drawn).
+
+### Iteration 30 (2026-12-01): the horizon and the sky looked at; bare crowns softened
+
+**Looked at, nothing to fix:**
+- **B9, the horizon's ground.** From the drone at mile 7 and over Highway 22's prairie in summer,
+  harvest and winter there's no seam where the detailed ground gives way to the coarse: the far chunks
+  use the same terrain shader, and the field tones and the drift (iteration 19) are worked out per
+  vertex, so they carry out to the horizon.
+- **B11, the sky.** Every condition's sky was in iteration 22's 250 pictures: summer's clouds,
+  harvest's dusk, the storm's overcast, winter's white sky and night's stars. Nothing stood out. (The
+  lightning is a flash of a second every 7 to 18, so a still seldom catches one.)
+
+**B13, bare winter trees, partly:** a bare broadleaf is the summer crown's shape in brown, so up close it
+reads as a solid pod. What this iteration does, with no transparency: toward a bare crown's outline (its
+faces turned edge-on to the eye) the twigs thin and the season's haze shows through (`behind`, set from
+`Condition.haze`), and its facets are lit flatter, as a tangle of twigs is. Far rows read lighter and
+softer; up close they're still pods with soft edges. The real fix is to break the outline, an
+alpha-tested twig pattern in winter (`discard`), and that costs: a shader with `discard` loses early depth
+rejection, on every crown and, since trees share the buildings' material, possibly on every building.
+Trees could get a material of their own in winter (no more draw calls: each tree MultiMesh is its own
+already), but it's still overdraw on every bare crown. That's the owner's call (`docs/GRAPHICS_NEXT.md`
+C5), so it's written down, not done. A first try made the rims bright frosted halos (the haze emitted
+brighter than the lit scene around it); toned down to a faint, narrow rim at three-quarter strength.
+
+**Cost, as measured:** only on bare crowns (`if (twiggy > 0.0)`: summer's leaves skip it). Winter, woods
+and drone views, three alternating pairs: -14, +27 and -7 ms on about 205 (woods), -3, +1, +5 ms on 142
+(drone): no steady difference.
+
+**Test:** `test_bare_crowns_let_the_sky_through_at_their_edges`.
+
+### Iteration 31 (2026-12-01): the towns' sidewalks
+
+Item B10. **Looked at** (Kalona's streets at eye level and from above, day and night: C, E and 4th, the
+corners, where C Avenue meets IA 1), against the item's list:
+- **No sidewalks or curbs** (fixed here): the asphalt ran straight into the lawn, so a town's streets
+  looked like country roads.
+- **The side streets are dark at night**: only the main streets have lights (`Landmarks._street_lights`),
+  so away from them there's the odd yard light. Street lights at the side streets' corners need their
+  poles and halos drawn: more draw calls in town, so it's the owner's call (`docs/GRAPHICS_NEXT.md` C7).
+- No parked cars, mailboxes or driveways along the town streets (the driveways are the highway's):
+  written down, not done.
+
+**What changed:**
+- **The bake** (`tools/bake_lidar.py sidewalks`, run by `--yards`, written to `walks.json`): for each
+  paved street (not a driveway) whose middle is in a town, per side, per point: whether a sidewalk's row
+  there (its inner edge, middle and outer edge, 2 m of grass past the street's edge, 1.5 m wide) is on the
+  terrain, off every street and driveway, at least 0.4 m from every building and 8 m from IA 1's
+  centerline. 132 town streets on Highway 1, 108 on Highway 22.
+- **The game** (`Streets`): a town street's ribbon carries a concrete gutter (kind 0.25), and its
+  sidewalks are laid from the baked flags in the same surface (kind 3): no new draw call. The street
+  shader draws the gutter and the sidewalk's concrete with a joint every 1.5 m; they're plowed in winter
+  and wet in the rain like the street. They're solid, as the street is (its cell's collision is built from
+  the same triangles): 6 cm up, a small bump to drive onto, with an asphalt surface's grip. None is nearer
+  than 8 m to IA 1's centerline, so a drive down the highway never meets one.
+- `Streets.street_at` tests each street run's bounding box before its segments (it was every segment of
+  every street in the cell): the same answers, several times faster for everything that asks.
+
+**Why baked:** the first version checked each sidewalk row against the streets, buildings and IA 1 as
+the cell was built: all of Highway 1's street cells took 3.5 s instead of 0.16 s, the worst single cell
+38 ms, and cells are built as they stream in, within a 4 ms budget a frame. With the run boxes, 0.83 s
+and 38 ms. Baked, the game only lays them: 0.23 s for every cell, the worst cell 4.5 ms after the first
+(it was 2.2). The baked flags give exactly the same 24,448 sidewalk triangles as the in-game checks did.
+
+**Cost, as measured:** 24,448 more street triangles over all of Highway 1's cells (13%), 17,746 on
+Highway 22; the benchmark, which starts in Kalona: Low 135k against 139k triangles a frame and 83 against
+85 ms (one pair), Medium 309/294k against 307/300k and either way round in time (two pairs). Draw calls
+unchanged.
+
+**Tests:** `test_town_streets_get_sidewalks_where_there_is_room` (Python: both sides on a plain stretch,
+none across a crossing street, none on a shop's side, none onto IA 1's shoulder, none without a town)
+and `test_town_streets_have_curbs_and_sidewalks` (every sidewalk vertex the game lays, on both routes,
+checked with the game's own lookups: off every street, clear of buildings and IA 1, on the ground).
+Pinned: `kalona-c-ave`, `kalona-4th-st`.
+
+### Iteration 32 (2026-12-01): the co-ops' elevators
+
+Item B6, its other half. **What was wrong:** a co-op's concrete elevator (Kalona's, Wellman's) was a
+plain white box with a smaller box on top, seams and all: nothing said it held grain.
+
+**What changed** (no new kind or draw call):
+- Its walls have their own siding (`SceneryMeshes.SIDING.elevator`, 8): `scenery.gdshader` flutes
+  each wall into the round bins a slip-formed elevator is, about 7 m across, darker where they join,
+  with the slip-form's faint rings.
+- Its leg, the bucket elevator's casing, rises past the roof at the far end, inside the footprint
+  (a co-op's buildings stand 0.5 m apart).
+- Still open: the catwalks and spouts between the elevator and its steel bins.
+
+**How it was shown:** Wellman's co-op from above (`pinned-co-op-leg-read-as-barn`,
+`pinned-co-op-bin-read-as-barn`) and from the road, summer and winter.
+
+**Cost:** one more branch in the siding's shading, only on an elevator's walls; 12 triangles an
+elevator (15 of them on both routes).
+
+**Test:** `test_a_coop_elevator_is_its_bins_and_its_leg`.
+
+### Iteration 33 (2026-12-01): foundations
+
+Item B5's other half, in part. A house's and a barn's siding ran straight into the grass; now 0.45 m of
+concrete foundation shows under it (`scenery.gdshader`, `FOUNDATION_M`, its top edge smoothed by how
+much a pixel covers). Taken `--still` against iteration 26's capture: the band and nothing else.
+Cost: a comparison and a mix on house and barn walls. A porch on more sides is still open.
+`test_houses_windows_are_drawn_by_the_meter` checks the shader has it.
+
+### Iteration 34 (2026-12-01): Quonsets of their own, and the side streets lit
+
+The owner: "Give quonsets their own model. ignore the see through twigs for winter. add the street
+lights." (C6, C5 and C7.)
+
+**Quonsets:** a kind of their own (`Scenery.kind_of`: a shed `Scenery.quonset` picks), drawn from
+their own model: the near one with three points down each slope of the gable, the far one with one
+(`SceneryMeshes.QUONSET_GABLE`, `QUONSET_GABLE_FAR`), which `scenery.gdshader` bends into the arch
+as before (+32 flag). Every other shed is back to a plain gable: 78 triangles near, 18 far. Quonsets
+count as buildings for QA's clip probe (`Scenery.BUILDING_KINDS`).
+
+**The side streets' lights:** only the main streets had lights, so a block off IA 1 the towns went
+dark at night. `bake_lidar.py --yards` places them (`street_lights`, into `walks.json`'s `"lights"`):
+one at a corner of each crossing of two town streets, and along each block one wherever the last is
+75 m behind, alternating sides; each 1 m past the curb (before the sidewalk), clear of every street and
+driveway, the buildings (1.5 m), the trees' crowns (0.6 m past their edge) and IA 1 (20 m: its main
+street has its own), and its head out over a street (at a T, over the street that goes on), or none
+there. 348 on Highway 1 (109 in Kalona), 231 on Highway 22. `Landmarks._side_street_lights` builds
+them: a galvanized pole 7.5 m tall, an arm and a cobra head, one mesh a town (`side_light_groups`: lights
+within 200 m of each other; no shadows, gone once its farthest light is 1,200 m off), solid like the
+main streets'; their halos join the street lights' `Glow` batch and their pools are `NightLamps`'.
+
+**Winter twigs (C5):** the owner said to leave them.
+
+**Cost, as measured:** held pictures (`--gallery --still --time`, which now prints the draw calls and
+triangles too) on High at night against the last commit: in Kalona 3 draw calls and 3-5k triangles more
+(307 against 304 behind the car at the start, 341 against 338 from above), by the Quonset at mile 4 2
+more; frame times the same within the software renderer's noise (C Ave, five alternating pairs: either
+way round). A mesh a 400 m square first was 8 more in Kalona, so it's one a town. Held on Low by
+day, the same: 3 draw calls and 5-6k triangles more in and leaving Kalona (a town's lights are one mesh, drawn whole while any of it is near), frame times
+either way round in nine pairs. The benchmark, three alternating pairs each: Low 254-262 draw calls and
+141-144k triangles a frame against 259 and 137-138k; High 478-481 and 526-529k against 460-478 and
+527-531k (the Quonsets' savings and the lights about even); frame times either way round. All inside
+the old CI budgets.
+
+**CI's budget, fixed:** the budget step (E3) failed on CI the first time it ran, with nothing changed:
+`--benchmark` averages wherever the drive had got to, and CI's runner draws High at 2 s a frame, so
+in its 40 s it never left the start line, Kalona's busiest spot (626 draw calls; 604 held there here,
+by the last commit). The budget's measured with `--gallery` over eight fixed places on Highway 1 now
+(`tools/budget_shots.json`): the same frames on any machine, to a draw call run to run, 12 s on Low
+and 30 s on High here. Low 207 draw calls and 139k triangles (206 and 135k before this iteration),
+High 345 and 384k (342 and 382k); the budgets 235 and 160k, 390 and 440k.
+
+**Shown:** `it34-quonset` against iteration 28's capture: the same Quonsets, the near arch a little
+rounder (three points a slope, not one). `it34-lights`, Kalona at night: the pool on the crossing and
+the poles, arms and halos down 4th St (`tour-kalona-4th-st-north`, pinned), lights along C Ave.
+
+**Tests:** `test_some_sheds_are_quonsets` (a kind of its own, a building; the shed model has no points
+down its slopes at either distance; the +32 flag only where `kind_of` says Quonset);
+`test_side_streets_have_lights` (with the game's own lookups: never on a street, by a building, under
+a crown or by IA 1; every head out over a street; Landmarks builds every one, without shadows, and
+lights it; one mesh a town, `test_side_street_lights_group_by_town`);
+`test_side_streets_get_lights_at_corners_and_along_blocks` in `tools/tests` (one a corner,
+on the grass past the curb, the arm over the street, a gap for a crown, a light a block; at a T,
+never over the grass past it).

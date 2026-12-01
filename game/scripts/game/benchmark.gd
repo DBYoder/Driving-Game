@@ -13,6 +13,12 @@ extends Node
 const SECONDS := 40.0
 const WARM_UP := 3.0  ## skip the first frames (shader compiles, streaming settling)
 
+## A budget (--budget-draw-calls=<n> --budget-triangles=<thousands>): over either, on
+## average, and the benchmark says so and exits 1. 0: none. (CI holds Low and High to theirs
+## with --gallery instead, over fixed places: Main._gallery says why.)
+var max_draw_calls := 0.0
+var max_triangles_k := 0.0
+
 var _started := 0
 var _last := 0
 var _frame_times: Array[float] = []
@@ -54,4 +60,17 @@ func _report() -> void:
 	print("BENCHMARK: %.2f fps average (%.1f ms a frame), %.1f fps 1%% low, %.0f draw calls, %.0fk triangles per frame (%d frames, %s)" % [
 		n / total, total / n * 1000.0, 1.0 / worst_1pct, _draw_calls / n, _triangles / n / 1000.0, n,
 		RenderingServer.get_video_adapter_name()])
-	get_tree().quit(0)
+	var over := over_budget(_draw_calls / n, _triangles / n / 1000.0, max_draw_calls, max_triangles_k)
+	if not over.is_empty():
+		print("BENCHMARK OVER BUDGET: " + ", ".join(over))
+	get_tree().quit(1 if not over.is_empty() else 0)
+
+
+## What's over a budget (0: none), as words; empty if nothing.
+static func over_budget(draw_calls: float, triangles_k: float, max_draw_calls: float, max_triangles_k: float) -> Array[String]:
+	var over: Array[String] = []
+	if max_draw_calls > 0.0 and draw_calls > max_draw_calls:
+		over.append("%.0f draw calls a frame, the budget %.0f" % [draw_calls, max_draw_calls])
+	if max_triangles_k > 0.0 and triangles_k > max_triangles_k:
+		over.append("%.0fk triangles a frame, the budget %.0fk" % [triangles_k, max_triangles_k])
+	return over

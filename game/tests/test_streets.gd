@@ -193,3 +193,94 @@ func test_power_lines_follow_the_road() -> void:
 			check(false, "poles %d and %d only %.1f m apart" % [i - 1, i, gap])
 			break
 	lines.free()
+
+
+func test_town_streets_have_curbs_and_sidewalks() -> void:
+	# A town's streets were country roads: asphalt straight into the lawn. Their sidewalks are
+	# baked (RouteData.walks) and laid with the street; checked here with the game's own
+	# lookups: never on a street or driveway, by a building, or on IA 1's shoulder.
+	for id: String in ["highway1", "highway22"]:
+		var r := RouteData.load_from(Routes.dir(id))
+		check(r.walks.size() > 50, "%s: its town streets' sidewalks are baked (%d streets)" % [id, r.walks.size()])
+		var s := Streets.new(r)
+		var walk_verts := 0
+		var curbed := 0
+		var bad := []
+		for i in s.cell_count():
+			var mesh := s.build_cell(i)
+			for k in mesh.get_surface_count():
+				var a := mesh.surface_get_arrays(k)
+				var verts: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+				var uv2: PackedVector2Array = a[Mesh.ARRAY_TEX_UV2]
+				for j in verts.size():
+					if absf(uv2[j].x - Streets.CURBED) < 0.01:
+						curbed += 1
+					if uv2[j].x < 2.5:
+						continue
+					walk_verts += 1
+					var v := verts[j]
+					if not s.street_at(v.x, v.z).is_empty() or r.near_building(v.x, v.z, 0.3) \
+							or r.terrain.road_distance_smooth(v.x, v.z) < 7.0:
+						bad.append("(%.0f, %.0f)" % [v.x, v.z])
+					elif absf(v.y - r.terrain.height_at(v.x, v.z) - Streets.WALK_UP) > 0.01:
+						bad.append("(%.0f, %.0f) off the ground" % [v.x, v.z])
+		check(walk_verts > 5000 and curbed > 5000, "%s: sidewalks and curbed streets in town (%d, %d vertices)" % [id, walk_verts, curbed])
+		check(bad.is_empty(), "%s: every sidewalk on the ground and clear: %s" % [id, bad.slice(0, 5)])
+	var code: String = preload("res://shaders/street.gdshader").code
+	check(code.contains("info.x > 2.5") and code.contains("info.x > 0.1"), "the street shader draws them, and the gutters")
+
+
+func test_side_streets_have_lights() -> void:
+	# Only the main streets were lit: the side streets went dark a block off IA 1. Their lights
+	# are baked (RouteData.street_lights) on the grass at the corners and along the blocks:
+	# checked here with the game's own lookups, and built by Landmarks with the rest.
+	for id: String in ["highway1", "highway22"]:
+		var r := RouteData.load_from(Routes.dir(id))
+		check(r.street_lights.size() > 150, "%s: its side streets' lights are baked (%d)" % [id, r.street_lights.size()])
+		var s := Streets.new(r)
+		var bad := []
+		var over := 0
+		for l: Array in r.street_lights:
+			var x := float(l[0])
+			var z := float(l[1])
+			var yaw := float(l[2])
+			var why := ""
+			if not s.street_at(x, z).is_empty():
+				why = "on a street"
+			elif r.near_building(x, z, 1.0):
+				why = "by a building"
+			elif r.terrain.road_distance_smooth(x, z) < 15.0:
+				why = "by IA 1"
+			for i in r.trees.size() / 5:
+				if Vector2(r.trees[i * 5] - x, r.trees[i * 5 + 1] - z).length() < r.trees[i * 5 + 3]:
+					why = "under a tree"
+					break
+			if why != "":
+				bad.append("(%.0f, %.0f) %s" % [x, z, why])
+			var head := Vector2(x, z) + Vector2(sin(yaw), cos(yaw)) * (Landmarks.SIDE_LIGHT_ARM + 0.2)
+			if not s.street_at(head.x, head.y).is_empty():
+				over += 1
+		check(bad.is_empty(), "%s: every light clear of the streets, buildings, trees and IA 1: %s" % [id, bad.slice(0, 5)])
+		check(over == r.street_lights.size(), "%s: its head out over a street (%d of %d)" % [id, over, r.street_lights.size()])
+		var landmarks := Landmarks.new()
+		landmarks.setup(r)
+		var built := 0
+		var meshes := 0
+		for child in landmarks.get_children():
+			built += int(child.get_meta("side_street_lights", 0))
+			if child.has_meta("side_street_lights"):
+				meshes += 1
+				check((child as GeometryInstance3D).cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "no shadows")
+		check(built == r.street_lights.size(), "%s: Landmarks builds them all (%d of %d)" % [id, built, r.street_lights.size()])
+		check(meshes <= 6, "%s: one mesh a town, a draw call or two (%d meshes)" % [id, meshes])
+		check(landmarks.lamps.street.size() >= built, "%s: each lit at night" % id)
+		landmarks.free()
+
+
+func test_side_street_lights_group_by_town() -> void:
+	var lights := [[0.0, 0.0, 0.0], [150.0, 0.0, 0.0], [300.0, 0.0, 0.0], [5000.0, 0.0, 0.0], [5100.0, 50.0, 0.0], [900.0, 0.0, 0.0]]
+	var groups := Landmarks.side_light_groups(lights, 200.0)
+	var sizes := groups.map(func(g: Array) -> int: return g.size())
+	sizes.sort()
+	check(sizes == [1, 2, 3], "a chain of lights is one town's, a far one its own (%s)" % [sizes])
+	check(groups[0].has(2) and groups[0].has(0), "linked through the middle one")

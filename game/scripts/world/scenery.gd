@@ -24,8 +24,8 @@ const SMALL_LOD_SHARE := 0.55  ## ...at this share of `near_lod`
 const LOD_HYSTERESIS := 50.0
 const COLLIDE_RADIUS := 250.0
 const COLLIDE_UNLOAD := 400.0
-const KINDS := ["house", "barn", "shed", "store", "bin", "elevator", "tree", "conifer", "yard_light"]
-const BUILDING_KINDS := ["house", "barn", "shed", "store", "bin", "elevator"]
+const KINDS := ["house", "barn", "shed", "quonset", "store", "bin", "elevator", "tree", "conifer", "yard_light"]
+const BUILDING_KINDS := ["house", "barn", "shed", "quonset", "store", "bin", "elevator"]
 const YARD_LIGHT_HEIGHT := 8.0
 const YARD_LAMP := Vector3(0.6, 0.92, 0.0)  ## the lamp, in a yard light's instance (SceneryMeshes)
 const TRUNK_RADIUS := 0.35
@@ -38,12 +38,17 @@ const BUILD_BUDGET_USEC := 3000
 const SLICE := 64  ## buildings and trees placed between looks at the clock, working a block out here
 const STRIDE := 20  ## floats an instance takes in a MultiMesh buffer: transform, color, custom data
 ## Where a building has no eaves in its data: their share of the height.
-const EAVES := {"house": 0.6, "barn": 0.45, "shed": 0.75, "store": 1.0}
+const EAVES := {"house": 0.6, "barn": 0.45, "shed": 0.75, "quonset": 0.75, "store": 1.0}
 const PARAPET_M := 0.7  ## a store's parapet stands this far over its roof
 const MIN_WALL_M := 2.2
 const HIP_ONE_STORY := 0.4  ## of the one-story houses, this share have hip roofs...
 const HIP_TWO_STORY := 0.12  ## ...of the two-story ones, this...
 const HIP_SQUARE := 0.3  ## ...and this more, if the house is near square
+const COLUMNAR := 0.1  ## of the broadleaf trees, this share columnar (scenery.gdshader)...
+const SPREADING := 0.1  ## ...and this share spreading, flat-topped
+const QUONSET := 0.15  ## of the sheds that could be (QUONSET_SPAN wide, no longer than QUONSET_MAX), this share are Quonsets
+const QUONSET_SPAN := Vector2(8.0, 18.0)
+const QUONSET_MAX := 36.0  ## (longer, it's a hog barn's shape: scenery.gdshader HOG_BARN_M)
 ## Roofs a building has no photo of: dark shingles on houses; steel, mostly, on the rest.
 const HOUSE_ROOFS: Array[Color] = [Color(0.27, 0.26, 0.26), Color(0.22, 0.21, 0.22), Color(0.33, 0.27, 0.22),
 	Color(0.30, 0.31, 0.33), Color(0.24, 0.30, 0.26)]
@@ -170,8 +175,9 @@ func instance_count() -> int:
 
 
 ## The season's look: leaf color (green, fall colors, bare gray), snow on top, lit windows.
-func set_look(leaf: Color, snow: float, night: float, fall := 0.0, bare := 0.0) -> void:
+func set_look(leaf: Color, snow: float, night: float, fall := 0.0, bare := 0.0, haze := Color(0.76, 0.81, 0.85)) -> void:
 	material.set_shader_parameter("leaf", leaf)
+	material.set_shader_parameter("behind", haze)  # (seen through a bare crown)
 	material.set_shader_parameter("fall", fall)
 	material.set_shader_parameter("bare", bare)
 	material.set_shader_parameter("snow", snow)
@@ -357,12 +363,12 @@ func _place_building(by_kind: Dictionary, i: int) -> void:
 	var center_h := t.height_at(x, z)
 	var below := (center_h - ground if not is_nan(center_h) else 0.0) + 0.2  # down into the hill
 	var height := float(b.height) + below
-	var kind: String = b.kind
+	var seed := building_seed(b)
+	var kind := kind_of(b, seed)
 	if kind == "bin":
 		length = (length + width) / 2.0
 		width = length
 	var xf := Transform3D(basis * Basis.from_scale(Vector3(length, height, width)), Vector3(x, ground - 0.2, z))
-	var seed := building_seed(b)
 	_append(by_kind[kind], xf, _building_color(kind, seed), _roof(b, kind, seed, below, height))
 	if kind == "house":
 		_place_yard_light(by_kind, b, basis, yaw)
@@ -437,7 +443,25 @@ func _roof(b: Dictionary, kind: String, i: int, below: float, height: float) -> 
 		color.a += 8.0  # a hip roof (the shader slopes the gable ends back)
 	elif kind == "barn" and shape == "gable" and steel_barn(_building_color(kind, i)):
 		color.a += 16.0  # a plain gable, not a gambrel (the shader straightens the roof)
+	elif kind == "quonset":
+		color.a += 32.0  # a round roof (the shader bends its model's gable into an arch)
 	return color
+
+
+## The model a building's drawn with: its kind, or "quonset" for a shed picked to be one
+## (its own model, so only Quonsets carry the arch's extra points).
+static func kind_of(b: Dictionary, seed: int) -> String:
+	if b.kind == "shed" and str(b.get("roof", "gable")) == "gable" and quonset(b, seed):
+		return "quonset"
+	return b.kind
+
+
+## Is this shed a Quonset, its roof an arch? Picked per shed, among the ones the right size
+## (the lidar could tell, but only from the point clouds).
+static func quonset(b: Dictionary, seed: int) -> bool:
+	var span := minf(float(b.length), float(b.width))
+	var long := maxf(float(b.length), float(b.width))
+	return span >= QUONSET_SPAN.x and span <= QUONSET_SPAN.y and long <= QUONSET_MAX and _hash(seed * 43 + 11) < QUONSET
 
 
 ## A barn painted white or gray is a machine-built steel one: a plain gable roof, not
@@ -469,9 +493,17 @@ func _place_tree(by_kind: Dictionary, i: int) -> void:
 	var spin := _hash(i * 3 + 1) * TAU
 	var xf := Transform3D(Basis(Vector3.UP, spin) * Basis.from_scale(Vector3(crown, height, crown)), Vector3(x, ground - 0.3, z))
 	var shade := 0.85 + 0.3 * _hash(i * 7 + 2)
-	# (Custom red 0 marks a conifer: green all year, snow on its boughs. scenery.gdshader)
+	# (Custom red 0 marks a conifer: green all year, snow on its boughs; green and blue are
+	# a broadleaf's crown form. scenery.gdshader)
+	var form := crown_form(i)
 	_append(by_kind[kind], xf, Color(shade, shade * (0.95 + 0.1 * _hash(i * 11)), shade * 0.9),
-		Color(0, 1, 1, 1) if kind == "conifer" else Color(1, 1, 1, 1))
+		Color(0.0 if kind == "conifer" else 1.0, form.x, form.y, 1.0))
+
+
+## A broadleaf's crown, for scenery.gdshader (its instance's custom green and blue): x under
+## COLUMNAR it's columnar, over 1 - SPREADING spreading, else round; y its own width and height.
+static func crown_form(i: int) -> Vector2:
+	return Vector2(_hash(i * 13 + 5), _hash(i * 19 + 9))
 
 
 ## One multimesh per kind present in the block.

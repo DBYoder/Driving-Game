@@ -5,6 +5,7 @@
 // a clump. UV.y is 0 at the top of a stalk quad, 1 at the ground.
 shader_type spatial;
 render_mode unshaded, cull_disabled;
+global uniform float world_clock;  // seconds, as the built-in clock, but held still for pictures (Main: --still)
 
 uniform vec3 leaf : source_color = vec3(0.20, 0.40, 0.12);
 uniform vec3 tassel : source_color = vec3(0.62, 0.58, 0.36);
@@ -26,7 +27,7 @@ void vertex() {
 		* smoothstep(camera_clear * 0.5, camera_clear, distance(base, CAMERA_POSITION_WORLD));
 	VERTEX.y *= grow;
 	is_top = COLOR.r;
-	float sway = sin(TIME * 1.4 + world.x * 0.2 + world.z * 0.15) * 0.10;
+	float sway = sin(world_clock * 1.4 + world.x * 0.2 + world.z * 0.15) * 0.10;
 	VERTEX.xz += vec2(sway) * (is_top > 0.5 ? 1.0 : 1.0 - UV.y) * grow;
 	height01 = is_top > 0.5 ? 0.82 : 1.0 - UV.y;
 }

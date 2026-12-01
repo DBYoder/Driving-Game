@@ -104,3 +104,52 @@ func test_winter_roads_are_plowed() -> void:
 	var street: String = preload("res://shaders/street.gdshader").code
 	check(road.contains("g_plowed(") and street.contains("g_plowed("), "the road and the streets plowed, the snow on their edges")
 	check(road.contains("* (1.0 - plowed)"), "and a line under the snow doesn't shine in the headlights")
+
+
+func test_rain_and_snow_are_unseen_at_the_lens() -> void:
+	# A drop falling a meter from the camera was a white bar across the screen (and in the
+	# in-car view they fell through the roof).
+	var w := Weather.new()
+	w.setup(null, null, null, null)
+	for p: CPUParticles3D in [w._rain, w._snow]:
+		var m := (p.mesh as QuadMesh).material as StandardMaterial3D
+		check(m.distance_fade_mode == BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA, "faded by distance")
+		check(m.distance_fade_min_distance >= 1.0, "unseen within a meter (%.1f)" % m.distance_fade_min_distance)
+		check(m.distance_fade_max_distance > m.distance_fade_min_distance and m.distance_fade_max_distance <= 5.0,
+			"and whole a few meters out (%.1f)" % m.distance_fade_max_distance)
+	w.free()
+
+
+func test_bare_crowns_let_the_sky_through_at_their_edges() -> void:
+	# A bare tree was a solid brown pod. Without transparency (it would cost every crown its
+	# early depth test) the twigs thin toward the outline, where the haze shows through.
+	var scenery := Scenery.new()
+	scenery.material = ShaderMaterial.new()
+	scenery.material.shader = load("res://shaders/scenery.gdshader")
+	var winter := Condition.preset("winter")
+	scenery.set_look(winter.leaf, winter.snow, winter.night, winter.fall, winter.bare, winter.haze)
+	check(scenery.material.get_shader_parameter("behind") == winter.haze, "the season's haze is behind the twigs")
+	var code: String = scenery.material.shader.code
+	check(code.contains("if (twiggy > 0.0) {") and code.contains("+ behind * 0.75 * thin"), "only on bare crowns: summer's leaves pay nothing")
+	check(not code.contains("discard"), "no alpha test")
+	scenery.free()
+
+
+func test_pictures_can_be_held_still() -> void:
+	# For a before and after that differ only where the change did (--still): everything that
+	# moves by the clock moves by world_clock, which Main holds still; no shader uses TIME.
+	check(ProjectSettings.has_setting("shader_globals/world_clock"), "the world_clock shader global")
+	var moving := 0
+	for file: String in DirAccess.get_files_at("res://shaders"):
+		if file.ends_with(".gdshader") or file.ends_with(".gdshaderinc"):
+			var code := FileAccess.get_file_as_string("res://shaders/" + file)
+			check(not code.contains("TIME"), "%s moves by world_clock, not TIME" % file)
+			moving += int(code.contains("world_clock"))
+	check(moving >= 2, "the corn and the water move by it (%d)" % moving)
+	var w := Weather.new()
+	w.still = true
+	(Engine.get_main_loop() as SceneTree).root.add_child(w)  # (its rain's hiss plays)
+	w.setup(null, null, null, null)
+	w.apply(Condition.preset("storm"))
+	check(not w._rain.visible and not w._rain.emitting, "no falling rain in a still picture")
+	w.free()
