@@ -196,7 +196,7 @@ rippling creeks, and the streets in town wet in the rain too. The woods have the
 floor, and no corn grows among the trees. In the storm, from the driver's seat, rain beads
 on the windshield and the wipers sweep it off. The corn's top looks like corn from above,
 and the walls have their siding: lap boards, barn boards, steel ribs, brick, and the hog
-barns' curtains. Some houses have hip roofs.
+barns' curtains. Some houses have hip roofs, and the grain bins are corrugated steel.
 
 v0.9.8: the trees keep their distance: a yard's width from every wall, and no more
 trees growing through barns and houses.

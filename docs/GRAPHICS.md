@@ -32,7 +32,7 @@ item names where the fix lives. Done items move to the log.
 3. **Walls that look built.** *Iteration 10: the siding and the hog barns' curtains.* Long walls are blank or carry a few stretched windows. Space
    windows and doors to the wall's length, give machine sheds sliding doors, steel sheds
    their panel lines, houses a porch and a foundation line. Fix: `scenery.gdshader`.
-4. **Bins and silos.**
+4. **Bins and silos.** *Iteration 13: the bins' corrugated steel.*
    - Bins: corrugated steel with cone roofs.
    - Silos: concrete stave with a dome.
    - Co-ops: bins in groups, with legs and catwalks.
@@ -108,6 +108,8 @@ cheap to draw. Done:
 - ~~Walls that look built~~ (pass 10, plan item 3): the siding, and the hog barns'
   curtain sides.
 - ~~Hip roofs~~ on some houses (pass 11, plan item 2), picked per house.
+- ~~Room between the buildings~~ (iteration 12, the owner's report).
+- ~~Corrugated bins~~ (iteration 13, plan item 4).
 
 Seen and not done yet:
 - **Summer greens.** The fields are a bright lime from above, the corn and the soybeans
@@ -651,3 +653,20 @@ a house in Iowa City.
 - `test_buildings_are_given_room_in_the_bake`: a farmstead with a garage against the
   house, a shed run into the barn and a lean-to on it. All are kept, none crowded, the
   lean-to still on its barn, and tidying again changes nothing.
+
+### Iteration 13 (2026-12-01): grain bins of corrugated steel
+
+**What was wrong:** a bin was a smooth white cylinder, banded only by its model's facets.
+
+**What changed** (plan item 4, in `siding_shade`, as pass 10's siding):
+- Bins have siding too (`SceneryMeshes.SIDING.bin`): corrugated steel.
+- A darker seam between each ring of sheets, every 0.82 m, fading out by 0.12 m a pixel.
+- The ripples of the corrugation, every 6.8 cm, close up.
+- Not on the cone roof: a bin's siding is only where its faces stand up.
+
+**Shown:** the bin beside the hog barn (`tour-hog-barn-side`): rings of sheets where it was
+smooth.
+
+**Cost:** none.
+
+**Test:** `test_each_kind_has_its_siding` (now with bins).

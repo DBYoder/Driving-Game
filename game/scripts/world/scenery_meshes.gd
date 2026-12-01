@@ -19,7 +19,8 @@ extends RefCounted
 ##              own color (UV2.x, UV2.y, UV.y), not tinted
 ##   WALL_TRIM  corner boards, door trim, wainscots: fitted with the walls, their own color
 ## A wall's UV2.x is its siding (SIDING), for the shader to draw: a house's lap boards, a
-## barn's boards and battens, a steel shed's ribs, a store's brick; UV2.y is 1 on a gable
+## barn's boards and battens, a steel shed's ribs, a store's brick, a bin's corrugated
+## steel; UV2.y is 1 on a gable
 ## end (up under the roof), which on a hip roof the shader slopes back to the ridge.
 ## Vertex alpha says what a face is: 0 plain, 1/3 a window (glows at night), 2/3 a lamp,
 ## 1 leaves (the season's color).
@@ -28,7 +29,7 @@ const WALLS := 0.0
 const ROOF := 1.0
 const ROOF_TRIM := 2.0
 const WALL_TRIM := 3.0
-const SIDING := {"house": 1.0, "barn": 2.0, "shed": 3.0, "store": 4.0}  ## (none: bins, elevators)
+const SIDING := {"house": 1.0, "barn": 2.0, "shed": 3.0, "store": 4.0, "bin": 5.0}  ## (none: elevators, concrete)
 const GABLE_END := Vector2(0.0, 1.0)
 ## A house's roof: out past the walls this far at the eaves and at the ends (scenery.gdshader
 ## has them too, to bring a hip roof's ends down to its eaves).

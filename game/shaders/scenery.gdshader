@@ -39,8 +39,9 @@ const float HOG_BARN_M = 36.0;  // a low steel shed this long (and 9-22 m wide) 
 
 // A wall's siding, as a shade on its color: a house's lap boards (a shadow line under each),
 // a barn's vertical boards and battens, a steel shed's ribs (a light and a dark edge), a
-// store's brick courses; each fading out as it gets too fine to see. `at` is meters along
-// the wall and up it.
+// store's brick courses, a bin's corrugated steel (the ripples, and a seam between each
+// ring of sheets); each fading out as it gets too fine to see. `at` is meters along the
+// wall and up it.
 float siding_shade(vec3 at) {
 	float along = at.x;
 	float up = at.y;
@@ -59,10 +60,16 @@ float siding_shade(vec3 at) {
 		return 1.0 + (smoothstep(0.0, 0.08, rib) - smoothstep(0.08, 0.16, rib) - 0.6 * (smoothstep(0.16, 0.2, rib)
 			- smoothstep(0.2, 0.26, rib))) * 0.14 * (1.0 - smoothstep(0.02, 0.06, fa));
 	}
-	float course = fract(up / 0.2);
-	float bricks = abs(fract(along / 0.4 + step(0.5, fract(up / 0.4)) * 0.5) - 0.5);
-	float mortar = max(1.0 - smoothstep(0.0, 0.08, min(course, 1.0 - course)), 1.0 - smoothstep(0.0, 0.03, 0.5 - bricks));
-	return 1.0 - 0.12 * mortar * (1.0 - smoothstep(0.02, 0.05, max(fa, fu)));
+	if (at.z < 4.5) {
+		float course = fract(up / 0.2);
+		float bricks = abs(fract(along / 0.4 + step(0.5, fract(up / 0.4)) * 0.5) - 0.5);
+		float mortar = max(1.0 - smoothstep(0.0, 0.08, min(course, 1.0 - course)), 1.0 - smoothstep(0.0, 0.03, 0.5 - bricks));
+		return 1.0 - 0.12 * mortar * (1.0 - smoothstep(0.02, 0.05, max(fa, fu)));
+	}
+	float ring = fract(up / 0.82);
+	float seam = 1.0 - smoothstep(0.0, 0.05, min(ring, 1.0 - ring));
+	return 1.0 - 0.2 * seam * (1.0 - smoothstep(0.04, 0.12, fu))
+		+ 0.08 * cos(TAU * up / 0.068) * (1.0 - smoothstep(0.012, 0.03, fu));
 }
 
 varying float up;
@@ -156,7 +163,9 @@ void vertex() {
 			// (A gable end, up under the roof, has no eaves over it: its top's not shaded.)
 			wall = vec2(VERTEX.y, y > 1.0 ? 99.0 : e - VERTEX.y) * scale.y;
 			bool long_side = abs(NORMAL.z) > abs(NORMAL.x);
-			siding = vec3(long_side ? VERTEX.x * scale.x : VERTEX.z * scale.z, VERTEX.y * scale.y, UV2.x);
+			// (A bin's cone roof is no wall.)
+			siding = vec3(long_side ? VERTEX.x * scale.x : VERTEX.z * scale.z, VERTEX.y * scale.y,
+				UV2.x > 4.5 && abs(NORMAL.y) > 0.3 ? 0.0 : UV2.x);
 			// A hog barn: a long, low, gable-roofed steel shed as wide as a confinement barn
 			// (its long walls are curtains, rolled up and down for the air). Its shape, not
 			// its eaves: the lidar reads those high.
