@@ -89,7 +89,7 @@ void fragment() {
 		float leaves = mix(c_noise(xz * 2.6) * 0.6 + c_noise(xz * 0.8 + 7.0) * 0.4, 0.5, smoothstep(0.2, 0.6, px));
 		float tassels = smoothstep(0.66, 0.8, c_noise(xz * 4.5 + 3.0)) * (0.4 + 0.6 * row);
 		vec3 near_col = mix(leaf * (0.78 + 0.22 * row + 0.3 * leaves), tassel, tassels * 0.9);
-		vec3 far_col = mix(leaf * 1.05, tassel, 0.2);
+		vec3 far_col = mix(leaf * 1.05, tassel, 0.12);
 		float far = smoothstep(0.25, 0.9, px);
 		// Patches some meters across keep it looking like a crop, not paint, further out.
 		float patch = c_noise(xz / 7.0 + 11.0);

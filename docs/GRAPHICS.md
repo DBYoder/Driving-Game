@@ -24,7 +24,8 @@ item names where the fix lives. Done items move to the log.
    Fix: `tools/buildings.py`, called from the bake's `tidy()`.
 - ~~**Room between the buildings.**~~ Done in iteration 12 (the owner: "some buildings
   collide... buildings should not touch, and should also have logical separation").
-2. **Roof forms.** *Iteration 11: hip roofs on some houses.* Barns have a gambrel and everything else a gable. Add hip roofs on some
+2. **Roof forms.** *Iteration 11: hip roofs on some houses; iteration 15: plain gables
+   on the steel barns.* Barns have a gambrel and everything else a gable. Add hip roofs on some
    houses, round-roofed quonsets, and low hog barns with curtain sides and a ridge vent.
    Give a gable to the plainer barns (machine-built ones aren't gambrels). Pick by kind,
    size and how near town, until the bake can read the roof's profile off the lidar.
@@ -48,7 +49,7 @@ item names where the fix lives. Done items move to the log.
    or four crown shapes (round, a tall cottonwood, columnar), vary their size and color,
    plant windbreak rows of conifers, and give winter bare branches. Fix:
    `scenery_meshes.gd`, `scenery.gdshader`, `condition.gd`.
-7. **Field edges and ditches.** Add taller ditch grass and the odd volunteer tree. Fix:
+7. **Field edges and ditches.** *Iteration 17: the ditch grass.* Add taller ditch grass and the odd volunteer tree. Fix:
    `shaders/terrain.gdshader`, `roadside.gd`.
 
 ### 3. The ground and the road in weather
@@ -110,13 +111,15 @@ cheap to draw. Done:
 - ~~Hip roofs~~ on some houses (pass 11, plan item 2), picked per house.
 - ~~Room between the buildings~~ (iteration 12, the owner's report).
 - ~~Corrugated bins~~ (iteration 13, plan item 4).
+- ~~Summer greens~~ (iteration 14): the fields were a pale lime, corn and beans alike.
+- ~~Gables on the plainer barns~~ (iteration 15, plan item 2): the steel ones.
+- ~~Plowed roads in winter~~ (iteration 16): the road was summer-clean through the snow.
+- ~~Ditch grass~~ (iteration 17, plan item 7).
 
 Seen and not done yet:
-- **Summer greens.** The fields are a bright lime from above, the corn and the soybeans
-  nearly the same.
 - **Hip roofs from the lidar.** Pass 11 picks them per house. Reading them off the lidar
   needs the point clouds again (a 1.5 GB download).
-- **The rest of plan item 2:** quonsets, and gables on the plainer barns.
+- **The rest of plan item 2:** quonsets.
 
 ## The loop
 
@@ -670,3 +673,101 @@ smooth.
 **Cost:** none.
 
 **Test:** `test_each_kind_has_its_siding` (now with bins).
+
+### Iteration 14 (2026-12-01): a July afternoon's greens
+
+**What was wrong:** the summer fields were a pale yellow-lime. The corn and the soybeans
+were nearly the same green, the grass along the road and in the yards was almost straw,
+and the corn far off (drawn on the ground past the 3D corn) was much lighter than the 3D
+corn's own top. A field changed color where the clumps ended.
+
+**What changed** (`Condition`'s summer colors, which the storm and night use too):
+
+| | Was | Now |
+|---|---|---|
+| Corn from afar | 0.32, 0.43, 0.18 | 0.21, 0.35, 0.12: as dark as the corn's own top |
+| Soybeans | 0.34, 0.50, 0.17 | 0.26, 0.43, 0.13 |
+| Pasture | 0.42, 0.50, 0.24 | 0.33, 0.46, 0.18 |
+| Grass (verge, yards, fence rows) | 0.47, 0.57, 0.29 | 0.36, 0.50, 0.20 |
+| The road's grass | 0.40, 0.48, 0.24 | 0.34, 0.45, 0.19 |
+
+The corn's top from afar (`corn_canopy.gdshader`) has a little less tassel in it (0.2 to
+0.12 of the tassels' color).
+
+A first try, about half as far, hardly showed: the summer's bright sun and sky light the
+fields up. The lawns, the woods' floor and the fence rows follow the grass's color.
+
+**Shown:** `build/gfx/it12-after` and `it14-after` (summer), compared in
+`it12-after-vs-it14-after/`. The yards and the verges are where it shows most.
+
+**Cost:** none. Only colors.
+
+**Test:** `test_the_summer_fields_are_deep_green`:
+- corn darker than beans, and beans than the grass;
+- all green, not lime or straw.
+
+### Iteration 15 (2026-12-01): steel barns under plain gables
+
+**What was wrong:** every barn had the old red barn's gambrel, even the white and gray
+ones. Those are machine-built steel barns, which have plain gable roofs (plan item 2).
+
+**What changed:**
+- **Which barns** (`Scenery.steel_barn`): a barn painted white or gray is steel. That's
+  two of the five barn colors: 87 of Highway 1's gable-roofed barns.
+- **The flag:** +16 on the instance's eaves value (beside a house's hip roof, +8).
+- **How it's drawn** (`scenery.gdshader`): the gambrel is straightened to a gable.
+  - Every vertex on the roof (the roof, its trim, the gable ends, the hay door and the
+    cupola) moves by how far the gable's line is from the gambrel's at that point. The
+    shader has the knee (0.37 across, 1.6 up) from `SceneryMeshes.GAMBREL`, and a test
+    checks they agree.
+  - The roof is lit at the gable's pitch.
+
+**Shown:** `build/gfx/it15-steel-barns/`: two steel barns up close, one white and one
+gray with a red roof, under plain gables with the cupola on the ridge. The red barns keep
+their gambrels.
+
+**Cost:** none. The same mesh, and a few instructions on the barns' vertices.
+
+**Test:** `test_steel_barns_have_plain_gables`: the steel barns' and only theirs, some
+of the barns, each keeping its own eaves; and the shader's knee is the model's.
+
+### Iteration 16 (2026-12-01): plowed roads in winter
+
+**What was wrong:** in winter the road ran through snowy fields as clean as in July. It
+had crisp black edges, bare gravel shoulders and bright edge lines, and the same went for
+the town's streets.
+
+**What changed** (one global, `ground_snow`, from `Condition.snow`, and `g_plowed` in
+`ground.gdshaderinc`):
+- **The shoulders:** snow plowed off the lanes in a ridge, from just past the edge line
+  out over the gravel.
+- **The lane edges:** wisps of snow drifted back over them, more where it drifts. The
+  wisps come in long streaks along the road, and the edge line shows through between
+  them.
+- **The lanes:** salted pale, but for the wheel tracks, which stay dark.
+- **The streets in town:** plowed to the curbs.
+- **At night:** a line under the snow doesn't shine back in the headlights.
+
+**Shown:** `build/gfx/it16-plowed/before-and-after.png`: the road at mile 5, past the
+Kalona creamery, and from the driver's seat.
+
+**Cost:** none. A few instructions on the road and the streets.
+
+**Test:** `test_winter_roads_are_plowed`.
+
+### Iteration 17 (2026-12-01): the ditch's grass
+
+**What was wrong:** past the road's mown foreslope (`RoadMesher.DITCH_EDGE`, 10 m out),
+the ditch and its back slope up to the field were the same smooth, even grass as a lawn.
+
+**What changed** (`terrain.gdshader`, the verge band; plan item 7):
+- **Taller grass:** rougher and darker in tufts, from two layers of noise at 0.8 and 2.6 m.
+- **Seed heads:** going tan in flecks, fading out when too fine to see.
+- **Under snow:** the tufts are only a slight unevenness, like drifted snow.
+- **Tuning:** a first try had the seed heads as yellow blotches; they're smaller and
+  fewer now.
+
+**Shown:** `build/gfx/it17-ditch/before-and-after.png`: mile 5 and mile 9 in summer, and
+mile 9 in the storm.
+
+**Cost:** none. A few instructions on the verge band.

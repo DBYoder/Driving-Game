@@ -70,6 +70,7 @@ void fragment() {
 		col = g_gravel(gravel * 0.98, wp, px) * mix(0.93, 1.07, tracks);
 	}
 	col = on_road ? col : g_grass(verge * 0.97, wp, px);
+	col = mix(col, SNOW, on_road ? g_plowed(hw - a, along, lateral) : 0.0);  // (plowed to the curbs)
 	float soaked = on_road && info.x < 0.5 ? g_soaked(wp) : 0.0;  // (wet: the paved streets)
 	col *= 1.0 - WET_DARK * soaked;
 	ALBEDO = col;

@@ -10,6 +10,7 @@
 
 global uniform float ground_detail;  // 0: only the broad patches (Low), 1: all of it
 global uniform float ground_wet;  // rain on the paving, 0-1 (Condition.rain)
+global uniform float ground_snow;  // snow on the ground, 0-1 (Condition.snow): plowed off the roads
 // At night, the lamps and headlights nearest the camera (NightLamps): a column each, rows
 // (position, reach), (light, 0 for a lamp / 1 for headlights), (headlights' direction,
 // spread, length).
@@ -142,6 +143,17 @@ vec3 g_emission(vec3 albedo, vec3 world, float sheen) {
 const float WET_DARK = 0.32;
 float g_soaked(vec2 p) {
 	return ground_wet * (0.6 + 0.4 * g_noise(p / 6.0));
+}
+
+// Snow by a plowed road's edge: how much of the paving `in` m in from its edge is under
+// it (wisps drifted back over it from the plow's ridge, more where `along` the road it
+// drifts), 0-1. `in` < 0 is out past the edge: the ridge itself, all snow.
+const vec3 SNOW = vec3(0.88, 0.90, 0.94);
+float g_plowed(float in_m, float along, float across) {
+	float drift = g_noise(vec2(along / 9.0, across * 1.7)) * 0.6 + g_noise(vec2(along / 2.3, across * 3.1) + 7.0) * 0.4;
+	float ridge = 1.0 - smoothstep(-0.6, 0.2, in_m);
+	float wisps = (1.0 - smoothstep(0.0, 1.1 * drift, in_m)) * smoothstep(0.45, 0.75, drift);
+	return ground_snow * max(ridge * (0.85 + 0.15 * drift), wisps);
 }
 
 // ...and mirrors the haze at a glancing look, so the paving ahead shines: added to the

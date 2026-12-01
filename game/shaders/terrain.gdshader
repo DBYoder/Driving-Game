@@ -110,7 +110,15 @@ void fragment() {
 		smoothstep(0.55, 0.8, g_noise(wp / 7.0 + 5.1)));
 	crop = mix(crop, understory, smoothstep(0.16, 0.32, woods));
 	crop = mix(lawn, crop, smoothstep(yard_width - 8.0, yard_width, yard_dist));
-	ALBEDO = mix(g_grass(verge, wp, px), crop, smoothstep(verge_width - 3.0, verge_width + 3.0, road_dist));
+	// The ditch, past the road's mown foreslope (RoadMesher.DITCH_EDGE, 10 m out) to the
+	// field: taller grass, rougher and darker in tufts, its seed heads going tan; under
+	// snow, the snow drifted a little.
+	float tuft = g_noise(wp / 0.8 + 3.3) * 0.6 + g_noise(wp / 2.6 + 9.1) * 0.4;
+	vec3 ditch = g_grass(verge * mix(vec3(1.0), vec3(0.86, 0.9, 0.8), tinted), wp, px)
+		* (1.0 + (mix(0.5, tuft, g_fine(0.8, px)) - 0.6) * mix(0.12, 0.36, tinted));
+	float heads = smoothstep(0.72, 0.86, g_noise(wp / 0.3 + 21.0)) * tinted * g_fine(0.3, px);
+	ditch = mix(ditch, verge * vec3(1.3, 1.12, 0.86), heads * 0.3);
+	ALBEDO = mix(ditch, crop, smoothstep(verge_width - 3.0, verge_width + 3.0, road_dist));
 	// (The sky's reflection, as the sun's fix needs to know it: shaders/sun.gdshaderinc.)
 	SPECULAR = 0.0;
 	EMISSION = g_emission(ALBEDO, world_pos, 1.0);

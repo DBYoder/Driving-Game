@@ -86,3 +86,21 @@ func test_each_condition_has_its_own_grade() -> void:
 func test_the_trees_through_the_year() -> void:
 	check(Condition.preset("harvest").fall == 1.0 and Condition.preset("summer").fall == 0.0, "fall colors at harvest")
 	check(Condition.preset("winter").bare == 1.0 and Condition.preset("harvest").bare == 0.0, "bare branches in winter")
+
+
+func test_the_summer_fields_are_deep_green() -> void:
+	var c := Condition.preset("summer")
+	var lum := func(k: Color) -> float: return 0.2126 * k.r + 0.7152 * k.g + 0.0722 * k.b
+	check(lum.call(c.corn_ground) < lum.call(c.soybeans) and lum.call(c.soybeans) < lum.call(c.verge),
+		"corn darker than beans, beans than the grass: a patchwork from above")
+	for k: Color in [c.corn_ground, c.soybeans, c.pasture, c.verge]:
+		check(k.g < 0.55 and k.r < k.g * 0.8, "green, not lime or straw (%s)" % k)
+
+
+func test_winter_roads_are_plowed() -> void:
+	check(ProjectSettings.has_setting("shader_globals/ground_snow"), "the ground's snow is a shader global (Main sets it from Condition.snow)")
+	check(Condition.preset("winter").snow > 0.5 and Condition.preset("summer").snow == 0.0, "snow in winter only")
+	var road: String = preload("res://shaders/road.gdshader").code
+	var street: String = preload("res://shaders/street.gdshader").code
+	check(road.contains("g_plowed(") and street.contains("g_plowed("), "the road and the streets plowed, the snow on their edges")
+	check(road.contains("* (1.0 - plowed)"), "and a line under the snow doesn't shine in the headlights")

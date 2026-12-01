@@ -72,7 +72,7 @@ func test_some_houses_have_hip_roofs() -> void:
 	var by_kind := {}
 	for b: Dictionary in hw1.buildings:
 		var c := scenery._roof(b, b.kind, Scenery.building_seed(b), 0.2, float(b.height) + 0.2)
-		var hip := c.a > 7.0
+		var hip := c.a > 7.0 and c.a < 15.0  # (+8; a steel barn's plain gable is +16)
 		by_kind[b.kind] = by_kind.get(b.kind, 0) + int(hip)
 		if b.kind == "house" and str(b.get("roof", "gable")) == "gable":
 			houses += 1
@@ -97,6 +97,30 @@ func test_some_houses_have_hip_roofs() -> void:
 	var code: String = preload("res://shaders/scenery.gdshader").code
 	check(code.contains("HOUSE_EAVES = %s;" % str(SceneryMeshes.HOUSE_EAVES)) and code.contains("HOUSE_ENDS = %s;" % str(SceneryMeshes.HOUSE_ENDS)),
 		"the shader's overhangs are the model's")
+
+
+func test_steel_barns_have_plain_gables() -> void:
+	var scenery := Scenery.new()
+	scenery.route = hw1
+	var steel := 0
+	var barns := 0
+	for b: Dictionary in hw1.buildings:
+		var seed := Scenery.building_seed(b)
+		var c := scenery._roof(b, b.kind, seed, 0.2, float(b.height) + 0.2)
+		if b.kind == "barn" and str(b.get("roof", "gable")) == "gable":
+			barns += 1
+			var plain := c.a > 15.0
+			steel += int(plain)
+			check(plain == Scenery.steel_barn(scenery._building_color("barn", seed)), "a steel barn's plain, a red one's a gambrel")
+			check(not plain or (c.a - 16.0 > 0.04 and c.a - 16.0 <= 1.0), "and keeps its own eaves")
+		elif b.kind != "barn":
+			check(c.a < 15.0, "only barns")
+	check(steel > barns / 5 and steel < barns * 3 / 5, "some barns are steel (%d of %d)" % [steel, barns])
+	check(not Scenery.steel_barn(Scenery.BARN_COLORS[0]) and Scenery.steel_barn(Scenery.BARN_COLORS[3]), "red's a painted barn, white steel")
+	scenery.free()
+	var code: String = preload("res://shaders/scenery.gdshader").code
+	var knee: Vector2 = SceneryMeshes.GAMBREL[1]
+	check(code.contains("az > %.2f" % knee.x) and code.contains("%.1f +" % knee.y), "the shader straightens the model's own gambrel")
 
 
 func test_far_models_are_lighter() -> void:

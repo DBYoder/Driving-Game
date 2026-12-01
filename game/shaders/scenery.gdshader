@@ -4,7 +4,8 @@
 //
 // Per instance: COLOR tints the walls (it's already multiplied into the vertex colors);
 // INSTANCE_CUSTOM is the roof's color (rgb) and the eaves' share of the height (a; plus 8
-// for a house's hip roof: its gable ends sloped back to the ridge, which ends short): a
+// for a house's hip roof: its gable ends sloped back to the ridge, which ends short; plus
+// 16 for a steel barn's plain gable: its gambrel straightened): a
 // model's walls (y 0 to 1) are fitted under the eaves, its roof (1 to 2) between them and
 // the ridge. Plus 2 for a roof sloping one way, up to the +z side (a lean-to, or half a
 // gable roof the lidar cut along its ridge), 4 up to the -z side: the ridge is moved to
@@ -97,6 +98,8 @@ void vertex() {
 	if (fitted) {
 		vec3 scale = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
 		float ea = INSTANCE_CUSTOM.a;
+		float plain = step(15.0, ea);
+		ea -= 16.0 * plain;
 		float hip = step(7.0, ea);
 		ea -= 8.0 * hip;
 		float lean = ea > 3.0 ? -1.0 : (ea > 1.5 ? 1.0 : 0.0);
@@ -130,6 +133,13 @@ void vertex() {
 			VERTEX = vec3(0.0);  // (nor the gables' attic windows)
 		}
 		bool roofy = part == 1.0 || part == 2.0 || y > 1.0 || hip_end;
+		if (plain > 0.5 && roofy) {
+			// A steel barn: the gambrel (SceneryMeshes.GAMBREL: a knee at 0.37 across, 1.6 up)
+			// straightened to a gable, everything on the roof moved with it.
+			float az = abs(VERTEX.z);
+			float gambrel = az > 0.37 ? 1.0 + (0.5 - az) / 0.13 * 0.6 : 1.6 + (0.37 - az) / 0.37 * 0.4;
+			y += (1.0 + (0.5 - az) * 2.0) - gambrel;
+		}
 		float side = sign(NORMAL.z);
 		VERTEX.y = roofy ? e + (y - 1.0) * (1.0 - e) : y * e;
 		if (roofy) {  // each side of the ridge squeezed or stretched to meet it where it is
@@ -145,7 +155,8 @@ void vertex() {
 		}
 		if (part == 1.0) {
 			COLOR.rgb = INSTANCE_CUSTOM.rgb * UV.y;
-			NORMAL = vec3(0.0, UV2.x * (1.0 - 2.0 * ridge * side), side * UV2.y * (1.0 - e));
+			vec2 slope = plain > 0.5 ? vec2(0.5, 1.0) : UV2;  // (run, rise: a gable's)
+			NORMAL = vec3(0.0, slope.x * (1.0 - 2.0 * ridge * side), side * slope.y * (1.0 - e));
 		} else if (part >= 2.0) {
 			COLOR.rgb = vec3(UV2.x, UV2.y, UV.y);
 		} else if (hip_end) {

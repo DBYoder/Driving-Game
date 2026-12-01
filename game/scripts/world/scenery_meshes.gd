@@ -57,7 +57,7 @@ const SHED_TRIM := Color(0.86, 0.86, 0.85)
 
 ## Roof profiles, from the eaves on the +z side up to the ridge (z, y).
 const GABLE: Array[Vector2] = [Vector2(0.5, 1.0), Vector2(0.0, 2.0)]
-const GAMBREL: Array[Vector2] = [Vector2(0.5, 1.0), Vector2(0.37, 1.6), Vector2(0.0, 2.0)]
+const GAMBREL: Array[Vector2] = [Vector2(0.5, 1.0), Vector2(0.37, 1.6), Vector2(0.0, 2.0)]  ## (scenery.gdshader straightens it for a steel barn)
 
 
 static var _siding := 0.0  ## the walls' siding in the model being built

@@ -435,7 +435,15 @@ func _roof(b: Dictionary, kind: String, i: int, below: float, height: float) -> 
 		color.a += 2.0 if float(b.get("high", 1)) > 0.0 else 4.0
 	elif kind == "house" and shape == "gable" and hipped(b, i, eave):
 		color.a += 8.0  # a hip roof (the shader slopes the gable ends back)
+	elif kind == "barn" and shape == "gable" and steel_barn(_building_color(kind, i)):
+		color.a += 16.0  # a plain gable, not a gambrel (the shader straightens the roof)
 	return color
+
+
+## A barn painted white or gray is a machine-built steel one: a plain gable roof, not
+## the old red barns' gambrel.
+static func steel_barn(walls: Color) -> bool:
+	return walls.g > 0.4
 
 
 ## Does this house have a hip roof? Picked per house (the lidar can tell a hip from a gable,
