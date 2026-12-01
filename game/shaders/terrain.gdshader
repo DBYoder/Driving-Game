@@ -116,25 +116,40 @@ void fragment() {
 	float verge_sat = (max(verge.r, max(verge.g, verge.b)) - min(verge.r, min(verge.g, verge.b)))
 		/ max(max(verge.r, max(verge.g, verge.b)), 0.01);
 	float tinted = smoothstep(0.1, 0.3, verge_sat);
-	crop = mix(crop, g_grass(verge * mix(vec3(1.0), vec3(0.92, 0.95, 0.88), tinted), wp, px), fence * 0.85);
-	vec3 lawn = g_grass(verge * mix(vec3(1.0), vec3(0.92, 1.08, 0.86), tinted), wp, px);
+	// Each of these is mixed in with a weight that's exactly 0 over most of the ground (a
+	// field's middle, away from the road, the woods and the yards), so each is only worked out
+	// where it can show: the same picture for a good share fewer noise lookups per pixel.
+	// (`px` is taken above, outside every branch: it needs the screen's derivatives.)
+	if (fence > 0.0) {
+		crop = mix(crop, g_grass(verge * mix(vec3(1.0), vec3(0.92, 0.95, 0.88), tinted), wp, px), fence * 0.85);
+	}
 	// The woods' floor, under the trees (UV2.x: how much of the ground's under the crowns;
-	// all of it by a third, where the corn stops: CornField.WOODS_EDGE): shaded, last year's leaves and the
-	// odd patch of grass; under snow, snow a little shaded. (A yard's mown, trees or not.)
-	vec3 litter = verge * mix(vec3(0.86), vec3(0.62, 0.55, 0.42), tinted) * (0.88 + 0.24 * g_noise(wp / 2.7));
-	vec3 understory = mix(litter, g_grass(verge * mix(vec3(0.86), vec3(0.7, 0.74, 0.6), tinted), wp, px),
-		smoothstep(0.55, 0.8, g_noise(wp / 7.0 + 5.1)));
-	crop = mix(crop, understory, smoothstep(0.16, 0.32, woods));
-	crop = mix(lawn, crop, smoothstep(yard_width - 8.0, yard_width, yard_dist));
+	// all of it by a third, where the corn stops: CornField.WOODS_EDGE): shaded, last year's
+	// leaves and the odd patch of grass; under snow, snow a little shaded. (A yard's mown,
+	// trees or not: it's drawn over.)
+	if (woods > 0.16) {
+		vec3 litter = verge * mix(vec3(0.86), vec3(0.62, 0.55, 0.42), tinted) * (0.88 + 0.24 * g_noise(wp / 2.7));
+		vec3 understory = mix(litter, g_grass(verge * mix(vec3(0.86), vec3(0.7, 0.74, 0.6), tinted), wp, px),
+			smoothstep(0.55, 0.8, g_noise(wp / 7.0 + 5.1)));
+		crop = mix(crop, understory, smoothstep(0.16, 0.32, woods));
+	}
+	if (yard_dist < yard_width) {
+		vec3 lawn = g_grass(verge * mix(vec3(1.0), vec3(0.92, 1.08, 0.86), tinted), wp, px);
+		crop = mix(lawn, crop, smoothstep(yard_width - 8.0, yard_width, yard_dist));
+	}
 	// The ditch, past the road's mown foreslope (RoadMesher.DITCH_EDGE, 10 m out) to the
 	// field: taller grass, rougher and darker in tufts, its seed heads going tan; under
 	// snow, the snow drifted a little.
-	float tuft = g_noise(wp / 0.8 + 3.3) * 0.6 + g_noise(wp / 2.6 + 9.1) * 0.4;
-	vec3 ditch = g_grass(verge * mix(vec3(1.0), vec3(0.86, 0.9, 0.8), tinted), wp, px)
-		* (1.0 + (mix(0.5, tuft, g_fine(0.8, px)) - 0.6) * mix(0.12, 0.36, tinted));
-	float heads = smoothstep(0.72, 0.86, g_noise(wp / 0.3 + 21.0)) * tinted * g_fine(0.3, px);
-	ditch = mix(ditch, verge * vec3(1.3, 1.12, 0.86), heads * 0.3);
-	ALBEDO = mix(ditch, crop, smoothstep(verge_width - 3.0, verge_width + 3.0, road_dist));
+	float into_crop = smoothstep(verge_width - 3.0, verge_width + 3.0, road_dist);
+	if (into_crop < 1.0) {
+		float tuft = g_noise(wp / 0.8 + 3.3) * 0.6 + g_noise(wp / 2.6 + 9.1) * 0.4;
+		vec3 ditch = g_grass(verge * mix(vec3(1.0), vec3(0.86, 0.9, 0.8), tinted), wp, px)
+			* (1.0 + (mix(0.5, tuft, g_fine(0.8, px)) - 0.6) * mix(0.12, 0.36, tinted));
+		float heads = smoothstep(0.72, 0.86, g_noise(wp / 0.3 + 21.0)) * tinted * g_fine(0.3, px);
+		ditch = mix(ditch, verge * vec3(1.3, 1.12, 0.86), heads * 0.3);
+		crop = mix(ditch, crop, into_crop);
+	}
+	ALBEDO = crop;
 	// (The sky's reflection, as the sun's fix needs to know it: shaders/sun.gdshaderinc.)
 	SPECULAR = 0.0;
 	EMISSION = g_emission(ALBEDO, world_pos, 1.0);

@@ -123,6 +123,10 @@ cheap to draw. Done:
   shader as the near, so it varies; the horizon's own chunks (`horizon_terrain.gd`, past the
   detailed tiles) are untouched.
 
+**What's left is in `docs/GRAPHICS_NEXT.md`**, a work list written to be handed to the next
+session: what to verify first, what looks wrong (with where to fix it), what to ask the owner,
+and what needs the lidar download. It supersedes the list below.
+
 Seen and not done yet:
 - **Hip roofs from the lidar.** Pass 11 picks them per house. Reading them off the lidar
   needs the point clouds again (a 1.5 GB download).
@@ -909,3 +913,54 @@ is smoking.
   `capture <after> --like=<before> --shots=mile-5,in-car --routes=highway1 --conditions=summer`,
   then `compare <before> <after>`.
 - `run_tests.gd` takes file names after `--`: `-- test_models test_routes`.
+
+### Iteration 21 (2026-12-01): no work for weather that isn't on, and a benchmark that measures
+
+**What was wrong:** writing iteration 19's cost note, I looked again at my own shader
+additions and found work done for nothing:
+- `g_plowed` (snow) and `g_soaked` (rain) ran their noise lookups on every road, street and
+  lot pixel in summer, when there's no snow or rain to show.
+- The terrain computed the ditch's grass, the woods' floor, the yards' lawn and the fence
+  row's grass for every pixel, though each is mixed in with a weight that's exactly 0 over most
+  of the ground (a field's middle, away from the road, the woods and the yards).
+
+**What changed:**
+- `ground_wet` and `ground_snow` are globals, the same for every pixel, so `g_soaked`,
+  `g_plowed` and the road's salt and snow block return at once when they're 0.
+- `terrain.gdshader` does each of the four only where its weight isn't 0 (`px`, which needs
+  the screen's derivatives, is taken once at the top, outside every branch).
+
+**The picture is the same.** 31 pictures (8 shots in summer, storm, night and winter),
+rendered with the old and new shaders. The renders are not pixel-repeatable (the corn and the
+wind move with real time), so each version was rendered twice and every pixel that changed
+within either pair was masked out (grown by 2 pixels). Outside the mask, 302 of 22,118,400
+pixels differ by more than 2/255 (0.0014%), scattered singles: a changed band would be
+thousands.
+
+**The benchmark was measuring nothing,** and this is why earlier iterations' "7 or 8 fps" was
+no answer. It timed frames by the `delta` the engine hands `_process`, and the engine caps that at 8
+physics ticks (133 ms). On a software renderer at High every frame is slower than that, so it
+read exactly 7.50 fps, 133.3 ms, 278 frames, run after run (the "7 or 8" was `%.0f` rounding
+7.5). On the wall clock the same drive is **about 2.2 fps (430 ms a frame)**. `--benchmark` times
+real frames now, and prints two decimals and milliseconds. A related option: `--gallery=... --time=<n>`
+times n frames of each picture held still, a steadier comparison than a moving drive.
+
+**Measured, as far as this can be:** three alternating pairs, committed shaders against the new
+(High preset, software renderer, Highway 1):
+
+| Run | Before | After | Difference |
+|---|---|---|---|
+| 1 | 470.4 ms | 462.9 ms | -7.5 ms |
+| 2 | 430.2 ms | 417.6 ms | -12.6 ms |
+| 3 | 415.0 ms | 397.5 ms | -17.5 ms |
+
+The new is faster in all three, by 2.9% on average. That's suggestive, not proof: identical code
+varies by about 10% between runs (470, 430 and 415 ms on one build), and the pairs aren't quite
+like for like (the drive covers more road when it runs faster). It isn't a measure of a real GPU.
+
+**Cost:** it's a saving: the weather and the terrain's rare layers cost nothing where they're
+not showing.
+
+**Tests:** none new. The change keeps behavior exactly, so the pixel comparison above is the test,
+and the existing 78 tests that load these shaders pass. (A GDScript test can't read a shader's
+branches; a golden-image test needs deterministic renders, item E1 of `docs/GRAPHICS_NEXT.md`.)

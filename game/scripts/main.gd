@@ -42,6 +42,8 @@ extends Node3D
 ##                        headless with --fixed-fps 60 to go faster than real time)
 ##   --smoke-test         load everything, drop the car on the road, check it, exit 0/1
 ##   --benchmark          autopilot at 70 mph for 40 s, print fps, draw calls, triangles
+##   --time=<frames>      with --gallery: after each picture, time that many frames of it held
+##                        still (a steadier way to compare two shaders than --benchmark)
 ##   --screenshot=<path>  let the car settle, save a PNG, exit
 ##   --gallery=<json>     take a list of pictures from anywhere along the route (written
 ##                        by tools/gfx_loop.py: see _gallery), save PNGs, exit
@@ -377,7 +379,7 @@ func _ready() -> void:
 	elif args.has("screenshot"):
 		_screenshot(args.screenshot)
 	elif args.has("gallery"):
-		_gallery(args.gallery)
+		_gallery(args.gallery, int(args.get("time", 0)))
 	elif args.has("benchmark"):
 		add_child(Benchmark.new())
 
@@ -930,7 +932,7 @@ func _smoke_test() -> void:
 ## (each [x, z] in the world, "eye_up" and "look_up" meters over the ground there; "fov"
 ## degrees). "hide_car" leaves the car out, "traffic" puts some in view (--traffic-near).
 ## A PNG each into `out`, named for the shot's "name"; exits 1 if any couldn't be saved.
-func _gallery(path: String) -> void:
+func _gallery(path: String, time_frames := 0) -> void:
 	var spec = JSON.parse_string(FileAccess.get_file_as_string(path))
 	if typeof(spec) != TYPE_DICTIONARY:
 		push_error("gallery: can't read %s" % path)
@@ -963,6 +965,11 @@ func _gallery(path: String) -> void:
 		var err := get_viewport().get_texture().get_image().save_png(file)
 		print("gallery ", file, " -> ", error_string(err))
 		failed += int(err != OK)
+		if time_frames > 0:  # --time=<frames>: how long the picture takes to draw, held still
+			var from := Time.get_ticks_usec()
+			for i in time_frames:
+				await RenderingServer.frame_post_draw
+			print("gallery time ", shot.get("name", "shot"), " ", "%.1f" % ((Time.get_ticks_usec() - from) / 1000.0 / time_frames), " ms a frame")
 	get_tree().quit(1 if failed > 0 else 0)
 
 
