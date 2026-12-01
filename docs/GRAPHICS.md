@@ -1,136 +1,41 @@
 # Graphics: the plan and the loop
 
-How the game's look gets better, one fix at a time. **The plan** is the backlog, biggest
-problems first. **The loop** is how each fix gets made and checked. **The log** records
-what each iteration changed and showed.
+How the game's look gets better, one fix at a time. **Done** and **open** say where it stands,
+**the loop** is how each fix gets made and checked, and **the log** records what each iteration
+changed, how it was shown and what it cost, as measured.
 
-## The plan
+## Done
 
-Ordered by how much each problem breaks the picture for someone driving the road. Each
-item names where the fix lives. Done items move to the log.
+By what it's of, with the iteration in the log:
+- **Buildings' shapes and spacing:** roofs that can't be real, fixed at the bake (1); room between
+  the trees and the buildings (2) and between the buildings (12).
+- **Roofs:** hip roofs on some houses (11), plain gables on the steel barns (15), Quonsets (28),
+  silos' domes (27).
+- **Walls:** siding by the meter and the hog barns' curtains (10), corrugated bins (13), windows
+  by the meter (26), concrete-stave and blue steel silos (27), contact shading (6).
+- **Trees:** each its own color through the year, bare in winter, snow on the conifers (4);
+  columnar and spreading forms (29); bare crowns thinning to the haze at their edges (30).
+- **The ground:** snow on the lawns (3); the woods' floor (7); the corn from above (9); summer's
+  greens (14); the ditch's grass (17); fields that differ, to the horizon (19); muddy creek banks (25).
+- **Roads and towns:** asphalt up close (6), wet roads and paving (5, 6), plowed roads (16), curbs
+  and sidewalks in town (31).
+- **Water:** muddy, rippling, the sky in it (6).
+- **Vehicles and animals:** glossy paint (3), round engine smoke (20), semis and grain trucks and
+  every vehicle's lamps on it (23), the deer (24).
+- **Light and weather:** color per condition, the moon and the towns' glow (3), paint and signs
+  that shine in the headlights (5), rain on the windshield and the wipers (8), rain and snow unseen
+  at the lens (22).
+- **Things through each other:** signs, poles, fences and bales (18).
+- **Cost:** the weather and the terrain's rare layers cost nothing where they don't show, and the
+  benchmark times real frames (21).
+- **Looked at, nothing to fix:** every condition again (22), the horizon's ground and the sky (30).
 
-### 1. Buildings (from the lidar, so they're where the real ones are)
+## Open
 
-1. **Shapes that can't be real.** *Iteration 1.* Roofs read off the lidar come out wrong in
-   several ways:
-   - A gable cut along its ridge becomes two single-slope halves, or one when the other
-     half went to a neighbor. The game draws it as one wall standing up to the ridge, with
-     a huge slope behind it.
-   - A house or barn reads as one slope.
-   - Strips are left over from cutting joined roofs apart.
-   - A silo becomes a 22 m red box, and a co-op's bins and elevator become 30 m "barns".
-   - A row of buildings becomes one 75 m "house".
-
-   Fix: `tools/buildings.py`, called from the bake's `tidy()`.
-- ~~**Room between the buildings.**~~ Done in iteration 12 (the owner: "some buildings
-  collide... buildings should not touch, and should also have logical separation").
-2. **Roof forms.** *Iteration 11: hip roofs on some houses; iteration 15: plain gables
-   on the steel barns.* Barns have a gambrel and everything else a gable. Add hip roofs on some
-   houses, round-roofed quonsets, and low hog barns with curtain sides and a ridge vent.
-   Give a gable to the plainer barns (machine-built ones aren't gambrels). Pick by kind,
-   size and how near town, until the bake can read the roof's profile off the lidar.
-   Fix: `scenery_meshes.gd`, `shaders/scenery.gdshader`.
-3. **Walls that look built.** *Iteration 10: the siding and the hog barns' curtains.* Long walls are blank or carry a few stretched windows. Space
-   windows and doors to the wall's length, give machine sheds sliding doors, steel sheds
-   their panel lines, houses a porch and a foundation line. Fix: `scenery.gdshader`.
-4. **Bins and silos.** *Iteration 13: the bins' corrugated steel.*
-   - Bins: corrugated steel with cone roofs.
-   - Silos: concrete stave with a dome.
-   - Co-ops: bins in groups, with legs and catwalks.
-
-   Fix: `scenery_meshes.gd`.
-5. **Footprints.** Add attached garages and L-shaped houses as joined boxes, and turn a
-   building's pieces to the main building's yaw. Fix: `tools/bake_lidar.py` (the split).
-
-### 2. Trees and the green
-
-- ~~**Room between trees and buildings.**~~ Done in iteration 2.
-6. **Tree variety.** Every tree is the same round blob in about the same green. Add three
-   or four crown shapes (round, a tall cottonwood, columnar), vary their size and color,
-   plant windbreak rows of conifers, and give winter bare branches. Fix:
-   `scenery_meshes.gd`, `scenery.gdshader`, `condition.gd`.
-7. **Field edges and ditches.** *Iteration 17: the ditch grass.* Add taller ditch grass and the odd volunteer tree. Fix:
-   `shaders/terrain.gdshader`, `roadside.gd`.
-
-### 3. The ground and the road in weather
-
-8. **Wet roads in the storm.** Give the asphalt a sheen and spray off traffic. **Snow in
-   winter:** cover the shoulders and drifts in the furrows. Fix: `road.gdshader`,
-   `terrain.gdshader`, `weather.gd`.
-9. **Fields to the horizon.** *Iteration 19.* The far patchwork is uniform; vary it like the near fields.
-   Fix: `terrain.gdshader`, `horizon_terrain.gd`.
-
-### 4. Water, cars and effects
-
-10. **Water that ripples** and reflects the sky on the creeks and the English River.
-11. **Car paint that catches the sky**, and better wheels.
-12. **Rain on the windshield** in the in-car view, and rounder smoke and dust. (Windshield
-    done in iteration 8; engine smoke in iteration 20; the tire dust was already soft.)
-
-### 5. Rendering
-
-13. **Anti-aliasing on Medium** (FXAA or 2x MSAA in the Compatibility renderer). Watch the
-    pop-in distances (the QA drive reports them).
-
-### From the review (2026-11-30): improvements that cost nothing to draw
-
-The owner asked for improvements that don't cost performance. Each of these adds no draw
-calls, models, textures or passes: only values, a few instructions in shaders that already
-run, or data worked out at bake time.
-
-Tested in this renderer:
-- Color adjustments work, and they're done in the tonemapping pass it runs anyway.
-- Sky reflections work, and the sky is still, so its reflection is drawn once.
-- FXAA doesn't exist here (switching it on changed nothing), so anti-aliasing on Medium
-  would be 2× MSAA. That has a real cost: leave it on High.
-
-1. ~~Snow on the lawns~~ (pass 3).
-2. ~~Color per condition~~ (pass 3).
-3. ~~Paint and glass that catch the sky~~ (pass 3).
-4. ~~A brighter moon, and the towns' glow on the night sky~~ (pass 3).
-5. ~~Tree variety: each tree its own fall color and crown shape~~ (pass 4).
-6. ~~Bare winter trees, with snow on the conifers~~ (pass 4).
-7. ~~A wet road in the storm~~ (pass 5).
-8. ~~Road paint and signs that shine in the headlights~~ (pass 5).
-9. ~~Smoother asphalt up close~~ (pass 6).
-10. ~~Contact shading: the walls darker at their foot and under the eaves~~ (pass 6).
-11. ~~Water: muddy, rippling, the sky in it~~ (pass 6).
-12. ~~The woods' floor: no crop rows under the trees~~ (pass 7, baked). Muddy creek banks are
-    left for later.
-13. ~~Shading baked into the models' vertex colors~~: the trees had it already, and the walls'
-    is per pixel (pass 6). See iteration 7.
-
-### After the list: what the loop finds next
-
-With the 13 done, each pass looks at the latest capture for the most visible thing left,
-cheap to draw. Done:
-- ~~Rain on the windshield, and the wipers~~ (pass 8). The in-car view in the storm had
-  the world's rain streaks but nothing on the glass.
-- ~~Corn from above~~ (pass 9).
-- ~~Walls that look built~~ (pass 10, plan item 3): the siding, and the hog barns'
-  curtain sides.
-- ~~Hip roofs~~ on some houses (pass 11, plan item 2), picked per house.
-- ~~Room between the buildings~~ (iteration 12, the owner's report).
-- ~~Corrugated bins~~ (iteration 13, plan item 4).
-- ~~Summer greens~~ (iteration 14): the fields were a pale lime, corn and beans alike.
-- ~~Gables on the plainer barns~~ (iteration 15, plan item 2): the steel ones.
-- ~~Plowed roads in winter~~ (iteration 16): the road was summer-clean through the snow.
-- ~~Ditch grass~~ (iteration 17, plan item 7).
-- ~~Things clipping through each other~~ (iteration 18, the owner's report): signs, and what
-  the sweep after it found.
-- ~~Round engine smoke~~ (iteration 20, plan item 12).
-- ~~Fields to the horizon~~ (iteration 19, plan item 9): in part. The far ground is the same
-  shader as the near, so it varies; the horizon's own chunks (`horizon_terrain.gd`, past the
-  detailed tiles) are untouched.
-
-**What's left is in `docs/GRAPHICS_NEXT.md`**, a work list written to be handed to the next
-session: what to verify first, what looks wrong (with where to fix it), what to ask the owner,
-and what needs the lidar download. It supersedes the list below.
-
-Seen and not done yet:
-- **Hip roofs from the lidar.** Pass 11 picks them per house. Reading them off the lidar
-  needs the point clouds again (a 1.5 GB download).
-- **The rest of plan item 2:** quonsets.
+**`docs/GRAPHICS_NEXT.md`** is the work list, written to be handed to the next session: what to
+verify (A2, a real device's frame rate), what still looks plain (the co-ops, houses' porches and
+foundations, the towns' details, wheels), the owner's calls (C1 to C7: what would cost draw calls or
+change the game) and what needs the lidar again (D1).
 
 ## The loop
 
@@ -1280,7 +1185,9 @@ corners, where C Avenue meets IA 1), against the item's list:
 - **The game** (`Streets`): a town street's ribbon carries a concrete gutter (kind 0.25), and its
   sidewalks are laid from the baked flags in the same surface (kind 3): no new draw call. The street
   shader draws the gutter and the sidewalk's concrete with a joint every 1.5 m; they're plowed in winter
-  and wet in the rain like the street.
+  and wet in the rain like the street. They're solid, as the street is (its cell's collision is built from
+  the same triangles): 6 cm up, a small bump to drive onto, with an asphalt surface's grip. None is nearer
+  than 8 m to IA 1's centerline, so a drive down the highway never meets one.
 - `Streets.street_at` tests each street run's bounding box before its segments (it was every segment of
   every street in the cell): the same answers, several times faster for everything that asks.
 

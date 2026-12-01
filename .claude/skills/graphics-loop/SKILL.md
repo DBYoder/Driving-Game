@@ -5,7 +5,8 @@ description: Run one iteration of the Highway 1 game's graphics loop. Capture th
 
 # One iteration of the graphics loop
 
-The plan, the backlog and the log of every iteration so far are in `docs/GRAPHICS.md`.
+What's done and the log of every iteration so far are in `docs/GRAPHICS.md`; what's open is
+`docs/GRAPHICS_NEXT.md`, the work list.
 Read them first. Each iteration fixes one problem properly: one you can see in the game,
 fixed at its source, shown fixed, with nothing else looking worse.
 
@@ -31,7 +32,7 @@ python tools/gfx_loop.py capture it<N>-before --conditions=summer
 ## 2. Pick
 
 Choose the one thing that most breaks the picture for someone driving the road. Use the
-backlog in `docs/GRAPHICS.md`, the audit's top scores, and what you saw. Prefer:
+work list in `docs/GRAPHICS_NEXT.md`, the audit's top scores, and what you saw. Prefer:
 
 - what's seen up close from the road over what's far off;
 - what's wrong over what's plain (a misshapen building before a missing window);
@@ -82,7 +83,8 @@ from before are pictured again even after the audit stops listing them.
   - what changed and where;
   - the before and after captures;
   - the audit counts before and after;
-  - anything left for later, moved into the backlog.
+  - the cost, as measured (alternating `--gallery --time` pairs or `--benchmark` runs);
+  - anything left for later, written into `docs/GRAPHICS_NEXT.md`.
 - Don't regenerate `docs/screenshots/`; CI takes its own.
 - Commit with the log entry in the message. Push only if the user's workflow says to.
 - Send the user one before/after image of the main change: the side-by-side from the

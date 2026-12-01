@@ -211,7 +211,7 @@ the windows; a porch on more sides and a foundation line are still open.
 - Why: the house model's windows are fixed fractions along the wall (`scenery_meshes.gd`
   `_house`, x at -0.34, -0.1, 0.12 and 0.34 of its length), so a 30 m house has 4 m-wide windows and a
   9 m one has narrow ones. Houses also lack a porch on most sides, and any foundation line.
-  (Plan item 3's unfinished half; the siding is done.)
+  (The siding was iteration 10.)
 - Do: draw windows in the shader by the meter, the way the siding is (see `siding_shade` and
   the `siding` varying: meters along and up the wall): a repeating pattern of windows every
   ~3 m along the wall, 1.0 x 1.3 m, dark glass with a lighter frame, skipped near the door
@@ -224,7 +224,7 @@ the windows; a porch on more sides and a foundation line are still open.
   contact sheets at night still show lit windows.
 
 **B6. Silos and the co-ops.** *M–L.* **Silos done (iteration 27);** the co-ops' legs, catwalks and
-headhouses are still open. Plan item 4's unfinished half. Silos are round bins with
+headhouses are still open. Silos were round bins with
 a cone roof like every bin (the iteration 13 corrugation is on all of them). A farm silo is a
 tall, narrow concrete-stave tower (horizontal hoops every 0.5 m, a dome), and a co-op is a
 group of tall steel bins with a leg (a tall box), catwalks and a headhouse
@@ -242,7 +242,7 @@ cylinder: in `scenery.gdshader`'s `vertex()` the roof's vertices are already mov
 gambrel); for a quonset, bend the gable roof's profile into an arc. Flag it on the instance's
 eaves value (it uses +2/+4 for lean-tos, +8 hip, +16 plain gable: use +32). Pin it.
 
-**B8. Tree crown shapes.** *S.* **Done (iteration 29).** Plan item 6's unfinished half: every broadleaf is the same
+**B8. Tree crown shapes.** *S.* **Done (iteration 29).** Every broadleaf was the same
 rounded crown; the shader varies width and height by a hash (`scenery.gdshader`, the leaves
 branch of `vertex()`). Add a columnar shape for about 10% (narrow to 0.5 and tall to 1.3) and a
 broad, flat-topped one for about 10%; they must still never be wider than the crown the bake
@@ -288,11 +288,11 @@ through a mailbox (it smashes) or a utility pole (solid, like a tree). Signs sta
 gravel shoulder, so it takes leaving the road. Options: leave it; solid posts; breakable like a
 mailbox for points. It's a gameplay change.
 
-**C2. Attached garages and L-shaped houses** (plan item 5). They'd need buildings that touch,
+**C2. Attached garages and L-shaped houses.** They'd need buildings that touch,
 and the owner has said buildings should not touch (iteration 12 gave every pair at least 3-4 m).
 Don't build it unless the owner says touching is fine for these.
 
-**C3. Anti-aliasing on Medium** (plan item 13). FXAA does nothing in this renderer; the only
+**C3. Anti-aliasing on Medium.** FXAA does nothing in this renderer; the only
 option is 2x MSAA, which has a real cost. Left for High. Ask before changing the presets.
 
 **C5. Alpha-tested twigs on bare winter trees** (B13). Breaking a bare crown's outline needs `discard`,
@@ -334,7 +334,8 @@ sway and fixes every random seed (corn, particles, clouds), so two renders of th
 identical. Then a test can compare a set of pictures against committed pictures (golden
 images), and "did this change anything else?" becomes exact. Start in `main.gd` `_gallery`.
 
-**E2. The plan in `docs/GRAPHICS.md` is a tangle.** *S.* It started as a numbered backlog, grew
+**E2. The plan in `docs/GRAPHICS.md` is a tangle.** *S.* **Done:** its top is Done and Open now, the
+log untouched. It started as a numbered backlog, grew
 a "from the review" list that repeats item numbers, and then an "after the list" log. Rewrite
 the top of the file as two short lists, Done (with the iteration) and Open (this file), without
 losing the log below it.
@@ -343,8 +344,11 @@ losing the log below it.
 that fails if High goes over, say, 450 draw calls (it's 406) or Low over 280. A change that
 adds a scenery kind then fails loudly, not quietly.
 
-**E4. Add the new pictures to `tools/gfx_shots.json`.** *S.* (The trucks are in: a shot's
-`"vehicles"` puts traffic in view, standing still.) Pin a shot for each of iterations
+**E4. Add the new pictures to `tools/gfx_shots.json`.** *S.* **Done:** pinned since: the trucks (a
+shot's `"vehicles"` puts traffic in view, standing still), the deer (`"deer"`), the creek's banks, the
+Quonsets, a steel barn, Kalona's streets; the ditch, the plowed road and the fields' drift are in the
+tour (`mile-5-corn`, `gravel-crossroad`, `mile-7-drone`) in every condition. Not pinned: a smoking
+car (a shot that damages the car would leave it damaged for the shots after; `--damage=0.9` shows it). Pin a shot for each of iterations
 14–21 that doesn't have one: a ditch in summer and in winter, a plowed road, a steel barn, a
 hip roof (`hip-roof-house`, exists), a smoking car, a field drift view.
 
