@@ -420,3 +420,33 @@ def test_the_creeks_banks_are_by_the_water():
     assert b[1, 16, 16] == 255                            # (as far under the water as the byte goes)
     assert not b[2].any()                                 # a tile with no water near it
     assert not bl.creek_banks(route, []).any()
+
+
+def test_town_streets_get_sidewalks_where_there_is_room():
+    route = {"terrain": {"tile_size_m": 256.0, "grid": 33, "tiles": [[0, 0, 0.0], [1, 0, 0.0]]},
+             "points": [500.0, 0.0, -50.0, 500.0, 0.0, 300.0]}  # IA 1, north-south at x = 500
+    town = {"name": "Kalona", "outline": [0, 0, 400, 0, 400, 256, 0, 256]}
+    def street(name, pts, kind="paved", hw=3.6, **kw):
+        flat = []
+        for x, z in pts:
+            flat += [x, 0.0, 0.0, 0.0, z]
+        return {"name": name, "kind": kind, "half_width": hw, "joins": [False, False], "points": flat, **kw}
+    main = street("C Ave", [(x, 128.0) for x in range(10, 251, 3)])          # east-west through town
+    cross = street("4th St", [(130.0, z) for z in range(10, 251, 3)])         # crossing it
+    gravel = street("Gravel Rd", [(x, 200.0) for x in range(10, 120, 3)], kind="gravel")
+    shop = {"x": 60.0, "z": 120.0, "length": 10.0, "width": 6.0, "yaw": 0.0}  # its back on C Ave's left side
+    walks = bl.sidewalks(route, [main, cross, gravel], [shop], [town])
+    assert set(walks) == {0, 1}                       # the paved streets in town; not the gravel road
+    left, right = walks[0]
+    xs = [x for x in range(10, 251, 3)]
+    at = lambda x: xs.index(x)
+    assert right[at(100)] == "1" and left[at(100)] == "1"  # a plain stretch: both sides
+    assert right[at(130)] == "0" and left[at(130)] == "0"  # across 4th St: none on the street
+    assert left[at(58)] == "0" and right[at(58)] == "1"    # by the shop, on its side only
+    assert not bl.sidewalks(route, [main], [], [])     # no towns, no sidewalks
+    to_ia1 = street("To IA 1", [(x, 60.0) for x in range(440, 498, 3)])     # runs up to IA 1 at x = 500
+    town2 = {"name": "T", "outline": [300, 0, 520, 0, 520, 256, 300, 256]}
+    xs2 = list(range(440, 498, 3))
+    for flags in bl.sidewalks(route, [to_ia1], [], [town2])[0]:
+        assert all(f == "1" for x, f in zip(xs2, flags) if x < 488)                  # along the street
+        assert all(f == "0" for x, f in zip(xs2, flags) if x > 500 - bl.SIDEWALK_IA1_CLEAR_M)  # not onto IA 1's shoulder

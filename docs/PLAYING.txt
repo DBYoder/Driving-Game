@@ -192,7 +192,8 @@ truck's and tractor's lights sit on it at night. The deer look like deer, some o
 bucks, gray-brown in the fall and winter. The creeks have muddy banks.
 A house's windows are evenly spaced and the same size on any house; not all are lit at night.
 Silos are concrete or blue steel towers with domes, not stretched grain bins. Some machine sheds are round-roofed Quonsets.
-Not every tree is round: some are tall and narrow, some broad and flat-topped. Raindrops no longer streak across the
+Not every tree is round: some are tall and narrow, some broad and flat-topped.
+The towns' streets have curbs and sidewalks. Raindrops no longer streak across the
 camera.
 
 v0.9.11: nothing clips through anything: the road signs' posts stand behind them, not through

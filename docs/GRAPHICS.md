@@ -1258,3 +1258,45 @@ and drone views, three alternating pairs: -14, +27 and -7 ms on about 205 (woods
 (drone): no steady difference.
 
 **Test:** `test_bare_crowns_let_the_sky_through_at_their_edges`.
+
+### Iteration 31 (2026-12-01): the towns' sidewalks
+
+Item B10. **Looked at** (Kalona's streets at eye level and from above, day and night: C, E and 4th, the
+corners, where C Avenue meets IA 1), against the item's list:
+- **No sidewalks or curbs** (fixed here): the asphalt ran straight into the lawn, so a town's streets
+  looked like country roads.
+- **The side streets are dark at night**: only the main streets have lights (`Landmarks._street_lights`),
+  so away from them there's the odd yard light. Street lights at the side streets' corners need their
+  poles and halos drawn: more draw calls in town, so it's the owner's call (`docs/GRAPHICS_NEXT.md` C7).
+- No parked cars, mailboxes or driveways along the town streets (the driveways are the highway's):
+  written down, not done.
+
+**What changed:**
+- **The bake** (`tools/bake_lidar.py sidewalks`, run by `--yards`, written to `walks.json`): for each
+  paved street (not a driveway) whose middle is in a town, per side, per point: whether a sidewalk's row
+  there (its inner edge, middle and outer edge, 2 m of grass past the street's edge, 1.5 m wide) is on the
+  terrain, off every street and driveway, at least 0.4 m from every building and 8 m from IA 1's
+  centerline. 132 town streets on Highway 1, 108 on Highway 22.
+- **The game** (`Streets`): a town street's ribbon carries a concrete gutter (kind 0.25), and its
+  sidewalks are laid from the baked flags in the same surface (kind 3): no new draw call. The street
+  shader draws the gutter and the sidewalk's concrete with a joint every 1.5 m; they're plowed in winter
+  and wet in the rain like the street.
+- `Streets.street_at` tests each street run's bounding box before its segments (it was every segment of
+  every street in the cell): the same answers, several times faster for everything that asks.
+
+**Why baked:** the first version checked each sidewalk row against the streets, buildings and IA 1 as
+the cell was built: all of Highway 1's street cells took 3.5 s instead of 0.16 s, the worst single cell
+38 ms, and cells are built as they stream in, within a 4 ms budget a frame. With the run boxes, 0.83 s
+and 38 ms. Baked, the game only lays them: 0.23 s for every cell, the worst cell 4.5 ms after the first
+(it was 2.2). The baked flags give exactly the same 24,448 sidewalk triangles as the in-game checks did.
+
+**Cost, as measured:** 24,448 more street triangles over all of Highway 1's cells (13%), 17,746 on
+Highway 22; the benchmark, which starts in Kalona: Low 135k against 139k triangles a frame and 83 against
+85 ms (one pair), Medium 309/294k against 307/300k and either way round in time (two pairs). Draw calls
+unchanged.
+
+**Tests:** `test_town_streets_get_sidewalks_where_there_is_room` (Python: both sides on a plain stretch,
+none across a crossing street, none on a shop's side, none onto IA 1's shoulder, none without a town)
+and `test_town_streets_have_curbs_and_sidewalks` (every sidewalk vertex the game lays, on both routes,
+checked with the game's own lookups: off every street, clear of buildings and IA 1, on the ground).
+Pinned: `kalona-c-ave`, `kalona-4th-st`.

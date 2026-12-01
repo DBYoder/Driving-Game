@@ -50,6 +50,9 @@ var places := {"creeks": [], "cities": [], "counties": []}
 ## ("paved", "gravel", "lane"), half_width, joins ([start, end] meet the highway) and points
 ## (PackedFloat32Array, 5 per point: x, left edge y, middle y, right edge y, z).
 var streets: Array = []
+## Where the town streets' sidewalks go (walks.json, tools/bake_lidar.py sidewalks): street
+## index -> [left, right], a "1" or "0" per point. Empty if not baked.
+var walks := {}
 ## Parking lots and paved yards in town (tools/bake_lots.py): Dictionaries with outline
 ## (x, z, ...) and color (0-255). Empty if not baked.
 var lots: Array = []
@@ -135,6 +138,10 @@ static func load_from(dir: String) -> RouteData:
 		for st: Dictionary in streets.streets:
 			st.points = PackedFloat32Array(st.points)
 			r.streets.append(st)
+	var walks = _optional_json(dir.path_join("walks.json"))
+	if typeof(walks) == TYPE_DICTIONARY:
+		for k: String in walks.walks:
+			r.walks[int(k)] = walks.walks[k]
 	var lots = _optional_json(dir.path_join("lots.json"))
 	if typeof(lots) == TYPE_DICTIONARY:
 		r.lots = lots.lots

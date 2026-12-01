@@ -1,7 +1,7 @@
 # Graphics: the work list for the next session
 
 Written at the end of iteration 21 (2026-12-01), to be handed to another model or person
-and read cold. **Done since:** A1 (iteration 22), B1 and B2 (iteration 23), B3 (24), B4 (25), B5 (26), B6's silos (27), B7 (28), B8 (29); B9 and B11 looked at, nothing to fix (30); B13 partly (30); each item says so
+and read cold. **Done since:** A1 (iteration 22), B1 and B2 (iteration 23), B3 (24), B4 (25), B5 (26), B6's silos (27), B7 (28), B8 (29); B9 and B11 looked at, nothing to fix (30); B13 partly (30); B10's sidewalks (31); each item says so
 where it stands. **`docs/GRAPHICS.md`** is the history (the plan, the loop, a log of every
 iteration and why). This is what's left, in the order to do it, with enough to start each
 item without asking. Where an item needs the owner to decide, it says so: ask, don't guess.
@@ -256,7 +256,8 @@ for a visible seam where the detailed ground gives way to the coarse; if there i
 coarse chunks the same tone and drift (it's one more `drift` read: `terrain.gdshader`'s vertex
 function) or blend toward the haze sooner.
 
-**B10. The towns.** *M.* I never looked at Kalona's or Iowa City's streets up close. Walk them:
+**B10. The towns.** *M.* **Sidewalks and curbs done (iteration 31);** the side streets' lights are
+C7; parked cars, mailboxes and driveways along town streets still open. I never looked at Kalona's or Iowa City's streets up close. Walk them:
 add shots along the streets (`tour-kalona-cheese` and `tour-mormon-trek-finish` are the only
 ones in town), and look for: street trees, sidewalks and curbs, front-yard fences, mailboxes,
 parked cars, driveways, power poles in the wrong place, lamps at night (`night_lamps.gd`).
@@ -302,6 +303,12 @@ theirs. Iteration 30 did what's free; ask before doing this.
 **C6. A Quonset model of its own** (B7, iteration 28). Quonsets cost 1.9% more triangles a frame on High
 (nothing measurable on Low or Medium) because every near shed carries the arch's extra points. A model
 of their own would make that zero, for one more draw call in the blocks that have one. Ask.
+
+**C7. Street lights on the towns' side streets** (B10, iteration 31). Only the main streets have them,
+so the rest of town is dark at night. Poles and cobra heads at the corners (from `streets.json`, like
+`Landmarks._street_lights`), their pools in `NightLamps` (free: it's the ground's shader) and their halos
+in the street lights' existing `Glow` batch; but the poles are a new mesh: a draw call or two in town.
+Ask.
 
 **C4. Anything that adds a draw call** to every frame (a new scenery kind, a second terrain
 pass, a post-processing pass): the owner's brief is no cost, so ask.

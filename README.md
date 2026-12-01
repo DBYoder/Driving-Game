@@ -48,9 +48,9 @@ proper grain box, tarp and tailgate. The deer look like deer (bucks with antlers
 coat), not stacks of boxes, the creeks have muddy banks, and a
 house's windows are the same size however long it is. Silos are silos, with domes, and some
 sheds are round-roofed Quonsets. Some trees are columnar, some spreading,
-and bare winter trees are softer at their edges. Every vehicle's lamps are on it at night (some hung in the
+and bare winter trees are softer at their edges. Town streets have curbs and sidewalks. Every vehicle's lamps are on it at night (some hung in the
 air beside it), and a raindrop falling past the camera no longer draws a bar across the
-screen (docs/GRAPHICS.md, iterations 22 to 30).
+screen (docs/GRAPHICS.md, iterations 22 to 31).
 
 **v0.9.11: nothing clips through anything, and the smoke is round.** The posts of the road signs stood out through the
 signs (the speed limit sign's cut across its own face); now a post stands behind its sign, and

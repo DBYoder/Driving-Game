@@ -193,3 +193,38 @@ func test_power_lines_follow_the_road() -> void:
 			check(false, "poles %d and %d only %.1f m apart" % [i - 1, i, gap])
 			break
 	lines.free()
+
+
+func test_town_streets_have_curbs_and_sidewalks() -> void:
+	# A town's streets were country roads: asphalt straight into the lawn. Their sidewalks are
+	# baked (RouteData.walks) and laid with the street; checked here with the game's own
+	# lookups: never on a street or driveway, by a building, or on IA 1's shoulder.
+	for id: String in ["highway1", "highway22"]:
+		var r := RouteData.load_from(Routes.dir(id))
+		check(r.walks.size() > 50, "%s: its town streets' sidewalks are baked (%d streets)" % [id, r.walks.size()])
+		var s := Streets.new(r)
+		var walk_verts := 0
+		var curbed := 0
+		var bad := []
+		for i in s.cell_count():
+			var mesh := s.build_cell(i)
+			for k in mesh.get_surface_count():
+				var a := mesh.surface_get_arrays(k)
+				var verts: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+				var uv2: PackedVector2Array = a[Mesh.ARRAY_TEX_UV2]
+				for j in verts.size():
+					if absf(uv2[j].x - Streets.CURBED) < 0.01:
+						curbed += 1
+					if uv2[j].x < 2.5:
+						continue
+					walk_verts += 1
+					var v := verts[j]
+					if not s.street_at(v.x, v.z).is_empty() or r.near_building(v.x, v.z, 0.3) \
+							or r.terrain.road_distance_smooth(v.x, v.z) < 7.0:
+						bad.append("(%.0f, %.0f)" % [v.x, v.z])
+					elif absf(v.y - r.terrain.height_at(v.x, v.z) - Streets.WALK_UP) > 0.01:
+						bad.append("(%.0f, %.0f) off the ground" % [v.x, v.z])
+		check(walk_verts > 5000 and curbed > 5000, "%s: sidewalks and curbed streets in town (%d, %d vertices)" % [id, walk_verts, curbed])
+		check(bad.is_empty(), "%s: every sidewalk on the ground and clear: %s" % [id, bad.slice(0, 5)])
+	var code: String = preload("res://shaders/street.gdshader").code
+	check(code.contains("info.x > 2.5") and code.contains("info.x > 0.1"), "the street shader draws them, and the gutters")

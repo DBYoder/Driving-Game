@@ -6,9 +6,9 @@ Writes game/data/routes/<id>/structures.json (one footprint, height and kind per
 trees.bin, yard_dist.bin (meters from the nearest building at every terrain tile
 vertex, so the game keeps corn out of farmyards; 0 everywhere in town, from places.json)
 woods.bin (how much of the ground around each vertex is under the trees' crowns: the
-woods' floor, not a field, and no corn) and banks.bin (how far each vertex is from a creek's
-water: its muddy banks). `--yards` redoes the last three from structures.json, trees.bin
-and places.json. `--extend OLD_ROUTE.json` re-bakes
+woods' floor, not a field, and no corn) banks.bin (how far each vertex is from a creek's
+water: its muddy banks) and walks.json (where the town streets' sidewalks go). `--yards`
+redoes the last four from structures.json, trees.bin, places.json and streets.json. `--extend OLD_ROUTE.json` re-bakes
 only the tiles near road added past the end of an older route.json and swaps them in.
 The point clouds come from the 2019 eastern Iowa flight (leaf-off, in spring), read
 from the public Entwine copy on AWS and cached in tools/.cache/ept/. The
@@ -466,6 +466,76 @@ def creek_banks(route: dict, streams: list[dict]) -> np.ndarray:
     return out
 
 
+SIDEWALK_PARKWAY_M = 2.0    # a town street's sidewalk starts this far past its edge (Streets.PARKWAY)...
+SIDEWALK_M = 1.5            # ...and is this wide (Streets.WALK)
+SIDEWALK_IA1_CLEAR_M = 8.0  # none nearer IA 1's centerline than this (its shoulder)
+SIDEWALK_BUILDING_M = 0.4   # nor this near a building
+
+
+def sidewalks(route: dict, streets: list[dict], buildings: list[dict], towns: list[dict]) -> dict[int, list[str]]:
+    """Where a town's paved streets' sidewalks go (game: Streets._add_walks), worked out here so
+    the game doesn't have to as it streams the streets in. For each paved street (not a
+    driveway) whose middle point is in a town: per side (left, right as you go along its
+    points), a "1" for each point where the sidewalk's row there (its inner edge, middle and
+    outer edge) is on the terrain, off every street and driveway, clear of the buildings and IA
+    1, else "0". {street index: [left, right]}."""
+    if not towns or not streets:
+        return {}
+    t = route["terrain"]
+    size = t["tile_size_m"]
+    tiles = {(int(a), int(b)) for a, b, _ in t["tiles"]}
+    area = shapely.union_all([shapely.Polygon(np.reshape(tw["outline"], (-1, 2))) for tw in towns])
+    shapely.prepare(area)
+    paved = shapely.union_all([shapely.LineString(np.reshape(s["points"], (-1, 5))[:, [0, 4]]).buffer(s["half_width"])
+                               for s in streets if len(s["points"]) >= 10])
+    shapely.prepare(paved)
+    footprints = []
+    for b in buildings:
+        c, s_ = math.cos(b["yaw"]), math.sin(b["yaw"])
+        u, v = np.array([c, -s_]) * b["length"] / 2, np.array([s_, c]) * b["width"] / 2
+        o = np.array([b["x"], b["z"]])
+        footprints.append(shapely.Polygon([o - u - v, o + u - v, o + u + v, o - u + v]).buffer(SIDEWALK_BUILDING_M))
+    built = shapely.union_all(footprints) if footprints else shapely.Polygon()
+    shapely.prepare(built)
+    pts = np.array(route["points"]).reshape(-1, 3)[:, [0, 2]]
+    ia1 = shapely.LineString(pts).buffer(SIDEWALK_IA1_CLEAR_M)
+    shapely.prepare(ia1)
+    out = {}
+    for k, st in enumerate(streets):
+        xz = np.reshape(st["points"], (-1, 5))[:, [0, 4]]
+        n = len(xz)
+        if st["kind"] != "paved" or st.get("driveway") or n < 2 or not shapely.contains_xy(area, *xz[n // 2]):
+            continue
+        fwd = xz[np.minimum(np.arange(n) + 1, n - 1)] - xz[np.maximum(np.arange(n) - 1, 0)]
+        fwd /= np.maximum(np.hypot(fwd[:, 0], fwd[:, 1]), 1e-9)[:, None]
+        right = np.column_stack([-fwd[:, 1], fwd[:, 0]])
+        sides = []
+        for side in (-1.0, 1.0):
+            inner = xz + right * side * (st["half_width"] + SIDEWALK_PARKWAY_M)
+            ok = np.ones(n, dtype=bool)
+            for at in (inner, inner + right * side * SIDEWALK_M / 2, inner + right * side * SIDEWALK_M):
+                on_tiles = np.array([(math.floor(x / size), math.floor(z / size)) in tiles for x, z in at])
+                ok &= on_tiles & ~shapely.contains_xy(paved, at[:, 0], at[:, 1]) \
+                    & ~shapely.contains_xy(built, at[:, 0], at[:, 1]) & ~shapely.contains_xy(ia1, at[:, 0], at[:, 1])
+            sides.append("".join("1" if f else "0" for f in ok))
+        out[k] = sides
+    return out
+
+
+def write_walks(route: dict, buildings: list[dict]) -> None:
+    """walks.json: the town streets' sidewalks (sidewalks())."""
+    streets_path = config.OUT_DIR / "streets.json"
+    places_path = config.OUT_DIR / "places.json"
+    streets = json.loads(streets_path.read_text())["streets"] if streets_path.exists() else []
+    towns = json.loads(places_path.read_text()).get("towns", []) if places_path.exists() else []
+    walks = sidewalks(route, streets, buildings, towns)
+    (config.OUT_DIR / "walks.json").write_text(json.dumps({
+        "note": "Per town street (by its index in streets.json): where its sidewalks go, left and right, "
+                "a character per point (tools/bake_lidar.py sidewalks).",
+        "walks": {str(k): v for k, v in walks.items()}}, separators=(",", ":")))
+    print(f"walks: {len(walks)} town streets, {sum(v.count('1') for w in walks.values() for v in w)} sidewalk rows")
+
+
 WOODS_RES_M = 2.0     # the crowns are drawn on a grid this fine...
 WOODS_AROUND_M = 24.0  # ...and each terrain vertex takes the share under them this far across (a
 #                        lone tree in a field is a little shade, a woodlot most of it)
@@ -511,7 +581,7 @@ WOODS_EDGE = 0.35  # more of the ground than this under the crowns is the woods 
 
 
 def write_yards(route: dict, structures: list[dict], trees: np.ndarray) -> None:
-    """yard_dist.bin, woods.bin and banks.bin."""
+    """yard_dist.bin, woods.bin, banks.bin and walks.json."""
     woods = woods_cover(route, trees)
     woods.tofile(config.OUT_DIR / "woods.bin")
     print(f"woods: {(woods > 128).sum()} terrain vertices mostly under trees")
@@ -526,6 +596,7 @@ def write_yards(route: dict, structures: list[dict], trees: np.ndarray) -> None:
 
     yards.tofile(config.OUT_DIR / "yard_dist.bin")
     print(f"yards: {(yards < 30).sum()} terrain vertices within 30 m of a building")
+    write_walks(route, structures)
 
 
 def bake_tiles(tiles, route_tree, other_area) -> tuple[list[dict], list[tuple]]:
