@@ -42,7 +42,9 @@ extends Node3D
 ##                        headless with --fixed-fps 60 to go faster than real time)
 ##   --smoke-test         load everything, drop the car on the road, check it, exit 0/1
 ##   --benchmark          autopilot at 70 mph for 40 s, print fps, draw calls, triangles
-##                        (--budget-draw-calls=<n> --budget-triangles=<k>: exit 1 if over)
+##                        (--budget-draw-calls=<n> --budget-triangles=<k>: exit 1 if over;
+##                        with --gallery, over its pictures' average: the same frames on
+##                        any machine, where the benchmark's depend on how far it got)
 ##   --time=<frames>      with --gallery: after each picture, time that many frames of it held
 ##                        still (a steadier way to compare two shaders than --benchmark)
 ##   --screenshot=<path>  let the car settle, save a PNG, exit
@@ -389,7 +391,7 @@ func _ready() -> void:
 	elif args.has("screenshot"):
 		_screenshot(args.screenshot)
 	elif args.has("gallery"):
-		_gallery(args.gallery, int(args.get("time", 0)))
+		_gallery(args.gallery, int(args.get("time", 0)), float(args.get("budget-draw-calls", 0)), float(args.get("budget-triangles", 0)))
 	elif args.has("benchmark"):
 		var bench := Benchmark.new()
 		bench.max_draw_calls = float(args.get("budget-draw-calls", 0))
@@ -953,17 +955,25 @@ func _smoke_test() -> void:
 ## hidden: through the chase camera ("view", as --view), or from "eye" looking at "look"
 ## (each [x, z] in the world, "eye_up" and "look_up" meters over the ground there; "fov"
 ## degrees). "hide_car" leaves the car out, "traffic" puts some in view (--traffic-near).
-## A PNG each into `out`, named for the shot's "name"; exits 1 if any couldn't be saved.
-func _gallery(path: String, time_frames := 0) -> void:
+## A PNG each into `out`, named for the shot's "name" ("out": "" saves none); exits 1 if any
+## couldn't be saved, or (a budget given: CI) if its pictures' draw calls or triangles are over
+## it on average. A budget's measured here, not by --benchmark, because these are the same
+## frames on any machine: the benchmark's frames are wherever it had got to, and a slow one
+## (CI's software renderer at High: 2 s a frame) never leaves the start, the busiest place.
+func _gallery(path: String, time_frames := 0, max_draw_calls := 0.0, max_triangles_k := 0.0) -> void:
 	var spec = JSON.parse_string(FileAccess.get_file_as_string(path))
 	if typeof(spec) != TYPE_DICTIONARY:
 		push_error("gallery: can't read %s" % path)
 		get_tree().quit(1)
 		return
 	var out := String(spec.get("out", path.get_base_dir()))
-	DirAccess.make_dir_recursive_absolute(out)
+	if out != "":
+		DirAccess.make_dir_recursive_absolute(out)
 	hud.visible = false
 	var failed := 0
+	var draw_calls := 0.0
+	var triangles := 0.0
+	var shots := 0
 	for shot: Dictionary in spec.get("shots", []):
 		_spawn(clampf(float(shot.get("station", route.start_station)), 0.0, route.length))
 		traffic.reset()
@@ -1003,10 +1013,14 @@ func _gallery(path: String, time_frames := 0) -> void:
 				night_lamps.pick(camera.global_position)  # (from here: not wherever its timer last fell)
 		for i in 4:
 			await RenderingServer.frame_post_draw
-		var file := out.path_join(String(shot.get("name", "shot")) + ".png")
-		var err := get_viewport().get_texture().get_image().save_png(file)
-		print("gallery ", file, " -> ", error_string(err))
-		failed += int(err != OK)
+		draw_calls += Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
+		triangles += Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)
+		shots += 1
+		if out != "":
+			var file := out.path_join(String(shot.get("name", "shot")) + ".png")
+			var err := get_viewport().get_texture().get_image().save_png(file)
+			print("gallery ", file, " -> ", error_string(err))
+			failed += int(err != OK)
 		if time_frames > 0:  # --time=<frames>: how long the picture takes to draw, held still
 			var from := Time.get_ticks_usec()
 			for i in time_frames:
@@ -1014,6 +1028,12 @@ func _gallery(path: String, time_frames := 0) -> void:
 			print("gallery time ", shot.get("name", "shot"), " ", "%.1f" % ((Time.get_ticks_usec() - from) / 1000.0 / time_frames), " ms a frame, ",
 					Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), " draw calls, ",
 					"%.0fk" % (Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000.0), " triangles")
+	if max_draw_calls > 0.0 or max_triangles_k > 0.0:
+		var over := Benchmark.over_budget(draw_calls / maxi(shots, 1), triangles / maxi(shots, 1) / 1000.0, max_draw_calls, max_triangles_k)
+		print("BUDGET: %.0f draw calls, %.0fk triangles a frame (%d places)" % [draw_calls / maxi(shots, 1), triangles / maxi(shots, 1) / 1000.0, shots])
+		if not over.is_empty():
+			print("OVER BUDGET: " + ", ".join(over))
+			failed += 1
 	get_tree().quit(1 if failed > 0 else 0)
 
 

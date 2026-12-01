@@ -1270,7 +1270,15 @@ day, the same: 3 draw calls and 5-6k triangles more in and leaving Kalona (a tow
 either way round in nine pairs. The benchmark, three alternating pairs each: Low 254-262 draw calls and
 141-144k triangles a frame against 259 and 137-138k; High 478-481 and 526-529k against 460-478 and
 527-531k (the Quonsets' savings and the lights about even); frame times either way round. All inside
-CI's budgets (Low 290 and 160k, High 540 and 600k).
+the old CI budgets.
+
+**CI's budget, fixed:** the budget step (E3) failed on CI the first time it ran, with nothing changed:
+`--benchmark` averages wherever the drive had got to, and CI's runner draws High at 2 s a frame, so
+in its 40 s it never left the start line, Kalona's busiest spot (626 draw calls; 604 held there here,
+by the last commit). The budget's measured with `--gallery` over eight fixed places on Highway 1 now
+(`tools/budget_shots.json`): the same frames on any machine, to a draw call run to run, 12 s on Low
+and 30 s on High here. Low 207 draw calls and 139k triangles (206 and 135k before this iteration),
+High 345 and 384k (342 and 382k); the budgets 235 and 160k, 390 and 440k.
 
 **Shown:** `it34-quonset` against iteration 28's capture: the same Quonsets, the near arch a little
 rounder (three points a slope, not one). `it34-lights`, Kalona at night: the pool on the crossing and

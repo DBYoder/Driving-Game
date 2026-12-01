@@ -252,13 +252,17 @@ jobs:
           path: build/screenshots
 
       - name: Draw-call and triangle budget (Low and High; a change that adds a scenery kind or a pass fails here)
+        # Averaged over fixed places on Highway 1 (tools/budget_shots.json), so this runner
+        # measures the frames any machine would: --benchmark's are wherever it had got to, and
+        # at High here (2 s a frame) it never left the start, the busiest place.
         run: |
-          bench() {
-            timeout 300 xvfb-run -a -s "-screen 0 1280x720x24" ./build/linux/HighwayOne.x86_64 \
-              --rendering-driver opengl3 --resolution 1280x720 -- --benchmark --route=highway1 --car=legend "$@"
+          budget() {
+            timeout 600 xvfb-run -a -s "-screen 0 1280x720x24" ./build/linux/HighwayOne.x86_64 \
+              --rendering-driver opengl3 --resolution 1280x720 -- --gallery="$PWD/tools/budget_shots.json" \
+              --route=highway1 --car=legend --condition=summer --no-deer --no-cops --no-traffic "$@"
           }
-          bench --preset=low --budget-draw-calls=290 --budget-triangles=160
-          bench --preset=high --budget-draw-calls=540 --budget-triangles=600
+          budget --preset=low --budget-draw-calls=235 --budget-triangles=160
+          budget --preset=high --budget-draw-calls=390 --budget-triangles=440
 
 
   web:

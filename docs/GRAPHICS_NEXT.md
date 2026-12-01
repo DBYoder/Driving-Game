@@ -346,14 +346,14 @@ a "from the review" list that repeats item numbers, and then an "after the list"
 the top of the file as two short lists, Done (with the iteration) and Open (this file), without
 losing the log below it.
 
-**E3. Draw-call and triangle budget in CI.** *M.* **Done:** `--benchmark --budget-draw-calls=<n>
---budget-triangles=<k>` exits 1 over either, and CI runs Low (290, 160k) and High (540, 600k) on
-Highway 1 after the screenshots. Measured here, on the software renderer: Low 251-259 draw calls and
-134-139k triangles, Medium 323-331 and 287-310k, High 461-490 and 505-522k (the old note's 406 at
-High was from before the benchmark timed real frames; it's averaged over the drive now). The headroom
-is about 12% on draw calls and 15% on triangles: a new scenery kind is more than that. The benchmark prints them; make a QA step
-that fails if High goes over, say, 450 draw calls (it's 406) or Low over 280. A change that
-adds a scenery kind then fails loudly, not quietly.
+**E3. Draw-call and triangle budget in CI.** *M.* **Done:** `--budget-draw-calls=<n>
+--budget-triangles=<k>` exits 1 over either. CI measures them with `--gallery` over fixed places on
+Highway 1 (`tools/budget_shots.json`, by day, behind the car): Low 235 and 160k, High 390 and 440k,
+against 207 and 139k, 345 and 384k measured (iteration 34; the same to a draw call run to run). It
+first ran `--benchmark`, but that averages wherever the drive had got to, and on CI's runner at High
+(2 s a frame) it never left the start line, Kalona's busiest spot: 626 draw calls against a budget of
+540 with nothing changed. `--benchmark` still takes a budget, for a machine of your own. The headroom
+is about 13% on draw calls and 15% on triangles: a new scenery kind is more than that.
 
 **E4. Add the new pictures to `tools/gfx_shots.json`.** *S.* **Done:** pinned since: the trucks (a
 shot's `"vehicles"` puts traffic in view, standing still), the deer (`"deer"`), the creek's banks, the
