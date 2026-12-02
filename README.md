@@ -42,10 +42,12 @@ gas, brake, boost, handbrake and horn on the right), tappable menus and garage, 
 phone's own keyboard for the leaderboard name, sideways full screen, and lighter graphics
 to start with. The web build is single-threaded now, so it runs on iPhones too.
 
-**v0.9.14: traffic with shape.** The traffic's sedans and pickups are lofted bodies now
-(a sloped nose, rounded shoulders, grilles, mirrors, door seams, tires in their wheel
-arches, an open pickup bed), and the buggy's horse has a neck, head, mane, tail and harness
-under a buggy with a rounded roof, windows and lanterns.
+**v0.9.14: traffic with shape, and more of it.** The traffic's sedans and pickups are lofted
+bodies now (a sloped nose, rounded shoulders, grilles, mirrors, door seams, tires in their
+wheel arches, an open pickup bed), and the buggy's horse has a neck, head, mane, tail and
+harness under a buggy with a rounded roof, windows and lanterns. There's more traffic in the
+lanes (the buggies on the shoulder no longer take its turn), oncoming in bunches with windows
+to pass in, at more different speeds, each drifting faster and slower.
 
 **v0.9.13: deer that don't wait for you.** Deer run for the road on their own time: hold
 your speed and line and about half the herds put one in your lane, so brake, steer or lean on
