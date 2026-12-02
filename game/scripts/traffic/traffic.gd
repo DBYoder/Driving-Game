@@ -52,6 +52,7 @@ const DRAFT_FILL := 0.07
 const DIM_FOR_ONCOMING := 320.0
 const DIM_FOR_AHEAD := 100.0
 const BRIGHTS_AGAIN := 1.0
+const SPRAY_SPEED := 10.0  ## m/s
 const MAX_WRECKS := 8  ## past this, the farthest goes
 const WRECK_RANGE := 900.0  ## wrecks further than this from the car are cleared away
 const HEAD_ON_SPEED := 25.0  ## closing speed (m/s) at which a head-on ends the run
@@ -99,6 +100,7 @@ class Vehicle:
 	var last_gap := INF  ## station ahead of the player last tick (oncoming near-miss check)
 	var travel := 0.0  ## meters it's gone (a buggy's horse trots and its wheels turn by it)
 	var brakes: MeshInstance3D  ## its brake lights (TrafficModels.brake_lamps), or null
+	var spray: MeshInstance3D  ## the spray it throws up off a wet road (TrafficModels.spray), or null
 	var braking := 0.0  ## seconds the brake lights stay on
 
 	## Keeps to the shoulder (a buggy), out of the lane.
@@ -122,6 +124,7 @@ var other_cars: Array[Car] = []  ## besides the player's: police cruisers, which
 var same_mix := {"tractor": 0.3, "car": 0.7}
 var oncoming_mix := {"semi": 0.2, "pickup": 0.3, "car": 0.5}
 var night := false  ## head and tail lights on
+var wet := false  ## rain: spray behind anything going faster than SPRAY_SPEED
 var _beams_clear_for := 0.0  ## s nothing's been near enough to dip the player's high beams for
 var sirens: Array[Car] = []  ## cruisers with their lights on
 var _wrecks: Array[RigidBody3D] = []
@@ -277,6 +280,9 @@ func apply_condition(c: Condition) -> void:
 	same_mix = c.same_direction
 	oncoming_mix = c.oncoming
 	night = c.night > 0.5
+	wet = c.rain > 0.0
+	if wet:
+		TrafficModels.set_spray_look(c.haze.lerp(Color.WHITE, 0.2), 0.55 * c.rain)
 
 
 ## Vehicles going `direction` that are still ahead of the player.
@@ -335,6 +341,9 @@ func _add(kind: String, direction: float, station := -1.0) -> void:
 	v.brakes = TrafficModels.brake_lamps(kind, spec)
 	if v.brakes:
 		v.node.add_child(v.brakes)
+	if wet and kind != "buggy":
+		v.spray = TrafficModels.spray(kind, spec)
+		v.node.add_child(v.spray)
 	add_child(v.node)
 	vehicles.append(v)
 	_place(v)
@@ -395,6 +404,9 @@ func _drive(v: Vehicle, delta: float) -> void:
 		v.station = stop_at
 		v.speed = 0.0
 	v.travel += v.speed * delta
+	if v.spray:
+		v.spray.visible = v.speed > SPRAY_SPEED
+		v.spray.scale.z = clampf(v.speed / 25.0, 0.4, 1.4)
 	if v.kind == "buggy":
 		TrafficModels.set_travel(v.node.mesh, v.travel)
 	_place(v)
@@ -526,6 +538,8 @@ func _make_wreck(v: Vehicle, velocity: Vector3) -> void:
 	v.node.reparent(body)
 	if v.brakes:
 		v.brakes.visible = false
+	if v.spray:
+		v.spray.visible = false
 	body.linear_velocity = velocity + Vector3.UP * 1.5
 	body.angular_velocity = Vector3(_rng.randf_range(-1, 1), _rng.randf_range(-3, 3), _rng.randf_range(-1, 1))
 	_wrecks.append(body)

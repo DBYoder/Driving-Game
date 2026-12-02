@@ -61,6 +61,8 @@ const BUGGY_WHEEL := 0.6  ## ...and the buggy's wheels are this big, their axles
 ## sedan's deck lid, up the back of the pickup's cab.
 const HIGH_STOP := {"car": Vector3(0, 0.88, 2.15), "pickup": Vector3(0, 1.78, -0.186)}
 const NO_BRAKE_LIGHTS := ["buggy", "tractor", "combine"]
+const SPRAY_SLICES := 5
+const SPRAY_LENGTH := 9.0  ## m behind the back at 25 m/s (Traffic stretches it with the speed)
 const BRAKE := Color(1.0, 0.1, 0.06)
 const BEACONS := {"tractor": Vector3(0, 3.175, -2.2), "combine": Vector3(0, 4.425, -1.6), "snowplow": Vector3(0, 3.075, -1.55)}
 
@@ -208,6 +210,61 @@ static func brake_lamps(kind: String, spec: Dictionary) -> MeshInstance3D:
 	node.add_child(Glow.colored(halos, colors, 0.6))
 	node.visible = false
 	return node
+
+
+static var _spray_meshes := {}
+static var spray_material: ShaderMaterial  ## shared by every vehicle's spray (tinted by Traffic per condition)
+
+
+## The spray off a wet road behind a vehicle (shaders/spray.gdshader): slices of mist across
+## its back, from the tires back SPRAY_LENGTH m, rising and spreading as they go, and one
+## down each side so it shows from beside it too. Its origin is the vehicle's back, so
+## Traffic stretches it back with the speed (scale.z). Hidden until then.
+static func spray(kind: String, spec: Dictionary) -> MeshInstance3D:
+	if not _spray_meshes.has(kind):
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var half: float = spec.width / 2.0
+		for i in SPRAY_SLICES:
+			var f := float(i) / (SPRAY_SLICES - 1)  # 0 at the tires, 1 at the end
+			var z := -1.2 + f * (SPRAY_LENGTH + 1.2)
+			var w := half + 0.2 + f * 1.4
+			var h := 0.9 + f * 1.8
+			_spray_quad(st, Vector3(-w, 0.05, z), Vector3(w, 0.05, z), h, f)
+		for side: float in [-1.0, 1.0]:
+			_spray_quad(st, Vector3(side * (half + 0.1), 0.05, -1.2), Vector3(side * (half + 1.4), 0.05, SPRAY_LENGTH), 1.6, 0.35)
+		_spray_meshes[kind] = st.commit()
+	var pivot := MeshInstance3D.new()
+	pivot.mesh = _spray_meshes[kind]
+	pivot.material_override = _spray_material()
+	pivot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	pivot.position = Vector3(0, 0, float(spec.length) / 2.0 + float(spec.center))
+	pivot.visible = false
+	return pivot
+
+
+## The spray's color (the rain's haze) and how thick it is at its thickest.
+static func set_spray_look(tint: Color, strength: float) -> void:
+	_spray_material().set_shader_parameter("tint", tint)
+	_spray_material().set_shader_parameter("strength", strength)
+
+
+static func _spray_material() -> ShaderMaterial:
+	if spray_material == null:
+		spray_material = ShaderMaterial.new()
+		spray_material.shader = preload("res://shaders/spray.gdshader")
+	return spray_material
+
+
+## One upright slice of spray from `a` to `b` (on the road), `height` tall, `back` (0..1) of
+## the way along the plume.
+static func _spray_quad(st: SurfaceTool, a: Vector3, b: Vector3, height: float, back: float) -> void:
+	var up := Vector3.UP * height
+	var color := Color(back, 0, 0)
+	for v: Array in [[a, Vector2(0, 0)], [b, Vector2(1, 0)], [b + up, Vector2(1, 1)], [a, Vector2(0, 0)], [b + up, Vector2(1, 1)], [a + up, Vector2(0, 1)]]:
+		st.set_color(color)
+		st.set_uv(v[1])
+		st.add_vertex(v[0])
 
 
 static func _wheels(st: SurfaceTool, half_track: float, zs: Array, radius: float, width := 0.22,

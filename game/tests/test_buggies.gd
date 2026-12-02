@@ -293,6 +293,35 @@ func test_brake_lights_come_on_as_it_slows() -> void:
 	r.destroy()
 
 
+func test_spray_off_a_wet_road() -> void:
+	var r := Road.new()
+	var s := r.route.start_station + 1500.0
+	r.park(s - 600.0, RouteData.LANE)
+	r.traffic._add("car", 1.0, s)
+	check(r.traffic.vehicles[0].spray == null, "a dry road: no spray")
+	var storm := Condition.new()
+	storm.rain = 1.0
+	r.traffic.apply_condition(storm)
+	r.traffic._add("semi", 1.0, s + 300.0)
+	r.traffic._add("buggy", 1.0, s + 900.0)
+	var semi: Traffic.Vehicle = r.traffic.vehicles[1]
+	var buggy: Traffic.Vehicle = r.traffic.vehicles[2]
+	check(semi.spray != null and buggy.spray == null, "in the rain a semi throws up spray, a buggy doesn't")
+	check(TrafficModels.spray_material.get_shader_parameter("strength") > 0.0, "and it shows")
+	r.drive(0.5)
+	check(semi.spray.visible, "at %.0f m/s it's out behind it" % semi.speed)
+	var long := semi.spray.scale.z
+	semi.base_cruise = 5.0
+	semi.wander = 0.0
+	r.drive(10.0)
+	check(not semi.spray.visible, "slowed to %.0f m/s, it's gone" % semi.speed)
+	semi.speed = 30.0
+	r.traffic._drive(semi, DT)
+	check(semi.spray.scale.z > long, "faster, it trails further back")
+	check(semi.spray.position.z > 8.0, "it starts from the back of the trailer (%.1f m)" % semi.spray.position.z)
+	r.destroy()
+
+
 func test_high_beams_dip_for_others() -> void:
 	var r := Road.new()
 	var s := r.route.start_station + 1500.0
