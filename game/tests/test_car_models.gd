@@ -187,3 +187,17 @@ func test_engine_smoke_is_soft_round_puffs() -> void:
 	check(smoke.scale_amount_curve != null and smoke.scale_amount_curve.sample(1.0) > smoke.scale_amount_curve.sample(0.0) * 3.0, "swelling as it rises")
 	smoke.free()
 	model.free()
+
+
+func test_high_beams_reach_further() -> void:
+	var model := _model("legend")
+	model.set_headlights(true)
+	var low: float = model._headlights[0].spot_range
+	model.set_high_beams(true)
+	var high: float = model._headlights[0].spot_range
+	check(high > low * 1.8, "high beams reach about twice as far (%.0f m vs %.0f)" % [high, low])
+	check(model._headlights[0].rotation_degrees.x > CarModel.LOW_BEAM.pitch, "aimed further up the road")
+	model.set_headlights(false)
+	model.set_headlights(true)
+	check(model._headlights[0].spot_range == high, "and stay high when the lights come back on")
+	model.free()

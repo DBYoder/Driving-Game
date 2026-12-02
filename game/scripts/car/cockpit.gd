@@ -234,7 +234,7 @@ func _read(car: Car, speed: float, delta: float) -> void:
 	g.trip = maxf(car.route.mile_at(car.station), 0.0)
 	g.odometer = float(_spec.odometer) + g.trip
 	g.gear = "R" if speed < -0.3 else "D"
-	g.lights = {"check": health < 0.6, "brake": car.handbrake, "beam": car.headlights, "boost": car.boost.active,
+	g.lights = {"check": health < 0.6, "brake": car.handbrake, "beam": car.high_beams, "boost": car.boost.active,
 		"fuel": g.fuel < 0.2}
 	var minutes := clock_start + int((Time.get_ticks_msec() - clock_since) / 60000)
 	var hour := (minutes / 60) % 12

@@ -47,6 +47,11 @@ const DRAFT_REACH := 30.0  ## m behind its back the draft starts...
 const DRAFT_CLOSE := 10.0  ## ...and is at its best this close
 const DRAFT_SPEED := Vector2(13.0, 20.0)  ## m/s: none below the first, all of it past the second
 const DRAFT_FILL := 0.07
+## At night the player's high beams are on, but dipped (and back on after BRIGHTS_AGAIN
+## seconds clear) for anything coming the other way this close, or anyone ahead this close.
+const DIM_FOR_ONCOMING := 320.0
+const DIM_FOR_AHEAD := 100.0
+const BRIGHTS_AGAIN := 1.0
 const MAX_WRECKS := 8  ## past this, the farthest goes
 const WRECK_RANGE := 900.0  ## wrecks further than this from the car are cleared away
 const HEAD_ON_SPEED := 25.0  ## closing speed (m/s) at which a head-on ends the run
@@ -117,6 +122,7 @@ var other_cars: Array[Car] = []  ## besides the player's: police cruisers, which
 var same_mix := {"tractor": 0.3, "car": 0.7}
 var oncoming_mix := {"semi": 0.2, "pickup": 0.3, "car": 0.5}
 var night := false  ## head and tail lights on
+var _beams_clear_for := 0.0  ## s nothing's been near enough to dip the player's high beams for
 var sirens: Array[Car] = []  ## cruisers with their lights on
 var _wrecks: Array[RigidBody3D] = []
 var _rng := RandomNumberGenerator.new()
@@ -155,15 +161,28 @@ func _physics_process(delta: float) -> void:
 	if car == null or not enabled:
 		if car:
 			car.draft = 0.0
+			car.high_beams = car.headlights
 		return
 	_spawn(delta)
 	for v in vehicles:
 		_drive(v, delta)
 	car.draft = draft_on(car)
+	_beams_clear_for = _beams_clear_for + delta if beams_clear(car) else 0.0
+	car.high_beams = car.headlights and _beams_clear_for >= BRIGHTS_AGAIN
 	if car.draft > 0.0 and run.tracker.running():
 		car.boost.fill(DRAFT_FILL * car.draft * delta, true)
 	_check_player()
 	_cleanup()
+
+
+## Nothing coming at car `c`, or ahead of it, close enough to dazzle with high beams.
+func beams_clear(c: Car) -> bool:
+	for v in vehicles:
+		var ahead := v.station - c.station
+		if (v.direction < 0.0 and ahead > -5.0 and ahead < DIM_FOR_ONCOMING) \
+				or (v.direction > 0.0 and ahead > 0.0 and ahead < DIM_FOR_AHEAD):
+			return false
+	return true
 
 
 ## How much of a truck's draft car `c` is in, 0..1: close behind one going its way, in line

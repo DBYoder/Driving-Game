@@ -291,3 +291,32 @@ func test_brake_lights_come_on_as_it_slows() -> void:
 	r.drive(20.0)
 	check(not sedan.brakes.visible, "settled in behind it: off again (%.1f vs %.1f m/s)" % [sedan.speed, tractor.speed])
 	r.destroy()
+
+
+func test_high_beams_dip_for_others() -> void:
+	var r := Road.new()
+	var s := r.route.start_station + 1500.0
+	r.park(s, RouteData.LANE)
+	r.car.headlights = true
+	r.traffic.night = true
+	for i in 70:
+		r.traffic._physics_process(DT)
+	check(r.car.high_beams, "an empty road at night: high beams")
+	r.traffic._add("car", -1.0, s + 250.0)
+	r.traffic._physics_process(DT)
+	check(not r.car.high_beams, "dipped for a car coming the other way")
+	r.traffic.vehicles[0].station = s - 20.0
+	r.traffic._physics_process(DT)
+	check(not r.car.high_beams, "not straight back on as it goes by")
+	for i in 70:
+		r.traffic._physics_process(DT)
+	check(r.car.high_beams or r.traffic.vehicles.size() > 1, "back on a moment after")
+	r.traffic.reset()
+	r.traffic._add("car", 1.0, s + 60.0)
+	check(not r.traffic.beams_clear(r.car), "dipped for one you're following")
+	r.traffic.vehicles[0].station = s + 300.0
+	check(r.traffic.beams_clear(r.car), "but not one far up the road")
+	r.car.headlights = false
+	r.traffic._physics_process(DT)
+	check(not r.car.high_beams, "by day: none")
+	r.destroy()

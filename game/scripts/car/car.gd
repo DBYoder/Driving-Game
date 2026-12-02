@@ -74,6 +74,12 @@ var headlights := false:  ## at night
 		headlights = value
 		if model:
 			model.set_headlights(value)
+var high_beams := false:  ## on the open road at night (Traffic dips them for anyone near)
+	set(value):
+		if value != high_beams:
+			high_beams = value
+			if model:
+				model.set_high_beams(value)
 var _rear_loose := 0.0  ## 0 = rear tires gripping, 1 = locked and sliding (handbrake)
 var health := 100.0
 var _last_velocity := Vector3.ZERO
@@ -143,6 +149,7 @@ func repair() -> void:
 	add_child(model)
 	model.build(stats, wheels)
 	model.part_lost.connect(func(body): part_lost.emit(body))
+	model.set_high_beams(high_beams)
 	model.set_headlights(headlights)
 
 
