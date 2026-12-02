@@ -12,6 +12,7 @@ const DEBRIS_LAYER := 3  ## smashed props
 const WRECK_LAYER := 4  ## crashed traffic
 const COP_LAYER := 5  ## police cruisers (physics cars like the player's)
 const GRAVITY := 9.8
+const DRAFT_DRAG := 0.4  ## of the air's drag gone, right in a truck's draft
 
 ## Something hit the car (or the car hit something) hard enough to do damage.
 ## `smash` is true for things you're meant to plow through (mailboxes, hay bales).
@@ -65,6 +66,7 @@ var ice := PackedFloat32Array()  ## [from, to] station pairs of black ice on the
 var ice_grip := 1.0  ## grip on it
 var on_ice := false
 var rumble_strip := 0.0  ## how much of the car is buzzing over a rumble strip, 0..1
+var draft := 0.0  ## 0..1, how far into a truck's draft it is (Traffic): DRAFT_DRAG less drag
 var boost := Boost.new()  ## filled by near misses (Traffic), burned with boost_held
 var headlights := false:  ## at night
 	set(value):
@@ -267,7 +269,7 @@ func _physics_process(delta: float) -> void:
 		if w.grounded:
 			_tire(w, forward, up, com, drive * 0.5 if w.front else 0.0, braking)
 
-	apply_central_force(-linear_velocity * linear_velocity.length() * stats.drag)
+	apply_central_force(-linear_velocity * linear_velocity.length() * stats.drag * (1.0 - DRAFT_DRAG * draft))
 	var accel := global_transform.basis.inverse() * (linear_velocity - _accel_last_velocity) / delta
 	_accel_last_velocity = linear_velocity
 	_accel = _accel.lerp(accel, 1.0 - exp(-delta * 8.0))

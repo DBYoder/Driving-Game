@@ -10,6 +10,7 @@ const RESULTS_HOLD := 3.0  ## after a finish the results stay up this long, gas 
 const GAS_TO_TUCK := 0.6  ## ...then this long on the gas tucks them away (driving on into town)...
 const OFF_GAS_TO_SHOW := 1.5  ## ...and this long off it brings them back
 const FEET := 3.28084
+const DRAFT_SHOWN := 0.25  ## in this much of a truck's draft, the boost meter says so
 
 var route: RouteData
 var car: Car
@@ -132,9 +133,12 @@ func _process(delta: float) -> void:
 		_boost_fill.bg_color = Color(0.45, 0.85, 1.0).lerp(Color(1, 1, 1), pulse * 0.5)
 	elif _boost_flash > 0.0 or car.boost.full():
 		_boost_fill.bg_color = Color(1.0, 0.62, 0.15).lerp(Color(1.0, 0.95, 0.6), pulse if _boost_flash > 0.0 else pulse * 0.4)
+	elif car.draft > DRAFT_SHOWN:  # filling in a truck's draft: a slow shimmer
+		_boost_fill.bg_color = Color(1.0, 0.62, 0.15).lerp(Color(1.0, 0.85, 0.45), (0.5 + 0.5 * sin(Time.get_ticks_msec() / 1000.0 * TAU * 1.5)) * car.draft)
 	else:
 		_boost_fill.bg_color = Color(1.0, 0.62, 0.15)
-	_boost_label.modulate.a = 1.0 if car.boost.meter > 0.0 else 0.55
+	_boost_label.text = "DRAFTING" if car.draft > DRAFT_SHOWN and not car.boost.full() else "BOOST"
+	_boost_label.modulate.a = 1.0 if car.boost.meter > 0.0 or car.draft > DRAFT_SHOWN else 0.55
 
 	var chase := cops.status() if cops else ""
 	_chase.text = chase

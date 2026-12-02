@@ -162,7 +162,7 @@ func _tire_levels(delta: float) -> void:
 		squeal = maxf(squeal, car.brake * smoothstep(8.0, 18.0, car.forward_speed()) * 0.7)
 		squeal = maxf(squeal, car.throttle * (1.0 - smoothstep(1.0, 6.0, speed)) * 0.45 * float(car.throttle > 0.9))
 	var road := smoothstep(2.0, 40.0, speed) * (1.0 if on_asphalt else 0.5)
-	set_tire_levels(squeal, minf(gravel, 1.0), road, smoothstep(18.0, 50.0, speed), delta)
+	set_tire_levels(squeal, minf(gravel, 1.0), road, smoothstep(18.0, 50.0, speed) * (1.0 - 0.5 * car.draft), delta)
 	strip_level = move_toward(strip_level, car.rumble_strip, delta * 12.0)
 	strip_hz = clampf(speed / RoadMesher.STRIP_PITCH, 20.0, 240.0)
 

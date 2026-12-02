@@ -12,6 +12,9 @@ func test_near_misses_fill_the_meter_up_to_full() -> void:
 	check(b.full() and b.meter == 1.0, "three near misses fill it, and it stops at full")
 	b.fill(Boost.CLOSE_PASS)
 	check(filled.size() == 3, "nothing to show for filling a full meter")
+	b.reset()
+	b.fill(0.05, true)
+	check(b.meter == 0.05 and filled.size() == 3, "a truck's draft trickles in without a flash")
 
 
 func test_a_full_meter_burns_for_four_seconds() -> void:
@@ -82,6 +85,43 @@ func test_squeezing_past_fills_the_boost() -> void:
 	_overtake(traffic, car, close_lateral)
 	check_near(car.boost.meter, Boost.CLOSE_PASS, 0.001, "a close pass fills some boost")
 	check(traffic.run.score._pot_by_label.has("Close pass"), "and scores a close pass")
+	_free(traffic)
+
+
+func test_a_trucks_draft() -> void:
+	var traffic := _traffic("legend")
+	var car := traffic.car
+	traffic.route = RouteData.load_route("highway1")
+	var s := 3000.0
+	var tangent := traffic.route.tangent_at(s)
+	var spec: Dictionary = Traffic.KINDS.semi
+	var semi := Traffic.Vehicle.new()
+	semi.kind = "semi"
+	semi.direction = 1.0
+	semi.lane = RouteData.LANE
+	semi.offset = RouteData.LANE
+	semi.station = s + spec.center + spec.length / 2.0 + car.stats.body_size.z / 2.0 + 6.0  # 6 m off its back
+	traffic.vehicles.append(semi)
+	car.station = s
+	car.lateral = RouteData.LANE
+	car.linear_velocity = tangent * 25.0
+	check(traffic.draft_on(car) > 0.95, "tucked in right behind a semi at 56 mph: in its draft (%.2f)" % traffic.draft_on(car))
+	car.station = s - 12.0
+	var further := traffic.draft_on(car)
+	check(further > 0.2 and further < 0.95, "further back, less of it (%.2f)" % further)
+	car.station = s - Traffic.DRAFT_REACH
+	check(traffic.draft_on(car) == 0.0, "30 m back: none")
+	car.station = s
+	car.lateral = -RouteData.LANE
+	check(traffic.draft_on(car) == 0.0, "pulled out to pass: out of it")
+	car.lateral = RouteData.LANE
+	car.linear_velocity = tangent * 10.0
+	check(traffic.draft_on(car) == 0.0, "crawling behind it: nothing to gain")
+	car.linear_velocity = tangent * 25.0
+	semi.kind = "car"
+	check(traffic.draft_on(car) == 0.0, "a car's too small to draft")
+	semi.kind = "grain_truck"
+	check(traffic.draft_on(car) > 0.5, "a grain truck's will do")
 	_free(traffic)
 
 

@@ -6,7 +6,8 @@ extends Node3D
 ## anything stopped on its shoulder), keep their distance, and brake for the player.
 ##
 ## Scores: a near miss with oncoming traffic, and a clean pass of anything in your lane
-## (a close one counts extra). Near misses and close passes fill the boost meter.
+## (a close one counts extra). Near misses and close passes fill the boost meter, and so
+## does riding in a truck's draft.
 ## Hitting a vehicle is a real crash (damage, momentum, it tumbles away as a wreck);
 ## a head-on at speed or touching a buggy ends the run.
 ##
@@ -39,6 +40,13 @@ const WANDER := Vector2(0.03, 0.08)  ## a vehicle's speed drifts this share eith
 const WANDER_SECONDS := Vector2(25.0, 45.0)  ## ...over this long, so the gaps open and close
 const BRAKE_DECEL := 1.0  ## m/s² slowing: on with the brake lights (its drift is under half that)
 const BRAKE_HOLD := 0.6  ## s they stay on after
+## Tucked in close behind a truck at speed, the air's already moving: less drag (Car.draft)
+## and the boost meter fills, DRAFT_FILL a second at best. How much each kind breaks the wind:
+const DRAFTS := {"semi": 1.0, "grain_truck": 0.8, "snowplow": 0.8}
+const DRAFT_REACH := 30.0  ## m behind its back the draft starts...
+const DRAFT_CLOSE := 10.0  ## ...and is at its best this close
+const DRAFT_SPEED := Vector2(13.0, 20.0)  ## m/s: none below the first, all of it past the second
+const DRAFT_FILL := 0.07
 const MAX_WRECKS := 8  ## past this, the farthest goes
 const WRECK_RANGE := 900.0  ## wrecks further than this from the car are cleared away
 const HEAD_ON_SPEED := 25.0  ## closing speed (m/s) at which a head-on ends the run
@@ -145,12 +153,37 @@ func reset(seed_value := -1) -> void:
 
 func _physics_process(delta: float) -> void:
 	if car == null or not enabled:
+		if car:
+			car.draft = 0.0
 		return
 	_spawn(delta)
 	for v in vehicles:
 		_drive(v, delta)
+	car.draft = draft_on(car)
+	if car.draft > 0.0 and run.tracker.running():
+		car.boost.fill(DRAFT_FILL * car.draft * delta, true)
 	_check_player()
 	_cleanup()
+
+
+## How much of a truck's draft car `c` is in, 0..1: close behind one going its way, in line
+## with it, at speed.
+func draft_on(c: Car) -> float:
+	var speed := c.linear_velocity.dot(route.tangent_at(c.station))
+	if speed < DRAFT_SPEED.x:
+		return 0.0
+	var best := 0.0
+	for v in vehicles:
+		if v.direction < 0.0 or not DRAFTS.has(v.kind):
+			continue
+		var spec: Dictionary = KINDS[v.kind]
+		var gap: float = v.station - spec.center - spec.length / 2.0 - c.station - c.stats.body_size.z / 2.0
+		if gap < -1.0 or gap > DRAFT_REACH:
+			continue
+		var aside := absf(c.lateral - v.offset)
+		best = maxf(best, DRAFTS[v.kind] * (1.0 - smoothstep(DRAFT_CLOSE, DRAFT_REACH, gap)) \
+			* (1.0 - smoothstep(0.4, spec.width / 2.0 + 0.2, aside)))
+	return best * smoothstep(DRAFT_SPEED.x, DRAFT_SPEED.y, speed)
 
 
 ## The nearest vehicle in the lane ahead of `station` going `direction` (within `reach`),

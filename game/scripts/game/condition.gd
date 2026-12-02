@@ -79,7 +79,7 @@ var lightning := false
 # Traffic and deer
 var deer_rate := 1.0
 var deer_coat := Deer.SUMMER_COAT  ## gray-brown from the fall on
-var same_direction := {"buggy": 0.0, "tractor": 0.3, "car": 0.7}  ## mix after the buggies
+var same_direction := {"buggy": 0.0, "tractor": 0.3, "semi": 0.12, "car": 0.58}  ## mix after the buggies
 var oncoming := {"semi": 0.2, "pickup": 0.3, "car": 0.5}
 
 
@@ -210,7 +210,7 @@ static func preset(condition_id: String) -> Condition:
 			c.grip = 0.82
 			c.ice_grip = 0.3
 			c.snowfall = 1.0
-			c.same_direction = {"buggy": 0.0, "snowplow": 0.12, "tractor": 0.05, "car": 0.83}
+			c.same_direction = {"buggy": 0.0, "snowplow": 0.12, "tractor": 0.05, "semi": 0.1, "car": 0.73}
 			c.oncoming = {"snowplow": 0.08, "semi": 0.17, "pickup": 0.35, "car": 0.4}
 	var grade: Array = GRADES.get(condition_id, [1.0, 1.0, 1.0])
 	c.saturation = grade[0]
