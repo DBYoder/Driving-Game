@@ -4,8 +4,8 @@ extends Node
 ## mailboxes, fence rails and hay bales, landing a jump, a car whooshing by on a near
 ## miss, and the horn. And the tires, all the time: a screech in a slide, a hard stop or
 ## a hard launch on the asphalt, the crunch of gravel, the roar of the road and the wind
-## rising with speed. The controller rumbles along (if the setting's on): crashes,
-## smashes, landings, near misses and the boost.
+## rising with speed, and the growl of a rumble strip. The controller rumbles along (if
+## the setting's on): crashes, smashes, landings, near misses, rumble strips and the boost.
 
 const SQUEAL_RATE := 22050.0
 const SMASH_SOUNDS := {"Mailbox": "clang", "Fence": "crack", "Hay bale": "thud"}
@@ -25,6 +25,8 @@ var squeal_level := 0.0  ## 0..1, how loud each tire sound is now
 var gravel_level := 0.0
 var road_level := 0.0
 var wind_level := 0.0
+var strip_level := 0.0  ## the rumble strip's growl, 0..1
+var strip_hz := 60.0  ## grooves passing under the tires a second
 var _phase := 0.0
 var _phase2 := 0.0
 var _low := 0.0
@@ -33,6 +35,9 @@ var _road := 0.0
 var _road_low := 0.0
 var _wind := 0.0
 var _wind_low := 0.0
+var _groove := 0.0
+var _growl := 0.0
+var _strip_pad := 0.0
 var _air := 0.0
 var _fall_speed := 0.0
 var _boost_buzz := 0.0
@@ -122,6 +127,14 @@ func _physics_process(delta: float) -> void:
 		_horn.play()
 	elif not car.horn and _horn.playing:
 		_horn.stop()
+	# Rumble strips shake the wheel in your hands.
+	if car.rumble_strip > 0.0:
+		_strip_pad -= delta
+		if _strip_pad <= 0.0:
+			Settings.rumble_pad(0.3 + 0.4 * car.rumble_strip, 0.15 * car.rumble_strip, 0.1)
+			_strip_pad = 0.08
+	else:
+		_strip_pad = 0.0
 	# A low buzz in the hands while boosting.
 	if car.boost.active:
 		_boost_buzz -= delta
@@ -150,6 +163,8 @@ func _tire_levels(delta: float) -> void:
 		squeal = maxf(squeal, car.throttle * (1.0 - smoothstep(1.0, 6.0, speed)) * 0.45 * float(car.throttle > 0.9))
 	var road := smoothstep(2.0, 40.0, speed) * (1.0 if on_asphalt else 0.5)
 	set_tire_levels(squeal, minf(gravel, 1.0), road, smoothstep(18.0, 50.0, speed), delta)
+	strip_level = move_toward(strip_level, car.rumble_strip, delta * 12.0)
+	strip_hz = clampf(speed / RoadMesher.STRIP_PITCH, 20.0, 240.0)
 
 
 ## Ease the tire sounds toward these levels (0..1).
@@ -189,7 +204,12 @@ func synth_tires(n: int) -> PackedVector2Array:
 		_road_low += (_road - _road_low) * 0.03
 		_wind += (white - _wind) * 0.7
 		_wind_low += (_wind - _wind_low) * 0.2
+		# A rumble strip: a thump for every groove, a growl at speed.
+		_groove = fmod(_groove + strip_hz / SQUEAL_RATE, 1.0)
+		var thump := exp(-_groove * 8.0) * 2.0 - 0.25 + white * 0.3
+		_growl += (thump - _growl) * 0.5
 		var s := screech * 0.6 * squeal_level + (_low * 0.55 + _crunch * 0.35) * gravel_level \
-			+ (_road - _road_low) * 0.35 * road_level + (_wind - _wind_low) * 0.22 * wind_level
+			+ (_road - _road_low) * 0.35 * road_level + (_wind - _wind_low) * 0.22 * wind_level \
+			+ _growl * 0.45 * strip_level
 		out[i] = Vector2(s, s)
 	return out

@@ -38,6 +38,7 @@ class Wheel:
 	var contact := Vector3.ZERO
 	var normal := Vector3.UP
 	var surface := "asphalt"
+	var strip := false  ## on a rumble strip
 	var spin := 0.0  ## radians, for the visual
 	var slide := 0.0  ## sideways slip speed, m/s
 
@@ -63,6 +64,7 @@ var grip_scale := 1.0  ## the weather's: wet or snowy roads grip less (Condition
 var ice := PackedFloat32Array()  ## [from, to] station pairs of black ice on the road
 var ice_grip := 1.0  ## grip on it
 var on_ice := false
+var rumble_strip := 0.0  ## how much of the car is buzzing over a rumble strip, 0..1
 var boost := Boost.new()  ## filled by near misses (Traffic), burned with boost_held
 var headlights := false:  ## at night
 	set(value):
@@ -235,8 +237,11 @@ func _physics_process(delta: float) -> void:
 	steer_angle = move_toward(steer_angle, -steer * limit, stats.steer_rate * delta)
 
 	var space := get_world_3d().direct_space_state
+	var strips := 0
 	for w in wheels:
 		_suspend(w, xf, up, space, delta)
+		strips += int(w.grounded and w.strip)
+	rumble_strip = strips / float(wheels.size()) * smoothstep(3.0, 10.0, absf(speed))
 	_anti_roll(xf, up)
 
 	# Drive split across the front tires; reverse when the brake is held at a standstill.
@@ -325,6 +330,8 @@ func _suspend(w: Wheel, xf: Transform3D, up: Vector3, space: PhysicsDirectSpaceS
 	w.contact = hit.position
 	w.normal = hit.normal
 	w.surface = _surface_at(hit)
+	w.strip = w.surface == "asphalt" and _road_tagged(hit) \
+		and RoadMesher.rumble_strip(route, station, (hit.position - route.position_at(station)).dot(route.right_at(station)))
 	w.spring_length = clampf(origin.distance_to(hit.position) - stats.wheel_radius, 0.0, stats.rest_length)
 	var compression := stats.rest_length - w.spring_length
 	var force := stats.spring * compression + stats.damper * (compression - w.compression) / delta
@@ -432,6 +439,11 @@ func _surface_at(hit: Dictionary) -> String:
 	var center := route.position_at(station)
 	var offset := absf((hit.position - center).dot(route.right_at(station)))
 	return road_surface(route, station, offset)
+
+
+func _road_tagged(hit: Dictionary) -> bool:
+	var collider: Object = hit.collider
+	return collider != null and collider.get_meta("surface", "") == "road"
 
 
 ## What the road is `offset` meters out from the centerline at `station`.

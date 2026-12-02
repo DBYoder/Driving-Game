@@ -67,3 +67,23 @@ func test_passing_zones() -> void:
 		s += 50.0
 	var share := float(solid) / samples
 	check(share > 0.1 and share < 0.6, "some but not most of the road is no-passing (%.0f%%)" % (share * 100.0))
+
+
+func test_rumble_strips() -> void:
+	var s := route.start_station + 2000.0
+	while not route.deck_at(s).is_empty() or route.curbed(s) or route.in_junction(s):
+		s += 25.0
+	check(RoadMesher.rumble_strip(route, s, 0.0) and RoadMesher.rumble_strip(route, s, -0.15), "down the middle of the road")
+	check(RoadMesher.rumble_strip(route, s, 4.0) and RoadMesher.rumble_strip(route, s, -4.0), "and on both paved shoulders")
+	for lateral: float in [1.0, -1.83, 3.6, 3.74]:
+		check(not RoadMesher.rumble_strip(route, s, lateral), "not in a lane or under the edge line (%.2f m)" % lateral)
+	check(not RoadMesher.rumble_strip(route, s, 5.0) and not RoadMesher.rumble_strip(route, s, -8.0), "not on the gravel or the grass")
+	check(RoadMesher.EDGE_STRIP.y < RoadMesher.PAVED_HALF_WIDTH, "the shoulder's strip is on the pavement")
+	var deck: Array = route.decks[0]
+	check(not RoadMesher.rumble_strip(route, (float(deck[0]) + float(deck[1])) / 2.0, 0.0), "none on a bridge")
+	var main_street: Array = route.town_streets.filter(func(t: Array) -> bool: return t[2])[0]
+	check(not RoadMesher.rumble_strip(route, (float(main_street[0]) + float(main_street[1])) / 2.0, 4.0), "or along a town's curbed main street")
+	if route.junction_gap.x >= 0.0:
+		check(not RoadMesher.rumble_strip(route, (route.junction_gap.x + route.junction_gap.y) / 2.0, 0.0), "or across the 4-way")
+	var shader: String = preload("res://shaders/road.gdshader").code
+	check(shader.contains("strip_pitch") and shader.contains("strip_zone"), "the road paints the grooves")

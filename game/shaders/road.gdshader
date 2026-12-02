@@ -22,6 +22,11 @@ uniform vec3 white : source_color = vec3(0.92, 0.92, 0.92);
 uniform float lane_width = 3.66;
 uniform float paved_half_width = 4.26;
 uniform float gravel_half_width = 6.5;
+// Rumble strips (RoadMesher.rumble_strip): grooves `strip_pitch` m apart, down the middle
+// (within `center_strip` of it) and on the paved shoulder (between edge_strip.x and .y).
+uniform float center_strip = 0.22;
+uniform vec2 edge_strip = vec2(3.83, 4.21);
+uniform float strip_pitch = 0.3;
 // Black ice (winter): 1 along the stations where it is, a texel per ICE_STEP meters.
 uniform sampler2D ice_mask : filter_linear, repeat_disable;
 uniform float ice_length = 1.0;  // meters the mask covers; 0 = no ice
@@ -123,6 +128,11 @@ void fragment() {
 	float edge_line = stripe(a, lane_width + 0.08, 0.075);
 	col = mix(col, yellow, center_lines);
 	col = mix(col, white, edge_line);
+	// Rumble strips: milled grooves (painted over), shadowed in their dip; a darker band from afar.
+	float strip_zone = (1.0 - smoothstep(center_strip - 0.02, center_strip + 0.02, a))
+		+ smoothstep(edge_strip.x - 0.02, edge_strip.x + 0.02, a) * (1.0 - smoothstep(edge_strip.y - 0.02, edge_strip.y + 0.02, a));
+	float groove = 1.0 - smoothstep(0.18, 0.32, abs(fract(station / strip_pitch) - 0.5));
+	col *= 1.0 - 0.24 * strip_zone * mix(0.45, groove, g_fade(strip_pitch, px)) * (1.0 - step(0.5, deck)) * (1.0 - step(0.5, town));
 	// Ice: a dark, glassy glaze over the pavement, easy to see if you're looking.
 	float ice = ice_length > 0.0 ? texture(ice_mask, vec2(station / ice_length, 0.5)).r : 0.0;
 	ice *= 1.0 - smoothstep(paved_half_width - 0.3, paved_half_width + 0.3, a);

@@ -99,7 +99,32 @@ func test_the_tires_are_heard() -> void:
 	feel.set_tire_levels(0.0, 1.0, 0.0, 0.0, 1.0)
 	var gravel := audible_db(left(feel.synth_tires(22050)), CarFeel.SQUEAL_RATE, CarFeel.TIRES_DB)
 	check(gravel > horn - 20.0, "gravel crunches (%.1f dB)" % gravel)
+	feel.set_tire_levels(0.0, 0.0, 1.0, 1.0, 1.0)
+	feel.strip_level = 1.0
+	feel.strip_hz = 30.0 / RoadMesher.STRIP_PITCH
+	var strip := audible_db(left(feel.synth_tires(22050)), CarFeel.SQUEAL_RATE, CarFeel.TIRES_DB)
+	check(strip > cruising + 3.0, "a rumble strip growls over the road noise (%.1f vs %.1f dB)" % [strip, cruising])
 	feel.free()
+
+
+func test_a_rumble_strip_rattles_the_view() -> void:
+	var root := (Engine.get_main_loop() as SceneTree).root
+	var car := Car.new()
+	var camera := ChaseCamera.new()
+	camera.car = car
+	root.add_child(camera)
+	camera.global_position = Vector3(0, 2, 0)
+	camera._rattle()
+	check(camera.global_position == Vector3(0, 2, 0), "off the strips: a steady view")
+	car.rumble_strip = 1.0
+	var moved := 0.0
+	for i in 10:
+		camera.global_position = Vector3(0, 2, 0)
+		camera._rattle()
+		moved = maxf(moved, camera.global_position.distance_to(Vector3(0, 2, 0)))
+	check(moved > 0.005 and moved <= ChaseCamera.STRIP_SHAKE * 1.1, "on one: a buzz in the view, a couple of cm (%.3f m)" % moved)
+	camera.free()
+	car.free()
 
 
 ## The buffer Godot's web build mixes into for `latency_ms` at `rate` (a power of two).

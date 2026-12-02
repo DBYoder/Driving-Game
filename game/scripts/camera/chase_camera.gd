@@ -11,6 +11,7 @@ const MODES := [
 	{"name": "Drone", "back": 60.0, "up": 42.0, "look_ahead": 50.0, "look_up": 0.0},
 	{"name": "Hood", "back": -1.05, "up": 0.62, "look_ahead": 30.0, "look_up": 0.4},  # just ahead of the windshield
 ]
+const STRIP_SHAKE := 0.02  ## m the view jitters with all four tires on a rumble strip
 
 var car: Car
 var mode := 0
@@ -54,6 +55,18 @@ func _process(delta: float) -> void:
 	else:
 		_boost_kick = move_toward(_boost_kick, 1.0 if car.boost.active else 0.0, delta * (3.0 if car.boost.active else 1.2))
 		_follow(1.0 - exp(-delta * 5.0))
+		_rattle()
+
+
+
+## Jitter the view while the tires are on a rumble strip (it buzzes too fast to see as
+## anything but a blur).
+func _rattle() -> void:
+	var shake := STRIP_SHAKE * car.rumble_strip
+	if shake <= 0.0 or MODES[mode].name == "Drone":
+		return
+	var b := global_basis
+	global_position += (b.x * randf_range(-0.4, 0.4) + b.y * randf_range(-1.0, 1.0)) * shake
 
 
 ## Circle the car; `aside` shifts it that far to the right of the frame.

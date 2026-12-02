@@ -10,6 +10,13 @@ const CHUNK_SAMPLES := 128
 const LANE_WIDTH := 3.66  ## 12 ft
 const PAVED_HALF_WIDTH := 4.26  ## lane + 2 ft paved shoulder
 const GRAVEL_HALF_WIDTH := 6.5
+## Rumble strips milled into the pavement: down the middle, this far either side of it,
+## and on the paved shoulder, between these offsets (just past the edge line). None on a
+## bridge, through a town's curbed main street or across the 4-way. road.gdshader paints
+## their grooves STRIP_PITCH apart.
+const CENTER_STRIP := 0.22
+const EDGE_STRIP := Vector2(LANE_WIDTH + 0.17, LANE_WIDTH + 0.55)
+const STRIP_PITCH := 0.3
 
 const DITCH_EDGE := 10.0  ## where the grassy foreslope meets the ditch bottom
 
@@ -53,6 +60,13 @@ static func surface_height(offset: float) -> float:
 		if offset >= a[0] and offset <= b[0]:
 			return lerpf(a[1], b[1], (offset - a[0]) / (b[0] - a[0]))
 	return 0.0
+
+## Is `lateral` m right of the centerline at `station` on a rumble strip?
+static func rumble_strip(r: RouteData, station: float, lateral: float) -> bool:
+	var a := absf(lateral)
+	if a > EDGE_STRIP.y or (a > CENTER_STRIP and a < EDGE_STRIP.x):
+		return false
+	return r.deck_at(station).is_empty() and not r.curbed(station) and not r.in_junction(station)
 
 var route: RouteData
 
