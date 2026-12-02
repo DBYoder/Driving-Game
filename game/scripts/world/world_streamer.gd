@@ -73,6 +73,8 @@ func setup(r: RouteData) -> void:
 	_road_material.set_shader_parameter("center_strip", RoadMesher.CENTER_STRIP)
 	_road_material.set_shader_parameter("edge_strip", RoadMesher.EDGE_STRIP)
 	_road_material.set_shader_parameter("strip_pitch", RoadMesher.STRIP_PITCH)
+	_road_material.set_shader_parameter("bank", RoadMesher.BANK)
+	_road_material.set_shader_parameter("bank_height", RoadMesher.BANK_HEIGHT)
 	streets = Streets.new(r)
 	_street_material = ShaderMaterial.new()
 	_street_material.shader = preload("res://shaders/street.gdshader")
@@ -185,7 +187,8 @@ func _wanted_lod(kind: String, key: String, d: float) -> int:
 
 
 ## Paint the land for a condition: crop, grass and road colors, and which corn fields are
-## already cut (the corn canopies on loaded tiles are rebuilt when that changes).
+## already cut (the corn canopies on loaded tiles are rebuilt when that changes), and
+## the road built for snowbanks or not (likewise).
 func apply_condition(c: Condition) -> void:
 	for pair: Array in [["corn", c.corn_ground], ["soybeans", c.soybeans], ["hay", c.hay], ["pasture", c.pasture],
 			["verge", c.verge], ["stubble", c.stubble]]:
@@ -200,6 +203,12 @@ func apply_condition(c: Condition) -> void:
 	_road_material.set_shader_parameter("verge", c.road_verge)
 	for pair: Array in [["asphalt", c.asphalt], ["gravel", c.gravel], ["verge", c.road_verge]]:
 		_street_material.set_shader_parameter(pair[0], pair[1])
+	if _road.banks != (c.snow > 0.0):  # (the snowbanks need more points across the road)
+		_road.banks = c.snow > 0.0
+		for key: String in _meshes:
+			if key.begins_with("road:"):
+				var node: MeshInstance3D = _meshes[key]
+				node.mesh = _road.build_chunk(int(key.split(":")[1]), ROAD_FAR_STEP if node.get_meta("lod") == 1 else 1)
 	if fields.harvested != c.harvested:
 		fields.harvested = c.harvested
 		for key: String in _meshes:

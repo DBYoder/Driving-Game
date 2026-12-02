@@ -97,4 +97,15 @@ func test_the_world_is_built_around_you_and_taken_down_behind() -> void:
 		check(missing == 0, "at %d m: everything in range is built (%d missing)" % [station, missing])
 		check(stale == 0, "at %d m: everything out of range is taken down (%d left)" % [station, stale])
 	check(streamer.collider_count() > 0, "with collision under the car")
+	var columns := func() -> Array:
+		var out := []
+		for key: String in streamer._meshes:
+			if key.begins_with("road:"):
+				var verts: PackedVector3Array = streamer._meshes[key].mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+				out.append(verts.size() % RoadMesher.BANKED_SECTION.size() == 0)
+		return out
+	streamer.apply_condition(Condition.preset("winter"))
+	check(not columns.call().has(false), "in the snow the road's rebuilt for its snowbanks")
+	streamer.apply_condition(Condition.preset("summer"))
+	check(not columns.call().has(true), "and back after")
 	streamer.free()

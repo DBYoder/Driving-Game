@@ -203,7 +203,7 @@ static func preset(condition_id: String) -> Condition:
 			c.hay = Color(0.84, 0.85, 0.85)
 			c.pasture = Color(0.87, 0.88, 0.89)
 			c.verge = Color(0.90, 0.91, 0.92)
-			c.stubble = Color(0.80, 0.80, 0.78)
+			c.stubble = Color(0.86, 0.87, 0.88)  # (snow: the stalks through it are terrain.gdshader's)
 			c.harvested = 1.0
 			c.deer_coat = Deer.WINTER_COAT
 			c.road_verge = Color(0.88, 0.89, 0.91)

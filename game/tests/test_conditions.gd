@@ -111,7 +111,7 @@ func test_rain_and_snow_are_unseen_at_the_lens() -> void:
 	# in-car view they fell through the roof).
 	var w := Weather.new()
 	w.setup(null, null, null, null)
-	for p: CPUParticles3D in [w._rain, w._snow]:
+	for p: CPUParticles3D in [w._rain, w._snow, w._drift]:
 		var m := (p.mesh as QuadMesh).material as StandardMaterial3D
 		check(m.distance_fade_mode == BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA, "faded by distance")
 		check(m.distance_fade_min_distance >= 1.0, "unseen within a meter (%.1f)" % m.distance_fade_min_distance)
@@ -153,6 +153,24 @@ func test_pictures_can_be_held_still() -> void:
 	w.apply(Condition.preset("storm"))
 	check(not w._rain.visible and not w._rain.emitting, "no falling rain in a still picture")
 	w.free()
+
+
+func test_winter_stubble_and_blowing_snow() -> void:
+	var winter := Condition.preset("winter")
+	check(winter.stubble.s < 0.05, "the cut fields are under snow...")
+	var terrain: String = preload("res://shaders/terrain.gdshader").code
+	check(terrain.contains("crop = mix(crop, STALKS,") and terrain.contains("if (ground_snow > 0.0) {"), "...with the stalks standing up through it in their rows")
+	var w := Weather.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(w)
+	w.setup(null, null, null, null)
+	w.apply(winter)
+	check(w._drift.emitting and w._drift.visible, "in the snow, more of it blows low over the ground")
+	check(w._drift.direction.dot(-Weather.WIND_FROM) > 0.9 and w._drift.initial_velocity_min >= 5.0, "fast, with the wind")
+	w.apply(Condition.preset("summer"))
+	check(not w._drift.emitting and not w._drift.visible, "not in the summer")
+	w.free()
+	var road: String = preload("res://shaders/road.gdshader").code
+	check(road.contains("world_clock * DRIFT_SPEED") and road.contains("float snakes"), "and it snakes across the road")
 
 
 func test_clouds_cast_shadows_on_fair_days() -> void:

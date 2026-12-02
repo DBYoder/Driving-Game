@@ -2,8 +2,9 @@
 // center line that's solid where you can't pass and dashed where you can.
 // UV.x is meters from the centerline (negative = left), UV.y is the station, and
 // UV2 is 1 where the line is solid for (northbound, southbound) traffic, COLOR.r is
-// 1 on a bridge's deck (concrete shoulders and edges), and COLOR.g is 1 on a town's main
-// street (a parking lane and a concrete gutter where the gravel would be).
+// 1 on a bridge's deck (concrete shoulders and edges), COLOR.g is 1 on a town's main
+// street (a parking lane and a concrete gutter where the gravel would be), and COLOR.b
+// how much of a snowbank there's room for (RoadMesher.BANK: lifted here in winter).
 // Close up (shaders/ground.gdshaderinc) the asphalt has its grain, lighter worn wheel paths
 // and a darker strip down the middle of each lane, tar-sealed cracks and the odd patch; the
 // shoulders are loose stones, the grass in patches.
@@ -27,6 +28,9 @@ uniform float gravel_half_width = 6.5;
 uniform float center_strip = 0.22;
 uniform vec2 edge_strip = vec2(3.83, 4.21);
 uniform float strip_pitch = 0.3;
+// Winter's snowbank (RoadMesher.BANK): from bank.x m out, highest at .y, gone by .z.
+uniform vec3 bank = vec3(5.3, 6.5, 7.7);
+uniform float bank_height = 0.65;
 // Black ice (winter): 1 along the stations where it is, a texel per ICE_STEP meters.
 uniform sampler2D ice_mask : filter_linear, repeat_disable;
 uniform float ice_length = 1.0;  // meters the mask covers; 0 = no ice
@@ -37,6 +41,8 @@ varying vec2 solid;
 varying float deck;
 varying float town;
 varying vec3 world_pos;
+varying float banked;  // the snowbank here, 0-1 of bank_height
+const float DRIFT_SPEED = 6.0;  // m/s the snow snakes across the road (slower than what blows over it: Weather.DRIFT_SPEED)
 
 // 1 inside a stripe of half-width `hw` around `center`, antialiased by screen-space width.
 float stripe(float x, float center, float hw) {
@@ -50,6 +56,15 @@ void vertex() {
 	solid = UV2;
 	deck = COLOR.r;
 	town = COLOR.g;
+	// The snowbank: rounded across, lumpy along (the plow's load spilling unevenly), as
+	// deep as the snow is.
+	banked = 0.0;
+	if (ground_snow > 0.0 && COLOR.b > 0.0) {
+		float t = clamp((abs(UV.x) - bank.x) / (bank.z - bank.x), 0.0, 1.0);
+		float lumps = 0.65 + 0.7 * g_noise(vec2(UV.y / 6.0, sign(UV.x) * 5.3));
+		banked = pow(max(sin(PI * t), 0.0), 0.8) * COLOR.b * lumps * min(ground_snow / 0.85, 1.0);
+		VERTEX.y += banked * bank_height;
+	}
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
@@ -149,7 +164,25 @@ void fragment() {
 		col = mix(col, vec3(0.58, 0.58, 0.59) * (0.9 + 0.2 * g_noise(wp / 3.0)),
 			ground_snow * 0.3 * (1.0 - bare) * step(a, paved_half_width) * (1.0 - max(center_lines, edge_line)));
 		plowed = g_plowed(lane_width + 0.35 - a, station, lateral) * (1.0 - curbed * 0.5);  // (the ridge past the edge line)
+		// Snow snaking over the pavement with the wind (from the west: Weather.WIND_FROM):
+		// thin streams drawn out along it, wavering, sliding across, thicker where a gust
+		// carries more. (From afar, only a faint haze of them.)
+		float x = wp.x - world_clock * DRIFT_SPEED;
+		float waver = (g_noise(vec2(x / 3.5, wp.y / 2.0)) - 0.5) * 6.0;
+		float snake = smoothstep(0.58, 0.9, g_noise(vec2(x / 1.8, wp.y / 0.45 + waver)) * 0.75
+			+ g_noise(vec2(x / 0.7, wp.y / 0.25)) * 0.25 * g_fine(0.25, px));
+		float gusts = smoothstep(0.3, 0.75, g_noise(vec2(x / 14.0, wp.y / 11.0) + 3.0));
+		float snakes = mix(0.18, snake, g_fade(0.5, px)) * gusts * step(a, paved_half_width + 0.3);
+		col = mix(col, SNOW, snakes * 0.6 * ground_snow);
+		plowed = max(plowed, snakes * 0.6 * ground_snow);
 		col = mix(col, SNOW, plowed);
+		// The bank: snow, gray in blotches low down on its side toward the road, with the
+		// slush the traffic's thrown up at it.
+		if (banked > 0.0) {
+			float blotch = smoothstep(0.3, 0.75, g_noise(vec2(station / 1.3, a * 4.0)) * 0.75 + g_noise(wp / 0.45) * 0.25 * g_fine(0.45, px));
+			float slush = (1.0 - smoothstep(bank.x, bank.y + 0.3, a)) * (1.0 - smoothstep(0.2, 0.7, banked)) * (0.35 + 0.65 * blotch);
+			col = mix(col, SNOW * mix(vec3(1.0), vec3(0.68, 0.68, 0.66), slush), smoothstep(0.0, 0.1, banked));
+		}
 	}
 	ALBEDO = col;
 	retro = max(center_lines, edge_line) * (1.0 - ice) * (1.0 - plowed);
