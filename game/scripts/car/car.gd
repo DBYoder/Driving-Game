@@ -67,6 +67,7 @@ var ice_grip := 1.0  ## grip on it
 var on_ice := false
 var rumble_strip := 0.0  ## how much of the car is buzzing over a rumble strip, 0..1
 var draft := 0.0  ## 0..1, how far into a truck's draft it is (Traffic): DRAFT_DRAG less drag
+var jolt := 0.0  ## a knock through the wheels for the camera to feel (CarFeel: a bridge joint), 0..1
 var boost := Boost.new()  ## filled by near misses (Traffic), burned with boost_held
 var headlights := false:  ## at night
 	set(value):

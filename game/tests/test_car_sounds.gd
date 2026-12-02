@@ -114,17 +114,64 @@ func test_a_rumble_strip_rattles_the_view() -> void:
 	camera.car = car
 	root.add_child(camera)
 	camera.global_position = Vector3(0, 2, 0)
-	camera._rattle()
+	camera._rattle(1.0 / 60.0)
 	check(camera.global_position == Vector3(0, 2, 0), "off the strips: a steady view")
 	car.rumble_strip = 1.0
 	var moved := 0.0
 	for i in 10:
 		camera.global_position = Vector3(0, 2, 0)
-		camera._rattle()
+		camera._rattle(1.0 / 60.0)
 		moved = maxf(moved, camera.global_position.distance_to(Vector3(0, 2, 0)))
 	check(moved > 0.005 and moved <= ChaseCamera.STRIP_SHAKE * 1.1, "on one: a buzz in the view, a couple of cm (%.3f m)" % moved)
+	car.rumble_strip = 0.0
+	car.jolt = 1.0
+	var lowest := 0.0
+	for i in 60:
+		camera.global_position = Vector3(0, 2, 0)
+		camera._rattle(1.0 / 60.0)
+		lowest = minf(lowest, camera.global_position.y - 2.0)
+	check(car.jolt == 0.0 and lowest < -0.02 and lowest > -0.08, "a bridge joint's knock: the view dips a few cm (%.3f m)" % lowest)
+	check(absf(camera.global_position.y - 2.0) < 0.003, "and springs back within a second")
+	Settings.shake = false
+	car.rumble_strip = 1.0
+	camera.global_position = Vector3(0, 2, 0)
+	camera._rattle(1.0 / 60.0)
+	check(camera.global_position == Vector3(0, 2, 0), "camera shake off: none")
+	Settings.shake = true
 	camera.free()
 	car.free()
+
+
+func test_a_bridge_joint_thumps() -> void:
+	var route := RouteData.load_route("highway22")
+	var root := Node3D.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(root)
+	var car := Car.new()
+	root.add_child(car)
+	car.setup(CarStats.preset("legend"), route)
+	var run := Run.new()
+	root.add_child(run)
+	run.setup(car, RunTracker.new(route.start_station, route.finish_station, "Test car", ""))
+	var feel := CarFeel.new()
+	root.add_child(feel)
+	feel.setup(car, run)
+	var joint: float = Bridges.joints(route)[0]
+	var thumps := 0
+	var s := joint - 6.0
+	while s < joint + 6.0:
+		car.place_at(s)
+		car.station = s
+		car.linear_velocity = route.tangent_at(s) * 25.0
+		var tangent := route.tangent_at(s)
+		for w: Car.Wheel in car.wheels:
+			w.grounded = true
+			w.contact = car.global_position + tangent * (1.3 if w.front else -1.3)
+		car.jolt = 0.0
+		feel._cross_joints()
+		thumps += int(car.jolt > 0.5)
+		s += 0.4
+	check(thumps == 2, "ka-thunk: the front axle, then the back (%d)" % thumps)
+	root.free()
 
 
 ## The buffer Godot's web build mixes into for `latency_ms` at `rate` (a power of two).

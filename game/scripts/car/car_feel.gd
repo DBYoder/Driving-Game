@@ -4,8 +4,9 @@ extends Node
 ## mailboxes, fence rails and hay bales, landing a jump, a car whooshing by on a near
 ## miss, and the horn. And the tires, all the time: a screech in a slide, a hard stop or
 ## a hard launch on the asphalt, the crunch of gravel, the roar of the road and the wind
-## rising with speed, and the growl of a rumble strip. The controller rumbles along (if
-## the setting's on): crashes, smashes, landings, near misses, rumble strips and the boost.
+## rising with speed, the growl of a rumble strip and the ka-thunk of a bridge's joints.
+## The controller rumbles along (if the setting's on): crashes, smashes, landings, near
+## misses, rumble strips, joints and the boost.
 
 const SQUEAL_RATE := 22050.0
 const SMASH_SOUNDS := {"Mailbox": "clang", "Fence": "crack", "Hay bale": "thud"}
@@ -38,6 +39,9 @@ var _wind_low := 0.0
 var _groove := 0.0
 var _growl := 0.0
 var _strip_pad := 0.0
+var _joints := PackedFloat32Array()  ## the bridges' expansion joints (Bridges.joints)
+var _joints_of: RouteData
+var _axle_at := {}  ## each left wheel's station last tick (one per axle)
 var _air := 0.0
 var _fall_speed := 0.0
 var _boost_buzz := 0.0
@@ -118,6 +122,7 @@ func _physics_process(delta: float) -> void:
 		_air = 0.0
 		_fall_speed = 0.0
 	_tire_levels(delta)
+	_cross_joints()
 	# The horn, for as long as it's held.
 	if car.horn and not _horn.playing:
 		var id := "horn_" + car.stats.id
@@ -141,6 +146,38 @@ func _physics_process(delta: float) -> void:
 		if _boost_buzz <= 0.0:
 			Settings.rumble_pad(0.3, 0.05, 0.25)
 			_boost_buzz = 0.2
+
+
+## Each axle thumps over a bridge's expansion joint: a knock in the speakers, the hands
+## and (Car.jolt) the camera, harder the faster.
+func _cross_joints() -> void:
+	var r := car.route
+	if r == null:
+		return
+	if _joints_of != r:
+		_joints = Bridges.joints(r)
+		_joints_of = r
+		_axle_at.clear()
+	if _joints.is_empty():
+		return
+	var tangent := r.tangent_at(car.station)
+	var speed := absf(car.forward_speed())
+	for w: Car.Wheel in car.wheels:
+		if not w.left:
+			continue
+		if not w.grounded:
+			_axle_at.erase(w)
+			continue
+		var at := car.station + (w.contact - car.global_position).dot(tangent)
+		if _axle_at.has(w) and speed > 3.0:
+			var was: float = _axle_at[w]
+			for j in _joints:
+				if (was - j) * (at - j) < 0.0:
+					var hard := 0.25 + 0.75 * smoothstep(5.0, 35.0, speed)
+					play("thud", 0.12 + 0.3 * hard)
+					Settings.rumble_pad(0.15 * hard, 0.45 * hard, 0.07)
+					car.jolt = maxf(car.jolt, hard)
+		_axle_at[w] = at
 
 
 ## How loud each tire sound should be, from what the wheels are doing.

@@ -23,6 +23,8 @@ const WATER_STEP := 6.0
 const RIVER_WIDTH := 24.0  ## (a River)
 const CREEK_WIDTH := 8.0
 const STEEL := Color(0.66, 0.68, 0.70)
+const JOINT_PLATE := Color(0.34, 0.35, 0.36)  ## an expansion joint's steel edges...
+const JOINT_SEAL := Color(0.05, 0.05, 0.05)  ## ...and the rubber seal between them
 const POST := Color(0.52, 0.53, 0.55)
 const WATER := Color(0.27, 0.31, 0.26)  ## muddy, like the English River
 const ICE := Color(0.80, 0.84, 0.88)
@@ -46,6 +48,8 @@ func setup(r: RouteData) -> void:
 		var st := MeshKit.begin(true)
 		for side: float in [-1.0, 1.0]:
 			_rail(st, b, side)
+		for j: float in joints_of(r, b):
+			_joint(st, j)
 		var rails := MeshInstance3D.new()
 		rails.mesh = MeshKit.finish(st)
 		(rails.mesh as ArrayMesh).surface_get_material(0).metallic = 0.5
@@ -64,6 +68,39 @@ func setup(r: RouteData) -> void:
 		add_child(marker_mesh)
 		if int(b[3]) == 1:
 			_water(b)
+
+
+## Where a deck's expansion joints cross the road: at each end, where the road's mesh
+## turns from road to deck (halfway between the last row of one and the first of the other).
+static func joints_of(r: RouteData, b: Array) -> PackedFloat32Array:
+	return PackedFloat32Array([(ceilf(float(b[0]) / r.spacing) - 0.5) * r.spacing,
+		(floorf(float(b[1]) / r.spacing) + 0.5) * r.spacing])
+
+
+## Every deck's joints along the route, in order.
+static func joints(r: RouteData) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	for b: Array in r.decks:
+		out.append_array(joints_of(r, b))
+	return out
+
+
+## An expansion joint across the lanes at `station`: two steel edges, the seal between,
+## just proud of the road (following its crown).
+func _joint(st: SurfaceTool, station: float) -> void:
+	var center := route.position_at(station)
+	var right := route.right_at(station)
+	var along := route.tangent_at(station)
+	var across := [-RoadMesher.PAVED_HALF_WIDTH, 0.0, RoadMesher.PAVED_HALF_WIDTH]
+	for strip: Array in [[-0.16, -0.03, JOINT_PLATE], [-0.03, 0.03, JOINT_SEAL], [0.03, 0.16, JOINT_PLATE]]:
+		for i in across.size() - 1:
+			var a: float = across[i]
+			var c: float = across[i + 1]
+			var lift := Vector3.UP * 0.012
+			var p0: Vector3 = center + right * a + Vector3.UP * RoadMesher.surface_height(a) + lift
+			var p1: Vector3 = center + right * c + Vector3.UP * RoadMesher.surface_height(c) + lift
+			MeshKit.quad(st, p0 + along * float(strip[0]), p1 + along * float(strip[0]), p1 + along * float(strip[1]),
+				p0 + along * float(strip[1]), Vector3.UP, strip[2])
 
 
 ## Frozen over in winter.
