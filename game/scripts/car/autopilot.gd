@@ -3,14 +3,15 @@ extends RefCounted
 ## Drives the northbound lane at a target speed: steers toward a point down the road
 ## (pure pursuit) and works the pedals to hold speed. With traffic, it follows slow
 ## vehicles and overtakes them where the line is dashed and the oncoming lane is clear.
-## With deer crossing ahead it holds its speed and its lane (they time their run to
-## miss a car doing that). On a wet or snowy road it leaves more room, and it slows
+## With deer crossing ahead it leans on the horn (they bolt) and doesn't speed up, and it
+## brakes for one in its lane (they don't time their run to miss you: Deer). On a wet or snowy road it leaves more room, and it slows
 ## down for black ice it can see coming.
 ## Used by the QA drives
 ## and for demos.
 
 const LANE_OFFSET := 1.83
-const PASS_CLEARANCE := 450.0  ## meters of empty oncoming lane needed to pass
+const PASS_CLEARANCE := 450.0  ## meters of empty oncoming lane needed to pass...
+const PASS_CLEARANCE_SLOW := 12.0  ## ...and this much more a m/s it's short of its speed (it takes longer)
 const FOLLOW_GAP := 25.0
 const ICE_SPEED := 22.0  ## m/s (50 mph) over black ice
 const ICE_LOOK_SECONDS := 4.0
@@ -18,11 +19,14 @@ const STUCK_SECONDS := 4.0  ## flooring it and going nowhere this long: back out
 const BACK_OUT_SECONDS := 2.0
 const END_GAP := 12.0  ## m short of the barricade at the end of the road it stops
 const END_BRAKING := 4.0  ## m/s² it slows at for it
+const DEER_HONK_SECONDS := 2.2  ## a deer on the road or nearly, this close ahead: the horn
+const DEER_BRAKE_SECONDS := 1.6  ## one in its lane this close ahead: the brakes
 
 var target_speed := 31.3  ## m/s, 70 mph
 var cruise_lane := LANE_OFFSET  ## meters right of the centerline it holds when not passing
 var traffic: Traffic  ## optional
 var deer: Deer  ## optional
+var mind_deer := true  ## honk and brake for them (QA turns it off to hit one on purpose)
 var passing := false
 var lane := LANE_OFFSET  ## where it's steering: the northbound lane, or the other one to pass
 var _passing_vehicle: Traffic.Vehicle
@@ -34,11 +38,16 @@ var _backing := 0.0
 func update(car: Car, delta: float) -> void:
 	var speed := car.forward_speed()
 	var wanted := target_speed
-	var deer_ahead := deer != null and deer.danger_ahead(car.station, maxf(speed * 4.0, 80.0)) < INF
+	var deer_gap := deer.danger_ahead(car.station, maxf(speed * 4.0, 80.0)) if deer != null else INF
+	var deer_ahead := deer_gap < INF
 	if traffic:
 		wanted = minf(wanted, _plan_traffic(car, deer_ahead))
 	if deer_ahead:
 		wanted = minf(wanted, maxf(speed, 0.0) + 0.2)  # no speeding up into them
+	car.horn = mind_deer and deer_gap < maxf(speed, 10.0) * DEER_HONK_SECONDS
+	if mind_deer and deer != null and deer.in_path_ahead(car.station, car.lateral, maxf(speed, 10.0) * DEER_BRAKE_SECONDS,
+			car.stats.body_size.x / 2.0 + 1.5):
+		wanted = 0.0
 	if _ice_ahead(car, maxf(speed * ICE_LOOK_SECONDS, 60.0)):
 		wanted = minf(wanted, ICE_SPEED)
 	# The road's closed where it ends (past the finish): stop short of the barricade.
@@ -107,7 +116,10 @@ func _plan_traffic(car: Car, deer_ahead: bool) -> float:
 	var may_pass := not car.route.no_passing(car.station, 1.0) \
 		and not car.route.no_passing(car.station + 150.0 + line_length, 1.0)
 	var icy := _ice_ahead(car, 150.0 + line_length)  # no passing on black ice
-	if gap < 90.0 and may_pass and not deer_ahead and not icy and traffic.oncoming_clear(car.station, PASS_CLEARANCE + 2.0 * line_length):
+	# (Slowed behind them, it's longer getting by: a Windstar from 38 mph had an oncoming car
+	# 150 m off before it was past a car and a tractor, and cut back in onto the tractor.)
+	var clearance := PASS_CLEARANCE + 2.0 * line_length + maxf(target_speed - car.forward_speed(), 0.0) * PASS_CLEARANCE_SLOW
+	if gap < 90.0 and may_pass and not deer_ahead and not icy and traffic.oncoming_clear(car.station, clearance):
 		passing = true
 		_passing_vehicle = last
 		return target_speed

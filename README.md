@@ -42,6 +42,11 @@ gas, brake, boost, handbrake and horn on the right), tappable menus and garage, 
 phone's own keyboard for the leaderboard name, sideways full screen, and lighter graphics
 to start with. The web build is single-threaded now, so it runs on iPhones too.
 
+**v0.9.13: deer that don't wait for you.** Deer run for the road on their own time: hold
+your speed and line and about half the herds put one in your lane, so brake, steer or lean on
+the horn. The buggies trot (legs and spoked wheels moving), and the corn alongside is built
+further ahead at speed, so it no longer pops up in front of you.
+
 **v0.9.12: real semis.** The semis are long-hood tractors with sleepers, coupled at the fifth
 wheel to a ribbed dry van with its doors, tape and underride bar; the grain trucks have a
 proper grain box, tarp and tailgate. The deer look like deer (bucks with antlers, a winter
@@ -197,7 +202,7 @@ your own music in the `radio/` folder and the car radio plays it.
 
 **Since v0.4:** sheriff's deputies run speed traps and chase you; get busted, lose them,
 or drag the Washington County deputy over the county line. Deer bolt across near the
-creeks: hold your line and they miss you.
+creeks, and don't wait for you (since v0.9.13): brake, steer round them or honk.
 
 The cars (since v0.3) are a 1998 Windstar, a Tercel and an Acura Legend. Each has its
 own handling, toughness and points multiplier, plus dents and signature parts that fly

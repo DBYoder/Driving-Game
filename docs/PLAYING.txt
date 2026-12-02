@@ -154,9 +154,9 @@ every run. Go past one at over 72 mph, or hit one, and you've got a deputy on yo
     County's coming back): 2,000 if you drag them over it.
   - Keep it going for 2 and a half minutes and they give up: 1,000.
 
-Deer cross near the creeks, and anywhere else now and then, a few at a time. If you
-hold your speed and stay in your lane, they'll miss you, just. Speed up or swerve
-and you might hit one: it hurts the car and it costs you the combo.
+Deer cross near the creeks, and anywhere else now and then, a few at a time. They
+don't wait for you: watch for them coming out of the fields, and brake, steer round
+them or lean on the horn. Hit one and it hurts the car and costs you the combo.
 
 
 CONTROLS                      KEYBOARD            CONTROLLER
@@ -186,6 +186,11 @@ Mute                          M
 
 WHAT'S IN THIS BUILD
 --------------------
+v0.9.13: deer are a real hazard: they run for the road on their own time, not yours, so
+hold on and you'll likely hit one; brake, steer or honk. The Amish buggies trot (the
+horse's legs and the spoked wheels go round). The corn alongside no longer pops up in
+front of you at high speed.
+
 v0.9.12: real semis: a tractor with a sleeper, coupled to a long dry van with its doors,
 lights and reflective tape; grain trucks with a proper box and tarp. Every
 truck's and tractor's lights sit on it at night. The deer look like deer, some of them

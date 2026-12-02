@@ -41,6 +41,8 @@ const LAMPS := {
 	"combine": [Vector3(0.7, 4.1, -2.43), Vector3(1.2, 1.4, 3.43)],  # (high on the cab; the body)
 	"snowplow": [Vector3(0.9, 1.4, -4.88), Vector3(1.05, 1.4, 4.43)],  # (over the blade; the box)
 }
+const BUGGY_HIP := 1.0  ## the horse's legs swing from this high (buggy.gdshader: HIP)...
+const BUGGY_WHEEL := 0.6  ## ...and the buggy's wheels are this big, their axles this high (WHEEL)
 ## The amber beacon on the roof of the slow ones.
 const BEACONS := {"tractor": Vector3(0, 3.175, -2.2), "combine": Vector3(0, 4.425, -1.6), "snowplow": Vector3(0, 3.275, -2.6)}
 
@@ -70,7 +72,18 @@ static func build(kind: String, rng: RandomNumberGenerator) -> ArrayMesh:
 		var m := mesh.surface_get_material(0) as StandardMaterial3D
 		m.roughness = 0.3
 		m.metallic = 0.2
+	elif kind == "buggy":  # (the horse trots and the wheels turn as it goes: Traffic sets its travel)
+		var m := ShaderMaterial.new()
+		m.shader = preload("res://shaders/buggy.gdshader")
+		mesh.surface_set_material(0, m)
 	return mesh
+
+
+## How far a buggy built by build() has gone, for its horse's stride and its wheels (0: standing).
+static func set_travel(mesh: Mesh, meters: float) -> void:
+	var m := mesh.surface_get_material(0) as ShaderMaterial
+	if m:
+		m.set_shader_parameter("travel", meters)
 
 
 ## Head and tail lights for night: white at the front, red at the back (a buggy's lantern
@@ -345,19 +358,24 @@ static func _flaps(st: SurfaceTool, z: float) -> void:
 
 static func _buggy(st: SurfaceTool) -> void:
 	# Horse in front (-Z), black box buggy behind, orange slow-moving-vehicle triangle on the back.
+	# UV.x marks what moves (buggy.gdshader): +1 and -1 the legs (a trot's two diagonal pairs,
+	# swinging opposite ways), 2 a wheel; UV.y the z of what it turns about.
+	st.set_uv(Vector2.ZERO)
 	var horse := Color(0.33, 0.20, 0.11)
 	MeshKit.box(st, Vector3(0.55, 0.65, 1.5), Vector3(0, 1.3, -1.85), horse)  # body
 	MeshKit.box(st, Vector3(0.3, 0.7, 0.35), Vector3(0, 1.75, -2.6), horse)  # neck
 	MeshKit.box(st, Vector3(0.25, 0.3, 0.6), Vector3(0, 2.05, -2.85), horse)  # head
-	for x in [-0.18, 0.18]:
-		for z in [-2.4, -1.3]:
-			MeshKit.box(st, Vector3(0.12, 1.0, 0.12), Vector3(x, 0.5, z), horse)  # legs
+	for x: float in [-0.18, 0.18]:
+		for z: float in [-2.4, -1.3]:
+			st.set_uv(Vector2(1.0 if (x < 0.0) == (z < -2.0) else -1.0, z))
+			MeshKit.box(st, Vector3(0.12, BUGGY_HIP, 0.12), Vector3(x, BUGGY_HIP / 2.0, z), horse)  # legs
+	st.set_uv(Vector2.ZERO)
 	for x in [-0.55, 0.55]:
 		MeshKit.box(st, Vector3(0.05, 0.05, 1.8), Vector3(x, 1.15, -1.3), Color(0.15, 0.12, 0.1))  # shafts
 	var black := Color(0.07, 0.07, 0.08)
 	MeshKit.box(st, Vector3(1.35, 1.4, 1.9), Vector3(0, 1.55, 0.9), black)
 	MeshKit.box(st, Vector3(1.0, 0.4, 0.02), Vector3(0, 1.75, -0.06), Color(0.2, 0.22, 0.25))  # windshield
-	_wheels(st, 0.72, [0.2, 1.6], 0.6, 0.06, Color(0.2, 0.2, 0.2))
+	_spoked_wheels(st, 0.72, [0.2, 1.6])
 	# SMV emblem: an orange triangle with a red border, facing backward (+Z).
 	var back := Vector3(0, 1.45, 1.86)
 	MeshKit.tri(st, back + Vector3(-0.4, -0.3, 0), back + Vector3(0.4, -0.3, 0), back + Vector3(0, 0.38, 0),
@@ -365,6 +383,25 @@ static func _buggy(st: SurfaceTool) -> void:
 	back.z += 0.01
 	MeshKit.tri(st, back + Vector3(-0.28, -0.22, 0), back + Vector3(0.28, -0.22, 0), back + Vector3(0, 0.26, 0),
 		Vector3.BACK, Color(1.0, 0.45, 0.05))
+
+
+## A buggy's wheels: a rim, six spokes and a hub each (open, so they're seen to turn),
+## marked for buggy.gdshader to turn about their axles.
+static func _spoked_wheels(st: SurfaceTool, half_track: float, zs: Array) -> void:
+	var wood := Color(0.11, 0.10, 0.09)
+	var r := BUGGY_WHEEL
+	for z: float in zs:
+		st.set_uv(Vector2(2.0, z))
+		for x: float in [-half_track, half_track]:
+			var hub := Vector3(x, r, z)
+			for i in 10:  # the rim
+				var p0 := hub + Vector3(0.0, cos(TAU * i / 10.0), sin(TAU * i / 10.0)) * (r - 0.03)
+				var p1 := hub + Vector3(0.0, cos(TAU * (i + 1) / 10.0), sin(TAU * (i + 1) / 10.0)) * (r - 0.03)
+				MeshKit.cylinder(st, 0.03, p0.distance_to(p1) + 0.02, (p0 + p1) / 2.0, wood, wood, 4, p1 - p0)
+			for i in 3:  # the spokes, through the hub
+				MeshKit.cylinder(st, 0.015, (r - 0.04) * 2.0, hub, wood, wood, 4, Vector3(0.0, cos(PI * i / 3.0), sin(PI * i / 3.0)))
+			MeshKit.cylinder(st, 0.07, 0.12, hub, wood, wood, 6)
+	st.set_uv(Vector2.ZERO)
 
 
 static func _combine(st: SurfaceTool, rng: RandomNumberGenerator) -> void:

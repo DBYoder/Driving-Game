@@ -22,6 +22,12 @@ const CELLS_PER_BLOCK := 40
 const BLOCK := SPACING * CELLS_PER_BLOCK  ## meters per side of a square of clumps
 const BUILD_RADIUS := 120.0  ## blocks with any part this close to the car are built...
 const FREE_RADIUS := 150.0  ## ...and freed once every part of them is further than this
+## ...or this close to where the car will be this many seconds on, at its speed: at full boost
+## (75 m/s) a block 20 m past CLUMP_GONE was the car's in a quarter second, and the four or five
+## across the road in a row took longer than that to build, so the first rows popped up in view.
+const LEAD_SECONDS := 1.6
+const URGENT_MARGIN := 15.0  ## a block being built this close to CLUMP_GONE...
+const URGENT_BUDGET_USEC := 6000.0  ## ...gets this much a tick, to be done before it shows
 const CLUMP_FULL := 92.0  ## clumps are full height out to here from the car...
 const CLUMP_GONE := 100.0  ## ...and down in the ground (under the canopy) by here
 const POINTS_PER_METER := 5
@@ -88,7 +94,7 @@ func warm_up() -> void:
 	_warming_up = true
 	var wanted := _wanted_blocks()
 	for b in _blocks.keys():
-		if _block_distance(b) > FREE_RADIUS:
+		if _left_behind(b):
 			_free_block(b)
 	for b in wanted:
 		if not _blocks.has(b):
@@ -155,44 +161,61 @@ func _physics_process(delta: float) -> void:
 		_fresh_entry = false
 
 
-## Blocks with any part within BUILD_RADIUS of the car, nearest first.
+## Blocks with any part within BUILD_RADIUS of the car or of where it'll be LEAD_SECONDS on,
+## the ones it'll reach first first (nearest to where it'll be half that time on).
 func _wanted_blocks() -> Array[Vector2i]:
-	var here := Vector2i(floori(car.global_position.x / BLOCK), floori(car.global_position.z / BLOCK))
-	var reach := ceili(BUILD_RADIUS / BLOCK) + 1
+	var here := Vector2(car.global_position.x, car.global_position.z)
+	var ahead := _ahead()
 	var out: Array[Vector2i] = []
-	for dx in range(-reach, reach + 1):
-		for dz in range(-reach, reach + 1):
-			var b := here + Vector2i(dx, dz)
-			if _block_distance(b) <= BUILD_RADIUS:
+	var lo := Vector2i(((here.min(ahead) - Vector2.ONE * BUILD_RADIUS) / BLOCK).floor())
+	var hi := Vector2i(((here.max(ahead) + Vector2.ONE * BUILD_RADIUS) / BLOCK).floor())
+	for bx in range(lo.x, hi.x + 1):
+		for bz in range(lo.y, hi.y + 1):
+			var b := Vector2i(bx, bz)
+			if _block_distance(b) <= BUILD_RADIUS or _block_distance(b, ahead) <= BUILD_RADIUS:
 				out.append(b)
-	out.sort_custom(func(a, b): return _block_distance(a) < _block_distance(b))
+	var soon := (here + ahead) / 2.0
+	out.sort_custom(func(a, b): return _block_distance(a, soon) < _block_distance(b, soon))
 	return out
 
 
-## Distance from the car to the nearest point of a block, on the ground.
-func _block_distance(b: Vector2i) -> float:
-	var p := Vector2(car.global_position.x, car.global_position.z)
+## Where the car will be LEAD_SECONDS on, on the ground, at the speed it's going.
+func _ahead() -> Vector2:
+	var v := car.linear_velocity
+	return Vector2(car.global_position.x + v.x * LEAD_SECONDS, car.global_position.z + v.z * LEAD_SECONDS)
+
+
+## Distance from a point on the ground (the car, by default) to the nearest point of a block.
+func _block_distance(b: Vector2i, from := Vector2.INF) -> float:
+	var p := Vector2(car.global_position.x, car.global_position.z) if from == Vector2.INF else from
 	var lo := Vector2(b) * BLOCK
 	var nearest := p.clamp(lo, lo + Vector2.ONE * BLOCK)
 	return nearest.distance_to(p)
+
+
+## Is a block wanted no more: past FREE_RADIUS of the car and of where it's going.
+func _left_behind(b: Vector2i) -> bool:
+	return _block_distance(b) > FREE_RADIUS and _block_distance(b, _ahead()) > FREE_RADIUS
 
 
 ## Free blocks the car has left behind and keep building the ones it's coming up on.
 func _stream() -> void:
 	if _job.is_empty():
 		for b in _blocks.keys():
-			if _block_distance(b) > FREE_RADIUS:
+			if _left_behind(b):
 				_free_block(b)
 		for b in _wanted_blocks():
 			if not _blocks.has(b):
 				_start_block(b)
 				break
 	if not _job.is_empty():
-		_continue_block(BUILD_BUDGET_USEC)
+		var late := _block_distance(_job.block) < CLUMP_GONE + URGENT_MARGIN
+		_continue_block(URGENT_BUDGET_USEC if late else BUILD_BUDGET_USEC)
 
 
 func _start_block(b: Vector2i) -> void:
-	_job = {"block": b, "col": 0, "cells": [] as Array[Vector2i], "buffer": PackedFloat32Array(), "nearest": INF}
+	_job = {"block": b, "col": 0, "cells": [] as Array[Vector2i], "buffer": PackedFloat32Array(),
+		"lo": Vector2.INF, "hi": -Vector2.INF}  # (the clumps' bounds: how near they appear)
 	# Most blocks are nowhere near corn: a block is far smaller than a field, so if no
 	# corner is in a corn field, none of it is.
 	var lo := Vector2(b) * BLOCK
@@ -209,21 +232,27 @@ func _continue_block(budget_usec: float) -> void:
 	var b: Vector2i = _job.block
 	var cells: Array[Vector2i] = _job.cells
 	var buffer: PackedFloat32Array = _job.buffer
-	var car_pos := car.global_position
+	var crops := {}  # field cell -> corn or not (a block's in at most four fields: no hashing every clump)
 	while _job.col < CELLS_PER_BLOCK:
 		var cx: int = b.x * CELLS_PER_BLOCK + _job.col
+		var x := cx * SPACING
+		var fx := floori((x - fields.offset.x) / Fields.FIELD_SIZE)
 		for row in CELLS_PER_BLOCK:
 			var cell := Vector2i(cx, b.y * CELLS_PER_BLOCK + row)
-			var x := cell.x * SPACING
 			var z := cell.y * SPACING
+			var field := Vector2i(fx, floori((z - fields.offset.y) / Fields.FIELD_SIZE))
+			if not crops.has(field):
+				crops[field] = fields.crop_at(x, z) == Fields.CORN
+			if not crops[field]:
+				continue
 			var d := clearance(route.terrain, x, z)
-			if d < VERGE or d >= 255.0 or fields.crop_at(x, z) != Fields.CORN:
+			if d < VERGE or d >= 255.0:
 				continue
 			_where[cell] = [b, cells.size()]
 			cells.append(cell)
-			var xf := _clump_transform(cell)
-			_append_transform(buffer, xf)
-			_job.nearest = minf(_job.nearest, Vector2(xf.origin.x - car_pos.x, xf.origin.z - car_pos.z).length())
+			_append_transform(buffer, _clump_transform(cell))
+			_job.lo = _job.lo.min(Vector2(x, z))
+			_job.hi = _job.hi.max(Vector2(x, z))
 		_job.col += 1
 		if Time.get_ticks_usec() - start > budget_usec:
 			_job.buffer = buffer  # packed arrays are values; keep the progress
@@ -246,7 +275,8 @@ func _finish_block(b: Vector2i, cells: Array[Vector2i], buffer: PackedFloat32Arr
 	add_child(node)
 	_blocks[b] = node
 	if not cells.is_empty() and not _warming_up:
-		nearest_pop_in = minf(nearest_pop_in, _job.nearest)
+		var p := Vector2(car.global_position.x, car.global_position.z)
+		nearest_pop_in = minf(nearest_pop_in, p.distance_to(p.clamp(_job.lo, _job.hi)))
 	_job = {}
 
 

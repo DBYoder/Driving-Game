@@ -155,3 +155,49 @@ func test_fences_and_bales_stand_clear_of_the_trunks() -> void:
 								through.append("%s at (%.0f, %.0f)" % [prop.kind, at.x, at.y])
 		check(spans > 500 and bales > 50, "%s: %d fence spans and %d bales" % [id, spans, bales])
 		check(through.is_empty(), "%s: fences through a trunk and bales on one: %s" % [id, through])
+
+
+func test_corn_is_built_before_it_shows_at_full_boost() -> void:
+	# The corn's clumps were built only from 20 m past where they show, the nearest first:
+	# at full boost the four or five blocks across the road in a row weren't done in time,
+	# and on a slower machine (the web build) the first rows came up 30 m from the car. Now
+	# they're built ahead of the car as far as it goes in CornField.LEAD_SECONDS, the ones
+	# it'll reach first first. A drive through the corn on Highway 1 at boost speed, one
+	# physics tick at a time, with the game's own build budget a tick:
+	var root := Node3D.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(root)
+	var car := Car.new()
+	root.add_child(car)
+	car.setup(CarStats.preset("legend"), route)
+	var corn := CornField.new()
+	root.add_child(corn)
+	corn.setup(route, fields, car, null)
+	corn.set_physics_process(false)
+	corn.set_process(false)
+	var speed := Boost.MAX_SPEED
+	var s := 6000.0
+	car.place_at(s, 1.8)
+	corn.warm_up()
+	car.linear_velocity = route.tangent_at(s) * speed
+	var ahead := corn._wanted_blocks()
+	var forward := Vector2(route.tangent_at(s).x, route.tangent_at(s).z)
+	var here := Vector2(car.global_position.x, car.global_position.z)
+	var first_unbuilt := Vector2i.MAX
+	var reach := 0.0
+	for b: Vector2i in ahead:
+		var mid := (Vector2(b) + Vector2.ONE * 0.5) * CornField.BLOCK - here
+		reach = maxf(reach, mid.dot(forward))
+		if first_unbuilt == Vector2i.MAX and not corn._blocks.has(b):
+			first_unbuilt = b
+	check(reach > CornField.BUILD_RADIUS + speed * CornField.LEAD_SECONDS * 0.8,
+		"at %.0f mph it wants the corn %.0f m ahead" % [speed * Hud.MPH, reach])
+	check(first_unbuilt != Vector2i.MAX and ((Vector2(first_unbuilt) + Vector2.ONE * 0.5) * CornField.BLOCK - here).dot(forward) > 0.0,
+		"and builds what's ahead first")
+	while s < 12000.0:
+		s += speed / 60.0
+		car.place_at(s, 1.8)
+		car.linear_velocity = route.tangent_at(s) * speed
+		corn._stream()
+	check(corn.nearest_pop_in >= CornField.CLUMP_GONE,
+		"no clumps came up nearer than %.0f m (nearest %.0f m)" % [CornField.CLUMP_GONE, corn.nearest_pop_in])
+	root.free()
