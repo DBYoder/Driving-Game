@@ -153,3 +153,14 @@ func test_pictures_can_be_held_still() -> void:
 	w.apply(Condition.preset("storm"))
 	check(not w._rain.visible and not w._rain.emitting, "no falling rain in a still picture")
 	w.free()
+
+
+func test_clouds_cast_shadows_on_fair_days() -> void:
+	check(ProjectSettings.has_setting("shader_globals/cloud_shadows"), "cloud shadows are a shader global (Main sets it from the condition)")
+	check(Condition.preset("summer").cloud_shadows > 0.5 and Condition.preset("harvest").cloud_shadows > 0.3, "a summer afternoon's and harvest dusk's clouds cast shadows")
+	for id: String in ["night", "storm", "winter"]:
+		check(Condition.preset(id).cloud_shadows == 0.0, "%s: none (no sun, or overcast)" % id)
+	var sun: String = preload("res://shaders/sun.gdshaderinc").code
+	check(sun.contains("clouds_at("), "the lit shaders take them off the sun's light")
+	for path: String in ["res://shaders/corn.gdshader", "res://shaders/corn_canopy.gdshader"]:
+		check((load(path) as Shader).code.contains("clouds_at("), "and the corn dims under them (%s)" % path.get_file())

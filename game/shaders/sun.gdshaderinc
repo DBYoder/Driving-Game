@@ -24,6 +24,8 @@
 // (This renderer keeps colors in sRGB through fragment() and makes them linear afterwards:
 // ALBEDO and EMISSION are written in sRGB there, and read back linear in light().)
 
+#include "res://shaders/clouds.gdshaderinc"
+
 #ifdef RETROREFLECTIVE
 // Road paint and sign faces send a headlight's light straight back toward it (glass beads
 // and sheeting): from just behind the lights they shine. Set per pixel in fragment(), 0-1.
@@ -77,6 +79,9 @@ vec3 sun_sheen() {
 
 void light() {
 	vec3 lit = clamp(dot(NORMAL, LIGHT), 0.0, 1.0) * ATTENUATION * LIGHT_COLOR / PI;
+	if (LIGHT_IS_DIRECTIONAL && cloud_shadows.y > 0.0) {  // (where the fragment is: VIEW toward the eye, sun_dist from it)
+		lit *= 1.0 - clouds_at((INV_VIEW_MATRIX * vec4(-VIEW * sun_dist, 1.0)).xz);
+	}
 	if (LIGHT_IS_DIRECTIONAL && sun_shadow_scale > 0.0) {
 		float fog = smoothstep(haze_range.x, haze_range.y, sun_dist);
 		vec3 first = mix(ALBEDO * sky_light_drawn + sky_sheen, haze_color, fog);

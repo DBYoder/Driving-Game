@@ -27,6 +27,7 @@ var fog_end := 3000.0
 var cloud_cover := 0.32  ## share of the sky (sky.gdshader)
 var cloud_color := Color(1.0, 1.0, 1.0)  ## sunlit
 var cloud_shade := Color(0.70, 0.74, 0.80)  ## underneath
+var cloud_shadows := 0.7  ## of the sun's light a cloud's shadow keeps off the land (0: none: overcast, night)
 var stars := 0.0
 ## The sun's shadows (the Shadows setting): how dark (0: none, as at night), and how much
 ## of the sun's and the sky's light to use with them. The renderer draws a light that
@@ -105,6 +106,7 @@ static func preset(condition_id: String) -> Condition:
 			c.fog_begin = 350.0
 			c.fog_end = 2600.0
 			c.cloud_cover = 0.3
+			c.cloud_shadows = 0.6  # (the low sun: softer)
 			c.cloud_color = Color(1.0, 0.72, 0.52)
 			c.cloud_shade = Color(0.50, 0.42, 0.50)
 			c.corn_leaf = Color(0.52, 0.42, 0.24)
@@ -139,6 +141,7 @@ static func preset(condition_id: String) -> Condition:
 			c.fog_begin = 250.0
 			c.fog_end = 2400.0
 			c.cloud_cover = 0.22
+			c.cloud_shadows = 0.0  # (no sun to cast them)
 			c.cloud_color = Color(0.13, 0.15, 0.21)
 			c.cloud_shade = Color(0.04, 0.05, 0.08)
 			c.stars = 1.0
@@ -163,6 +166,7 @@ static func preset(condition_id: String) -> Condition:
 			c.fog_begin = 120.0
 			c.fog_end = 1500.0
 			c.cloud_cover = 0.95
+			c.cloud_shadows = 0.0  # (overcast: the light comes from all over)
 			c.cloud_color = Color(0.40, 0.43, 0.46)
 			c.cloud_shade = Color(0.20, 0.22, 0.24)
 			c.corn_leaf = Color(0.16, 0.33, 0.12)
@@ -191,6 +195,7 @@ static func preset(condition_id: String) -> Condition:
 			c.fog_begin = 60.0
 			c.fog_end = 900.0
 			c.cloud_cover = 0.8
+			c.cloud_shadows = 0.0  # (overcast)
 			c.cloud_color = Color(0.88, 0.90, 0.93)
 			c.cloud_shade = Color(0.64, 0.67, 0.72)
 			c.corn_ground = Color(0.86, 0.87, 0.88)

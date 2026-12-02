@@ -5,7 +5,8 @@
 // a clump. UV.y is 0 at the top of a stalk quad, 1 at the ground.
 shader_type spatial;
 render_mode unshaded, cull_disabled;
-global uniform float world_clock;  // seconds, as the built-in clock, but held still for pictures (Main: --still)
+#include "res://shaders/clouds.gdshaderinc"
+const float CORN_SUN = 0.6;  // of the corn's light that's the sun's (what a cloud's shadow takes)
 
 uniform vec3 leaf : source_color = vec3(0.20, 0.40, 0.12);
 uniform vec3 tassel : source_color = vec3(0.62, 0.58, 0.36);
@@ -18,6 +19,7 @@ uniform float camera_clear = 3.0;  // meters around the camera kept clear of cor
 varying float height01;
 varying float seed;
 varying float is_top;
+varying float sunlit;  // under a cloud's shadow, less
 
 void vertex() {
 	vec3 world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -30,6 +32,7 @@ void vertex() {
 	float sway = sin(world_clock * 1.4 + world.x * 0.2 + world.z * 0.15) * 0.10;
 	VERTEX.xz += vec2(sway) * (is_top > 0.5 ? 1.0 : 1.0 - UV.y) * grow;
 	height01 = is_top > 0.5 ? 0.82 : 1.0 - UV.y;
+	sunlit = 1.0 - CORN_SUN * clouds_at(base.xz);
 }
 
 void fragment() {
@@ -40,7 +43,7 @@ void fragment() {
 		if (h < 0.3 || length(UV - 0.5) > 0.5) {
 			discard;
 		}
-		ALBEDO = (h > 0.88 ? tassel : leaf * (0.8 + 0.35 * h)) * 0.95 * light;
+		ALBEDO = (h > 0.88 ? tassel : leaf * (0.8 + 0.35 * h)) * 0.95 * light * sunlit;
 	} else {
 		// Stalks across the quad, each with a ragged leafy outline that thins out at the top.
 		float x = UV.x * 9.0 + seed * 3.0;
@@ -51,6 +54,6 @@ void fragment() {
 			discard;
 		}
 		vec3 col = height01 > top - 0.035 ? tassel : leaf * (0.95 + 0.15 * sin(floor(x) * 1.9));
-		ALBEDO = col * mix(0.5, 1.05, height01) * light;
+		ALBEDO = col * mix(0.5, 1.05, height01) * light * sunlit;
 	}
 }
