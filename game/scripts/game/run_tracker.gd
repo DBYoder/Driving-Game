@@ -123,6 +123,7 @@ static func saved_records(path: String, key: String) -> Array:
 	return [int(cfg.get_value("best_scores", key, 0)), float(cfg.get_value("best_times", key, 0.0))]
 
 
+## m:ss.s. Rounded to the tenth first: 419.97 s used to come out "6:60.0".
 static func format_time(seconds: float) -> String:
-	var minutes := int(seconds / 60.0)
-	return "%d:%04.1f" % [minutes, seconds - minutes * 60.0]
+	var tenths := roundi(maxf(seconds, 0.0) * 10.0)
+	return "%d:%02d.%d" % [tenths / 600, (tenths % 600) / 10, tenths % 10]
