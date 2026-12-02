@@ -77,34 +77,90 @@ func test_traffic_near_shows_one_each_way() -> void:
 
 
 func test_they_turn_up_both_ways_thickest_near_kalona() -> void:
+	# A buggy took every other turn of the lane's traffic near Kalona; out on the shoulder, that
+	# left the lanes there nearly empty. They come on a clock of their own now, as often as
+	# before, and every turn of the lanes' is a car, a truck or a tractor.
 	var r := Road.new()
 	var near_kalona := r.route.start_station + 1000.0
 	var far_off := r.route.start_station + 10.0 * RouteData.MILE_M
 	check(r.traffic.buggy_odds_at(near_kalona) == 0.5 and r.traffic.buggy_odds_at(far_off) == 0.15,
 		"Highway 1: thick out of Kalona, thinner toward Iowa City")
-	for d: float in [1.0, -1.0]:
-		var buggies := 0
-		var cars := 0
-		var tries := 200
-		r.park(near_kalona, RouteData.LANE)
-		for i in tries:
-			r.traffic._oncoming_timer = 0.0 if d < 0.0 else 99.0
-			r.traffic._same_timer = 0.0 if d > 0.0 else 99.0
-			r.traffic._spawn(0.0)
-			for v: Traffic.Vehicle in r.traffic.vehicles:
-				buggies += int(v.kind == "buggy" and v.direction == d)
-				cars += int(v.kind == "car" and v.direction == d)
-			r.traffic.reset()
-		check(buggies > tries * 0.4 and buggies < tries * 0.6, "%s: about half are buggies by Kalona (%d of %d)"
-			% ["going your way" if d > 0.0 else "coming at you", buggies, tries])
-		if d < 0.0:  # (the oncoming mix's shares: half of the rest are cars)
-			check(cars > tries * 0.15 and cars < tries * 0.35, "coming at you: the rest still in the mix's proportions (%d cars)" % cars)
+	# Each way, a buggy every 17 and 28 s by Kalona (as half of the old 8.5 and 14 s turns were),
+	# every 57 and 93 s far off.
+	for at: float in [near_kalona, far_off]:
+		r.park(at, RouteData.LANE)
+		for i in 2:
+			var total := 0.0
+			for k in 200:
+				r.traffic._oncoming_timer = 99.0
+				r.traffic._same_timer = 99.0
+				r.traffic._buggy_timers = [99.0, 99.0]
+				r.traffic._buggy_timers[i] = 0.0
+				r.traffic._spawn(0.0)
+				total += r.traffic._buggy_timers[i]
+				r.traffic.reset()
+			var expect: float = Traffic.BUGGY_SECONDS[i] / r.traffic.buggy_odds_at(at)
+			check(absf(total / 200.0 - expect) < expect * 0.12, "%s, %s: a buggy every %.0f s (want %.0f)" % [
+				"by Kalona" if at == near_kalona else "far off", "coming at you" if i == 0 else "going your way", total / 200.0, expect])
+	# The lanes' own turns: no buggies, the mix's proportions.
+	r.park(near_kalona, RouteData.LANE)
+	var kinds := {}
+	var gaps := 0
+	var waits := 0.0
+	for k in 300:
+		r.traffic._oncoming_timer = 0.0
+		r.traffic._same_timer = 99.0
+		r.traffic._buggy_timers = [99.0, 99.0]
+		r.traffic._spawn(0.0)
+		for v: Traffic.Vehicle in r.traffic.vehicles:
+			kinds[v.kind] = kinds.get(v.kind, 0) + 1
+		waits += r.traffic._oncoming_timer
+		gaps += int(r.traffic._oncoming_timer >= Traffic.ONCOMING_GAP.x)
+		r.traffic.reset()
+	check(not kinds.has("buggy"), "no buggy takes the lane's turn (%s)" % [kinds])
+	check(kinds.get("car", 0) > 300 * 0.4 and kinds.get("car", 0) < 300 * 0.6, "half the oncoming are cars (%d of 300)" % kinds.get("car", 0))
+	check(waits / 300.0 < 8.5, "one coming at you every %.1f s on average (was every 8.5, half of them buggies)" % (waits / 300.0))
+	check(gaps > 300 * 0.2 and gaps < 300 * 0.4, "in bunches, with a window to pass in about three times in ten (%d of 300)" % gaps)
 	r.destroy()
 	var back := Road.new("highway1_south")
 	check(back.traffic.buggy_odds_at(back.route.finish_station - 1000.0) == 0.5
 		and back.traffic.buggy_odds_at(back.route.start_station + 1000.0) == 0.15,
 		"the way back: thick coming into Kalona at the end, not out of Iowa City")
 	back.destroy()
+
+
+func test_traffic_drifts_round_its_own_speed() -> void:
+	# Each car, truck and tractor drifts a few percent either side of its own speed, slowly, so
+	# the gaps open and close; a buggy keeps its trot. Some going your way nearly keep up.
+	var r := Road.new()
+	var s := r.route.start_station + 1500.0
+	r.park(s - 900.0, RouteData.LANE)
+	var keeping_up := 0
+	for k in 40:
+		r.traffic._add("car", 1.0, s + k * 100.0)
+		r.traffic._add("car", -1.0, s + k * 100.0 + 50.0)
+	r.traffic._add("buggy", -1.0, s + 4500.0)
+	var lo := {}
+	var hi := {}
+	for v: Traffic.Vehicle in r.traffic.vehicles:
+		lo[v] = v.cruise
+		hi[v] = v.cruise
+		keeping_up += int(v.direction > 0.0 and v.base_cruise >= 23.0)
+	for i in 60 * 40:
+		for v: Traffic.Vehicle in r.traffic.vehicles:
+			r.traffic._drive(v, DT)
+			lo[v] = minf(lo[v], v.cruise)
+			hi[v] = maxf(hi[v], v.cruise)
+	var drifting := 0
+	for v: Traffic.Vehicle in r.traffic.vehicles:
+		var spread: float = (hi[v] - lo[v]) / v.base_cruise
+		if v.kind == "buggy":
+			check(spread == 0.0, "a buggy keeps its trot")
+		else:
+			drifting += int(spread > 0.04 and spread < 0.17)
+	check(drifting > 70, "the cars' speeds drift (%d of 80 by 4-17%% over 40 s)" % drifting)
+	check(keeping_up > 8 and keeping_up < 28, "some going your way nearly keep up (%d of 40 at 51 mph or more)" % keeping_up)
+	r.destroy()
 
 
 func test_the_lanes_traffic_drives_on_by() -> void:
@@ -202,8 +258,10 @@ func test_a_buggy_is_seen_to_be_on_the_move() -> void:
 			wheels += 1
 			check(absf(verts[i].z - uvs[i].y) <= TrafficModels.BUGGY_WHEEL + 0.05, "a wheel turns about its own axle")
 	check(legs.size() == 4, "four legs swing (%d)" % legs.size())
-	check(legs.get(Vector2(-1, -2.4)) == legs.get(Vector2(1, -1.3)) and legs.get(Vector2(1, -2.4)) == legs.get(Vector2(-1, -1.3))
-		and legs.get(Vector2(-1, -2.4)) != legs.get(Vector2(1, -2.4)), "a trot: the diagonal pairs together, the pairs opposite")
+	var fore: float = TrafficModels.BUGGY_LEGS[0]
+	var hind: float = TrafficModels.BUGGY_LEGS[1]
+	check(legs.get(Vector2(-1, fore)) == legs.get(Vector2(1, hind)) and legs.get(Vector2(1, fore)) == legs.get(Vector2(-1, hind))
+		and legs.get(Vector2(-1, fore)) != legs.get(Vector2(1, fore)), "a trot: the diagonal pairs together, the pairs opposite")
 	check(wheels > 400, "and four spoked wheels turn (%d vertices)" % wheels)
 	r.destroy()
 	var stopped := TrafficModels.build("buggy", RandomNumberGenerator.new())

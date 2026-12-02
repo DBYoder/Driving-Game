@@ -10,9 +10,18 @@ extends RefCounted
 ## and for demos.
 
 const LANE_OFFSET := 1.83
-const PASS_CLEARANCE := 450.0  ## meters of empty oncoming lane needed to pass...
-const PASS_CLEARANCE_SLOW := 12.0  ## ...and this much more a m/s it's short of its speed (it takes longer)
+## A pass wants the oncoming lane empty for as far as the oncoming traffic comes while it's
+## getting by (_pass_clearance): it was a fixed 450 m and twice the line's length, which the
+## traffic's thicker now (Traffic.ONCOMING_SECONDS) seldom left, so it sat behind tractors.
+const PASS_ONCOMING := 31.0  ## m/s: the fastest the oncoming traffic comes (Traffic.KINDS, drifting)
+const PASS_ACCEL_SHARE := 0.6  ## of what the car's engine nets on the flat (traction, the lane change)
+const PASS_ROOM := 15.0  ## m clear of the line's front before it pulls back in
+const PASS_MARGIN := 120.0  ## m to spare on top
 const FOLLOW_GAP := 25.0
+## It slows for something slow ahead in its lane no later than it could slow to its speed at
+## this, and looks far enough ahead to (at 110 mph's target it came up on a tractor 150 m off,
+## all it looked, with no room to pass, and couldn't stop: the traffic's thicker now).
+const FOLLOW_DECEL := 3.5
 const ICE_SPEED := 22.0  ## m/s (50 mph) over black ice
 const ICE_LOOK_SECONDS := 4.0
 const STUCK_SECONDS := 4.0  ## flooring it and going nowhere this long: back out
@@ -106,8 +115,9 @@ func _plan_traffic(car: Car, deer_ahead: bool) -> float:
 			_passing_vehicle = null
 		elif not traffic.oncoming_clear(car.station, 150.0):
 			passing = false  # abort: tuck back in behind
-		return target_speed
-	var lead := traffic.leader(car.station, 1.0, 150.0, false)
+		return minf(target_speed, _pulling_out(car))
+	var speed := maxf(car.forward_speed(), 0.0)
+	var lead := traffic.leader(car.station, 1.0, maxf(150.0, speed * speed / (2.0 * FOLLOW_DECEL * car.grip_scale) + FOLLOW_GAP + 40.0), false)
 	if lead == null or lead.speed > target_speed - 2.0:
 		return target_speed
 	var gap: float = lead.station - car.station - Traffic.KINDS[lead.kind].length / 2.0
@@ -118,14 +128,15 @@ func _plan_traffic(car: Car, deer_ahead: bool) -> float:
 	var icy := _ice_ahead(car, 150.0 + line_length)  # no passing on black ice
 	# (Slowed behind them, it's longer getting by: a Windstar from 38 mph had an oncoming car
 	# 150 m off before it was past a car and a tractor, and cut back in onto the tractor.)
-	var clearance := PASS_CLEARANCE + 2.0 * line_length + maxf(target_speed - car.forward_speed(), 0.0) * PASS_CLEARANCE_SLOW
+	var clearance := _pass_clearance(car, gap, line_length, last.speed)
 	if gap < 90.0 and may_pass and not deer_ahead and not icy and traffic.oncoming_clear(car.station, clearance):
 		passing = true
 		_passing_vehicle = last
 		return target_speed
 	# Can't pass yet: follow, further back and slowing earlier the less grip there is.
 	var grip := car.grip_scale
-	return minf(target_speed, lead.speed + maxf(gap - FOLLOW_GAP / grip, 0.0) * 0.3 * grip)
+	var room := maxf(gap - FOLLOW_GAP / grip, 0.0)
+	return minf(target_speed, minf(lead.speed + room * 0.3 * grip, sqrt(lead.speed * lead.speed + 2.0 * FOLLOW_DECEL * grip * room)))
 
 
 ## Black ice on the road within `ahead` meters (or under the car)?
@@ -137,6 +148,43 @@ func _ice_ahead(car: Car, ahead: float) -> bool:
 
 
 ## Meters to stop from the speed it's going, gently, on this road's grip (plus room).
+## While it's still pulling out from behind what's ahead in its lane (not yet clear of its
+## side), as fast as it may go without running up its back (8 m behind it): slowed close behind a tractor
+## at 110 mph's target, it floored it as it started the lane change, which takes a couple of
+## seconds at 30 mph, and hit the tractor before it was out. INF once it's out (or nothing's there).
+func _pulling_out(car: Car) -> float:
+	var ahead := traffic.leader(car.station, 1.0, 60.0, false)
+	if ahead == null:
+		return INF
+	var spec: Dictionary = Traffic.KINDS[ahead.kind]
+	if absf(car.lateral - ahead.offset) > (car.stats.body_size.x + float(spec.width)) / 2.0 + 0.4:
+		return INF  # out from behind it
+	var gap: float = ahead.station - car.station - (float(spec.length) + car.stats.body_size.z) / 2.0
+	return ahead.speed + maxf(gap - 8.0, 0.0) * 0.5
+
+
+## Meters of empty oncoming lane to get by a line `line_length` long, `gap` ahead, its last
+## going `line_speed`: the time to get past it at its target speed (and up to that speed from
+## the one it's at, as fast as its engine pulls: slowed behind them, a Windstar from 38 mph had
+## an oncoming car 150 m off before it was past a car and a tractor, and cut back in onto the
+## tractor), the oncoming traffic closing all that time, and PASS_MARGIN.
+func _pass_clearance(car: Car, gap: float, line_length: float, line_speed: float) -> float:
+	var speed := maxf(car.forward_speed(), 0.0)
+	var by := gap + line_length + PASS_ROOM  # (meters to gain on the line)
+	var ahead0 := speed - line_speed  # (gaining this fast now, a m/s faster each 1/PASS_ACCEL s)
+	var mid := (speed + target_speed) / 2.0
+	var s := car.stats
+	var accel := maxf((s.drive_force(mid) - s.drag * mid * mid - s.rolling_resistance * s.mass * Car.GRAVITY) / s.mass * PASS_ACCEL_SHARE, 0.3)
+	var t1 := maxf(target_speed - speed, 0.0) / accel  # (till it's at its speed)
+	var g1 := ahead0 * t1 + 0.5 * accel * t1 * t1  # (gained by then)
+	var seconds: float
+	if g1 >= by:  # by while it's still speeding up
+		seconds = (-ahead0 + sqrt(maxf(ahead0 * ahead0 + 2.0 * accel * by, 0.0))) / accel
+	else:
+		seconds = t1 + (by - g1) / maxf(target_speed - line_speed, 2.0)
+	return seconds * (target_speed + PASS_ONCOMING) + PASS_MARGIN
+
+
 func _stopping_distance(car: Car) -> float:
 	var v := maxf(car.forward_speed(), 0.0)
 	return maxf(60.0, v * v / (2.0 * 4.0 * car.grip_scale) + 20.0)

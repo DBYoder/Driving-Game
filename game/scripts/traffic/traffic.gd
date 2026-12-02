@@ -22,8 +22,21 @@ const DODGE_RANGE := 45.0  ## m: a buggy pulls in round something stopped on its
 const SPAWN_AHEAD_MIN := 2000.0
 const SPAWN_AHEAD_MAX := 2600.0
 const DESPAWN_BEHIND := 900.0
-const MAX_SAME_DIRECTION := 6  ## ahead of the player
-const MAX_ONCOMING := 6  ## ahead of the player
+const MAX_SAME_DIRECTION := 8  ## ahead of the player
+const MAX_ONCOMING := 8  ## ahead of the player
+## Seconds between vehicles in the lanes (were 5-12 coming at you, 8-20 going your way, and
+## near Kalona a buggy took every other turn: since they keep to the shoulder, the lanes there
+## were nearly empty). The oncoming ones come in bunches, as on a two-lane road: mostly
+## ONCOMING_SECONDS apart, but a share of the time a gap of ONCOMING_GAP, the window to pass in.
+const ONCOMING_SECONDS := Vector2(2.5, 5.0)
+const ONCOMING_GAP := Vector2(12.0, 22.0)
+const ONCOMING_GAP_SHARE := 0.3
+const SAME_SECONDS := Vector2(7.0, 15.0)
+## ...and buggies on a clock of their own, as often as they came before: each way, one every
+## this many seconds over the odds of one (buggy_odds_at), give or take two fifths.
+const BUGGY_SECONDS := Vector2(8.5, 14.0)
+const WANDER := Vector2(0.03, 0.08)  ## a vehicle's speed drifts this share either side of its own...
+const WANDER_SECONDS := Vector2(25.0, 45.0)  ## ...over this long, so the gaps open and close
 const MAX_WRECKS := 8  ## past this, the farthest goes
 const WRECK_RANGE := 900.0  ## wrecks further than this from the car are cleared away
 const HEAD_ON_SPEED := 25.0  ## closing speed (m/s) at which a head-on ends the run
@@ -37,9 +50,9 @@ const CLOSE_PASS_POINTS := 100  ## on top of the pass, for squeezing by within N
 ## length/width (m), mass (kg), speed range (m/s), footprint center along the vehicle
 ## (meters toward the back), points for passing it, and the run-over message.
 const KINDS := {
-	"car": {"length": 4.7, "width": 1.8, "mass": 1500.0, "speed": [24.0, 29.0], "center": 0.0, "pass": 100},
-	"pickup": {"length": 5.5, "width": 2.0, "mass": 2300.0, "speed": [24.0, 29.0], "center": 0.0, "pass": 100},
-	"semi": {"length": 21.4, "width": 2.6, "mass": 30000.0, "speed": [23.0, 26.0], "center": -0.5, "pass": 300},
+	"car": {"length": 4.7, "width": 1.8, "mass": 1500.0, "speed": [22.0, 30.0], "center": 0.0, "pass": 100},
+	"pickup": {"length": 5.5, "width": 2.0, "mass": 2300.0, "speed": [22.0, 30.0], "center": 0.0, "pass": 100},
+	"semi": {"length": 21.4, "width": 2.6, "mass": 30000.0, "speed": [22.0, 27.0], "center": -0.5, "pass": 300},
 	"buggy": {"length": 5.0, "width": 1.6, "mass": 700.0, "speed": [4.0, 5.0], "center": -0.65, "pass": 150},
 	"tractor": {"length": 9.2, "width": 2.4, "mass": 6000.0, "speed": [7.0, 9.0], "center": 0.0, "pass": 200},
 	"combine": {"length": 10.5, "width": 4.2, "mass": 15000.0, "speed": [6.0, 8.0], "center": -0.3, "pass": 400},
@@ -59,7 +72,11 @@ class Vehicle:
 	var offset: float  ## meters right of the centerline, now
 	var lane: float  ## meters right of the centerline it normally keeps to
 	var yielding := false  ## pulled over for a siren
-	var cruise: float
+	var cruise: float  ## the speed it means to go now (its own, drifting: Traffic.WANDER)
+	var base_cruise: float
+	var wander := 0.0
+	var wander_phase := 0.0
+	var wander_rate := 0.0  ## radians a second
 	var speed: float
 	var passed := false  ## scored (passed or near-missed) already
 	var closest := INF  ## m between mirrors while the player was alongside (overtaking)
@@ -93,6 +110,7 @@ var _wrecks: Array[RigidBody3D] = []
 var _rng := RandomNumberGenerator.new()
 var _oncoming_timer := 0.0
 var _same_timer := 0.0
+var _buggy_timers: Array[float] = [0.0, 0.0]  ## coming at you, going your way
 ## The closest a vehicle has been to the car when it appeared or disappeared (checked by
 ## the QA drive).
 var nearest_pop_in := INF
@@ -118,6 +136,7 @@ func reset(seed_value := -1) -> void:
 	_wrecks.clear()
 	_oncoming_timer = 0.0
 	_same_timer = 0.0
+	_buggy_timers = [0.0, 0.0]
 
 
 func _physics_process(delta: float) -> void:
@@ -161,19 +180,24 @@ func oncoming_clear(station: float, distance: float) -> bool:
 func _spawn(delta: float) -> void:
 	_oncoming_timer -= delta
 	_same_timer -= delta
-	var buggy_odds := buggy_odds_at(car.station)
 	if _oncoming_timer <= 0.0 and _count(-1.0) < MAX_ONCOMING:
-		_oncoming_timer = _rng.randf_range(5.0, 12.0)
-		var roll := _rng.randf()  # (the rest in the mix's own proportions: its shares add up to 1)
-		_add("buggy" if roll < buggy_odds else _pick(oncoming_mix, (roll - buggy_odds) / (1.0 - buggy_odds), 0.0), -1.0)
+		var window := _rng.randf() < ONCOMING_GAP_SHARE
+		_oncoming_timer = _rng.randf_range(ONCOMING_GAP.x, ONCOMING_GAP.y) if window else _rng.randf_range(ONCOMING_SECONDS.x, ONCOMING_SECONDS.y)
+		_add(_pick(oncoming_mix, _rng.randf(), 0.0), -1.0)
 	if _same_timer <= 0.0 and _count(1.0) < MAX_SAME_DIRECTION:
-		_same_timer = _rng.randf_range(8.0, 20.0)
-		var roll := _rng.randf()
-		_add("buggy" if roll < buggy_odds else _pick(same_mix, roll, buggy_odds), 1.0)
+		_same_timer = _rng.randf_range(SAME_SECONDS.x, SAME_SECONDS.y)
+		_add(_pick(same_mix, _rng.randf(), 0.0), 1.0)
+	var buggy_odds := buggy_odds_at(car.station)
+	for i in 2:
+		_buggy_timers[i] -= delta
+		if _buggy_timers[i] <= 0.0:
+			_buggy_timers[i] = _rng.randf_range(0.6, 1.4) * BUGGY_SECONDS[i] / buggy_odds
+			_add("buggy", -1.0 if i == 0 else 1.0)
 
 
-## The odds the next vehicle (either way) is a buggy: Kalona is Amish country, so they're
-## thick within 5 miles of it (the start, or the finish on the ways back).
+## How thick the buggies are (either way): Kalona is Amish country, so they're thick within
+## 5 miles of it (the start, or the finish on the ways back). It was the odds a vehicle was
+## one; it sets their own clock now (BUGGY_SECONDS).
 func buggy_odds_at(station: float) -> float:
 	var from_kalona := (route.finish_station - station) / RouteData.MILE_M if route.reversed else route.mile_at(station)
 	return 0.5 if from_kalona < 5.0 else 0.15
@@ -217,6 +241,7 @@ func populate_near() -> void:
 	_add("buggy", -1.0, car.station + 250.0)  # (down the far shoulder)
 	_oncoming_timer = 20.0
 	_same_timer = 30.0
+	_buggy_timers = [30.0, 30.0]
 
 
 func _add(kind: String, direction: float, station := -1.0) -> void:
@@ -237,7 +262,13 @@ func _add(kind: String, direction: float, station := -1.0) -> void:
 	v.offset = v.lane
 	v.cruise = _rng.randf_range(spec.speed[0], spec.speed[1])
 	if direction > 0.0 and kind == "car":
-		v.cruise = _rng.randf_range(18.0, 21.0)  # the slowpoke you have to get around
+		# Going your way: most are slowpokes you have to get round, some nearly keep up.
+		v.cruise = _rng.randf_range(17.0, 22.0) if _rng.randf() < 0.6 else _rng.randf_range(23.0, 27.0)
+	v.base_cruise = v.cruise
+	if kind != "buggy":  # (a horse keeps its trot)
+		v.wander = _rng.randf_range(WANDER.x, WANDER.y)
+		v.wander_phase = _rng.randf() * TAU
+		v.wander_rate = TAU / _rng.randf_range(WANDER_SECONDS.x, WANDER_SECONDS.y)
 	v.speed = v.cruise
 	v.node = MeshInstance3D.new()
 	v.node.mesh = TrafficModels.build(kind, _rng)
@@ -254,6 +285,8 @@ func _add(kind: String, direction: float, station := -1.0) -> void:
 
 func _drive(v: Vehicle, delta: float) -> void:
 	var spec: Dictionary = KINDS[v.kind]
+	v.wander_phase += v.wander_rate * delta
+	v.cruise = v.base_cruise * (1.0 + v.wander * sin(v.wander_phase))
 	var wanted := v.cruise
 	var shoulder := v.shoulder_goer()
 	# Keep a gap to whoever's ahead in the lane (or on the shoulder, for a buggy out on it).

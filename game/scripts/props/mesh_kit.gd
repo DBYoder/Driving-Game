@@ -90,3 +90,52 @@ static func tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, outward: Ve
 	for p in [a, b, c]:
 		st.set_color(color)
 		st.add_vertex(p)
+
+
+## A body lofted through cross-sections along z, each [z, profile]: the profile is the right
+## half's outline (x >= 0) from the middle of the bottom round to the middle of the top, the
+## same number of points in each; the left half mirrors it. `colors` has one color per edge of
+## the half outline (bottom first), `ends` the flat caps' at the first and last section.
+static func loft(st: SurfaceTool, sections: Array, colors: Array, ends: Array) -> void:
+	var rings: Array[PackedVector3Array] = []
+	for s: Array in sections:
+		var half: PackedVector2Array = s[1]
+		var ring := PackedVector3Array()
+		for p in half:
+			ring.append(Vector3(p.x, p.y, float(s[0])))
+		for i in range(half.size() - 2, 0, -1):
+			ring.append(Vector3(-half[i].x, half[i].y, float(s[0])))
+		rings.append(ring)
+	var edge_colors: Array = colors.duplicate()
+	for j in range(colors.size() - 1, -1, -1):
+		edge_colors.append(colors[j])
+	var m := rings[0].size()
+	for i in rings.size() - 1:
+		var a := rings[i]
+		var b := rings[i + 1]
+		var axis := (_centroid(a) + _centroid(b)) / 2.0
+		for k in m:
+			var k1 := (k + 1) % m
+			var mid := (a[k] + a[k1] + b[k] + b[k1]) / 4.0
+			var out := Vector3(mid.x - axis.x, mid.y - axis.y, 0.0)
+			quad(st, a[k], a[k1], b[k1], b[k], out, edge_colors[k])
+	for e in 2:
+		var ring := rings[0] if e == 0 else rings[rings.size() - 1]
+		var c := _centroid(ring)
+		var out := Vector3(0, 0, -1.0 if e == 0 else 1.0) * signf(rings[rings.size() - 1][0].z - rings[0][0].z)
+		for k in m:
+			tri(st, c, ring[k], ring[(k + 1) % m], out, ends[e])
+
+
+## A cross-section for loft(): a box `half_width` wide each side, `bottom` to `top`, its
+## corners cut back `bevel` (the right half: six points).
+static func rounded(half_width: float, bottom: float, top: float, bevel: float) -> PackedVector2Array:
+	return PackedVector2Array([Vector2(0, bottom), Vector2(half_width - bevel, bottom), Vector2(half_width, bottom + bevel),
+		Vector2(half_width, top - bevel), Vector2(half_width - bevel, top), Vector2(0, top)])
+
+
+static func _centroid(ring: PackedVector3Array) -> Vector3:
+	var c := Vector3.ZERO
+	for p in ring:
+		c += p
+	return c / ring.size()
