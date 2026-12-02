@@ -171,6 +171,15 @@ static func preset(condition_id: String) -> Condition:
 			c.cloud_shade = Color(0.20, 0.22, 0.24)
 			c.corn_leaf = Color(0.16, 0.33, 0.12)
 			c.corn_ground = Color(0.26, 0.36, 0.16)
+			# Under the overcast the land's darker and duller than a sunny day's, the grass and
+			# the leaves a deep wet green, not lime; the hay and the gravel darker for the rain.
+			c.soybeans = Color(0.21, 0.33, 0.13)
+			c.hay = Color(0.42, 0.43, 0.25)
+			c.pasture = Color(0.24, 0.34, 0.16)
+			c.verge = Color(0.25, 0.35, 0.17)
+			c.road_verge = Color(0.24, 0.33, 0.16)
+			c.leaf = Color(0.19, 0.32, 0.14)
+			c.gravel = Color(0.42, 0.39, 0.33)
 			c.asphalt = Color(0.10, 0.10, 0.11)
 			c.grip = 0.72
 			c.wind_gusts = 260.0

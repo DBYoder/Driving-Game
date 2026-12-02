@@ -155,6 +155,17 @@ func test_pictures_can_be_held_still() -> void:
 	w.free()
 
 
+func test_the_storm_dulls_the_land() -> void:
+	# Under a black sky the verge was summer's lime green, as if the sun were out.
+	var summer := Condition.preset("summer")
+	var storm := Condition.preset("storm")
+	for field: String in ["verge", "road_verge", "pasture", "soybeans", "hay", "leaf", "gravel"]:
+		var sunny: Color = summer.get(field)
+		var wet: Color = storm.get(field)
+		check(wet.v < sunny.v * 0.9, "%s: darker in the storm (%.2f vs %.2f)" % [field, wet.v, sunny.v])
+		check(wet.s <= sunny.s + 0.01, "%s: no more colorful" % field)
+
+
 func test_winter_stubble_and_blowing_snow() -> void:
 	var winter := Condition.preset("winter")
 	check(winter.stubble.s < 0.05, "the cut fields are under snow...")
