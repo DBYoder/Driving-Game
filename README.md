@@ -42,6 +42,13 @@ gas, brake, boost, handbrake and horn on the right), tappable menus and garage, 
 phone's own keyboard for the leaderboard name, sideways full screen, and lighter graphics
 to start with. The web build is single-threaded now, so it runs on iPhones too.
 
+**v0.9.15: farm machines and plows with their parts.** The tractor (lugged tires on yellow
+rims under curved fenders, a glass cab, a hay rack of staggered bales), the combine (a corn
+head's snouts, the feeder house, a flared grain tank with the folded unloading auger, a glass
+cab and its ladder, the radiator screen and straw spreader) and the county plow truck (a
+curved blade on its push frame, raised plow lights, a ribbed dump box of salt, the spreader,
+a wing plow) are built out, not stacked boxes.
+
 **v0.9.14: traffic with shape, and more of it.** The traffic's sedans and pickups are lofted
 bodies now (a sloped nose, rounded shoulders, grilles, mirrors, door seams, tires in their
 wheel arches, an open pickup bed), and the buggy's horse has a neck, head, mane, tail and

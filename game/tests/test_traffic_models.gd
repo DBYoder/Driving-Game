@@ -113,3 +113,25 @@ func test_the_cars_are_shaped_and_the_pickups_bed_is_open() -> void:
 	var muzzle: float = -4.0 + _hits(buggy, Vector3(0, 1.6, -4.0), Vector3.BACK)[0]
 	var front: float = -spec.length / 2.0 + spec.center
 	check(absf(muzzle - front) < 0.1, "the horse's muzzle (z %.2f) leads the buggy's footprint (%.2f)" % [muzzle, front])
+
+
+func test_the_farm_machines_and_the_plow_have_their_parts() -> void:
+	# The tractor, the combine and the plow truck were stacks of boxes with solid yellow discs
+	# for tires. Now: fenders over a tractor's big back tires, the combine's snouts leading its
+	# footprint and its grain tank flared out past its body, the plow's blade out ahead.
+	var rng := RandomNumberGenerator.new()
+	var tractor := TrafficModels.build("tractor", rng)
+	var over_tire := _hits(tractor, Vector3(0.98, 4.0, -2.1), Vector3.DOWN)
+	check(over_tire.size() >= 2 and 4.0 - over_tire[0] > 1.75 and 4.0 - over_tire[0] < 1.95,
+		"a fender over the tractor's back tire (%s)" % [over_tire.slice(0, 2)])
+	var combine := TrafficModels.build("combine", rng)
+	var snout: float = -7.0 + _hits(combine, Vector3(-1.84, 0.6, -7.0), Vector3.BACK)[0]
+	check(absf(snout - TrafficModels.COMBINE_FRONT) < 0.15, "the corn head's snouts lead the combine (z %.2f)" % snout)
+	var flare: float = 6.0 - _hits(combine, Vector3(1.55, 6.0, 1.0), Vector3.DOWN)[0]
+	check(flare > 3.4, "its grain tank flares out past the body (%.2f m up at 1.55 m out)" % flare)
+	var plow := TrafficModels.build("snowplow", rng)
+	var blade: float = -8.0 + _hits(plow, Vector3(0, 0.6, -8.0), Vector3.BACK)[0]
+	check(blade < TrafficModels.PLOW_FRONT - 0.5, "the plow's blade out ahead of the bumper (z %.2f)" % blade)
+	for kind: String in ["tractor", "combine", "snowplow"]:
+		var tris := (TrafficModels.build(kind, rng).surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
+		check(tris < 2200, "%s: still a light model (%d triangles)" % [kind, tris])
