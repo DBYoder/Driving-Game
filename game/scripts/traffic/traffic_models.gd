@@ -35,12 +35,19 @@ const ROOF_LAMPS := [-0.6, -0.3, 0.0, 0.3, 0.6]  ## amber, across the front of t
 ## model's own face: its lamps, a hood, a cab, a box. A car's and a pickup's go by
 ## Traffic.KINDS's footprint.
 const LAMPS := {
+	"car": [Vector3(0.58, 0.56, -2.375), Vector3(0.58, 0.62, 2.375)],  # (on the nose and the tail, either side)
+	"pickup": [Vector3(0.68, 0.8, -2.775), Vector3(0.86, 0.98, 2.775)],  # (the bed's corners)
 	"semi": [Vector3(1.0, 1.13, SEMI_FRONT - 0.03), Vector3(1.05, 1.05, SEMI_BACK + 0.03)],
 	"grain_truck": [Vector3(1.0, 1.13, GRAIN_FRONT - 0.03), Vector3(1.0, 1.15, GRAIN_BACK + 0.03)],
 	"tractor": [Vector3(0.35, 1.5, -4.63), Vector3(0.95, 0.9, 4.63)],  # (the hood; the wagon's bed)
 	"combine": [Vector3(0.7, 4.1, -2.43), Vector3(1.2, 1.4, 3.43)],  # (high on the cab; the body)
 	"snowplow": [Vector3(0.9, 1.4, -4.88), Vector3(1.05, 1.4, 4.43)],  # (over the blade; the box)
 }
+const SEDAN_HALF := 0.9  ## a sedan's body, each side of its middle
+const SEDAN_WHEELS := [-1.4, 1.42]
+const PICKUP_HALF := 1.0
+const PICKUP_WHEELS := [-1.75, 1.6]
+const BUGGY_LEGS := [-2.3, -1.3]  ## the horse's fore and hind legs (z)
 const BUGGY_HIP := 1.0  ## the horse's legs swing from this high (buggy.gdshader: HIP)...
 const BUGGY_WHEEL := 0.6  ## ...and the buggy's wheels are this big, their axles this high (WHEEL)
 ## The amber beacon on the roof of the slow ones.
@@ -159,21 +166,108 @@ static func _wheels(st: SurfaceTool, half_track: float, zs: Array, radius: float
 			MeshKit.cylinder(st, radius * 0.58, 0.02, Vector3(x + signf(x) * (width / 2.0 + 0.005), radius, z), hub, hub, 8)
 
 
+## A 90s sedan: a body lofted from a sloped nose over the hood to a raised deck, its shoulders
+## rounded, the wheels in dark arches; a raked greenhouse with its pillars; grille, bumpers,
+## lamps, mirrors and the doors' seams.
 static func _sedan(st: SurfaceTool, paint: Color) -> void:
-	MeshKit.box(st, Vector3(1.78, 0.56, 4.7), Vector3(0, 0.62, 0), paint)
-	# The greenhouse: raked windshield and back glass, the roof painted.
-	_cabin(st, 0.9, 1.4, Vector2(-0.95, 1.35), Vector2(-0.35, 0.85), 1.66, 1.4, paint)
-	_ends(st, 1.78, 4.7, 0.62, 0.7)
-	_wheels(st, 0.78, [-1.4, 1.4], 0.33)
+	var sill := paint.darkened(0.5)
+	MeshKit.loft(st, [
+		[-2.35, MeshKit.rounded(0.80, 0.32, 0.66, 0.08)],
+		[-2.24, MeshKit.rounded(0.88, 0.27, 0.77, 0.09)],
+		[-1.15, MeshKit.rounded(SEDAN_HALF, 0.25, 0.86, 0.09)],
+		[1.30, MeshKit.rounded(SEDAN_HALF, 0.25, 0.88, 0.09)],
+		[2.22, MeshKit.rounded(0.88, 0.28, 0.86, 0.09)],
+		[2.35, MeshKit.rounded(0.82, 0.33, 0.80, 0.08)],
+	], [DARK, sill, paint, paint, paint], [paint, paint])
+	_cabin(st, 0.86, 1.40, Vector2(-1.15, 1.30), Vector2(-0.42, 0.78), 1.72, 1.42, paint)
+	_face(st, -2.35, 0.80, 0.56, 0.30, Vector2(0.46, 0.62), 0.36, 0.58)
+	_face(st, 2.35, 0.82, 0.62, 0.0, Vector2.ZERO, 0.40, 0.58)
+	MeshKit.box(st, Vector3(0.3, 0.14, 0.01), Vector3(0, 0.52, 2.356), Color(0.85, 0.85, 0.8))  # the plate
+	_doors(st, SEDAN_HALF, [-1.05, 0.08, 1.12], 0.33, 0.83)
+	_mirrors(st, 0.86, 0.96, -0.98, paint)
+	for z: float in SEDAN_WHEELS:
+		_arch(st, SEDAN_HALF, z, 0.33)
+	_wheels(st, SEDAN_HALF - 0.08, SEDAN_WHEELS, 0.33)
 
 
+## A full-size pickup: the hood and cab lofted like a sedan's, a tall greenhouse, a chrome
+## grille and bumpers, and an open bed (walls, a tailgate, the liner and the wheel wells in it).
 static func _pickup(st: SurfaceTool, paint: Color) -> void:
-	MeshKit.box(st, Vector3(1.95, 0.66, 5.5), Vector3(0, 0.77, 0), paint)
-	_cabin(st, 1.1, 1.8, Vector2(-1.75, -0.1), Vector2(-1.35, -0.15), 1.84, 1.7, paint)
-	MeshKit.box(st, Vector3(1.85, 0.35, 2.3), Vector3(0, 1.27, 1.45), paint.darkened(0.25))  # bed sides
-	MeshKit.box(st, Vector3(1.6, 0.05, 2.2), Vector3(0, 1.11, 1.45), Color(0.12, 0.12, 0.12))  # bed liner
-	_ends(st, 1.95, 5.5, 0.72, 0.95)
-	_wheels(st, 0.85, [-1.75, 1.6], 0.38, 0.26)
+	var sill := paint.darkened(0.5)
+	MeshKit.loft(st, [
+		[-2.75, MeshKit.rounded(0.90, 0.46, 0.94, 0.08)],
+		[-2.62, MeshKit.rounded(0.98, 0.42, 1.08, 0.09)],
+		[-1.30, MeshKit.rounded(PICKUP_HALF, 0.40, 1.16, 0.09)],
+		[-0.12, MeshKit.rounded(PICKUP_HALF, 0.40, 1.16, 0.09)],
+	], [DARK, sill, paint, paint, paint], [paint, paint])
+	_cabin(st, 1.16, 1.86, Vector2(-1.30, -0.16), Vector2(-0.80, -0.22), 1.86, 1.62, paint)
+	_face(st, -2.75, 0.90, 0.80, 0.42, Vector2(0.58, 0.9), 0.46, 0.68, CHROME)
+	# The bed: its walls and tailgate in the paint, the liner, the wheel wells in it.
+	var liner := Color(0.1, 0.1, 0.11)
+	var bed := Vector2(-0.06, 2.75)
+	for side: float in [-1.0, 1.0]:
+		MeshKit.box(st, Vector3(0.07, 0.72, bed.y - bed.x), Vector3(side * (PICKUP_HALF - 0.035), 0.80, (bed.x + bed.y) / 2.0), paint)
+		MeshKit.box(st, Vector3(0.09, 0.03, bed.y - bed.x), Vector3(side * (PICKUP_HALF - 0.035), 1.175, (bed.x + bed.y) / 2.0), liner)
+		MeshKit.box(st, Vector3(0.28, 0.26, 0.95), Vector3(side * (PICKUP_HALF - 0.21), 0.92, PICKUP_WHEELS[1]), liner)
+	MeshKit.box(st, Vector3(PICKUP_HALF * 2.0 - 0.14, 0.05, bed.y - bed.x - 0.12), Vector3(0, 0.79, (bed.x + bed.y) / 2.0), liner)
+	MeshKit.box(st, Vector3(PICKUP_HALF * 2.0 - 0.14, 0.40, 0.07), Vector3(0, 0.96, bed.x + 0.035), paint)
+	MeshKit.box(st, Vector3(PICKUP_HALF * 2.0 - 0.14, 0.56, 0.07), Vector3(0, 0.88, bed.y - 0.035), paint)  # the tailgate
+	MeshKit.box(st, Vector3(PICKUP_HALF * 2.0, 0.16, 0.14), Vector3(0, 0.52, bed.y + 0.04), CHROME)
+	MeshKit.box(st, Vector3(0.3, 0.14, 0.01), Vector3(0, 0.75, bed.y + 0.006), Color(0.85, 0.85, 0.8))  # the plate
+	for side: float in [-1.0, 1.0]:  # the tail lamps up the bed's corners
+		MeshKit.box(st, Vector3(0.2, 0.3, 0.02), Vector3(side * 0.86, 0.98, bed.y + 0.01), RED_LENS)
+	_doors(st, PICKUP_HALF, [-1.22, -0.18], 0.48, 1.12)
+	_mirrors(st, 0.94, 1.32, -1.15, paint)
+	for z: float in PICKUP_WHEELS:
+		_arch(st, PICKUP_HALF, z, 0.38)
+	_wheels(st, PICKUP_HALF - 0.1, PICKUP_WHEELS, 0.38, 0.26)
+
+
+## A car's face at `z` (its front if negative): a bumper across it, a pair of lamps
+## `lamp_x` out at `lamp_y` (white in front, red behind: lamps() lights them at night) and,
+## in front, a grille `grille_half` wide over `grille_y` between them.
+static func _face(st: SurfaceTool, z: float, half: float, lamp_y: float, grille_half: float, grille_y: Vector2,
+		bumper_y: float, lamp_x: float, bumper := DARK) -> void:
+	var out := signf(z)
+	MeshKit.box(st, Vector3(half * 2.0 + 0.1, 0.14, 0.12), Vector3(0, bumper_y, z + out * 0.04), bumper)
+	for side: float in [-1.0, 1.0]:
+		MeshKit.box(st, Vector3(0.28, 0.12, 0.02), Vector3(side * lamp_x, lamp_y, z + out * 0.006),
+			Color(0.92, 0.9, 0.82) if out < 0.0 else RED_LENS)
+	if grille_half > 0.0:
+		MeshKit.box(st, Vector3(grille_half * 2.0, grille_y.y - grille_y.x, 0.02), Vector3(0, (grille_y.x + grille_y.y) / 2.0, z + out * 0.006),
+			Color(0.07, 0.07, 0.08))
+		for y: float in [grille_y.x + 0.25 * (grille_y.y - grille_y.x), grille_y.x + 0.6 * (grille_y.y - grille_y.x)]:
+			MeshKit.box(st, Vector3(grille_half * 2.0, 0.02, 0.01), Vector3(0, y, z + out * 0.018), Color(0.3, 0.3, 0.32))
+
+
+## The doors' seams down a body's sides (`half` out) at each z, from `y0` to `y1`.
+static func _doors(st: SurfaceTool, half: float, zs: Array, y0: float, y1: float) -> void:
+	for side: float in [-1.0, 1.0]:
+		for z: float in zs:
+			var x := side * (half + 0.004)
+			MeshKit.quad(st, Vector3(x, y0, z - 0.012), Vector3(x, y0, z + 0.012), Vector3(x, y1, z + 0.012), Vector3(x, y1, z - 0.012),
+				Vector3(side, 0, 0), Color(0.05, 0.05, 0.06))
+
+
+## Door mirrors at the corners of the windshield: a stalk out from the glass `x0` out, the
+## mirror on it, at `y` and `z`.
+static func _mirrors(st: SurfaceTool, x0: float, y: float, z: float, paint: Color) -> void:
+	for side: float in [-1.0, 1.0]:
+		MeshKit.box(st, Vector3(0.1, 0.03, 0.04), Vector3(side * (x0 + 0.05), y - 0.04, z), DARK)
+		MeshKit.box(st, Vector3(0.06, 0.12, 0.18), Vector3(side * (x0 + 0.12), y, z), paint)
+
+
+## A wheel arch: a dark half disc on each side of a body `half` out, round the top of the
+## wheel at `z` (its tire stands proud of it, so the wheel's seen in it).
+static func _arch(st: SurfaceTool, half: float, z: float, radius: float) -> void:
+	var r := radius + 0.07
+	for side: float in [-1.0, 1.0]:
+		var c := Vector3(side * (half + 0.008), radius, z)
+		for i in 8:
+			var a0 := PI * i / 8.0
+			var a1 := PI * (i + 1) / 8.0
+			MeshKit.tri(st, c, c + Vector3(0, sin(a0), cos(a0)) * r, c + Vector3(0, sin(a1), cos(a1)) * r, Vector3(side, 0, 0),
+				Color(0.03, 0.03, 0.035))
 
 
 ## A car's cabin from y0 to y1: glass all round, narrower and shorter at the top
@@ -187,7 +281,14 @@ static func _cabin(st: SurfaceTool, y0: float, y1: float, bottom: Vector2, top: 
 	MeshKit.quad(st, b[1], b[2], t[2], t[1], Vector3(1, 0.2, 0), GLASS)
 	MeshKit.quad(st, b[3], b[0], t[0], t[3], Vector3(-1, 0.2, 0), GLASS)
 	MeshKit.quad(st, t[0], t[1], t[2], t[3], Vector3.UP, roof)
-	# The pillars between the side windows.
+	# The pillars: up the windshield's edges, the back glass's (broader) and between the side windows.
+	for x: float in [-1.0, 1.0]:
+		var side_out := Vector3(x, 0.2, 0).normalized() * 0.006
+		for edge: Array in [[b[1], t[1], 1.0, 0.07], [b[2], t[2], -1.0, 0.16]]:
+			var lo: Vector3 = edge[0] * Vector3(x, 1, 1) + side_out
+			var hi: Vector3 = edge[1] * Vector3(x, 1, 1) + side_out
+			var along := Vector3(0, 0, float(edge[2]) * float(edge[3]))
+			MeshKit.quad(st, lo, lo + along, hi + along, hi, Vector3(x, 0.2, 0), roof)
 	for x: float in [-1.0, 1.0]:
 		var mid := (b[1].z + b[2].z) / 2.0
 		var top_mid := (t[1].z + t[2].z) / 2.0
@@ -195,17 +296,6 @@ static func _cabin(st: SurfaceTool, y0: float, y1: float, bottom: Vector2, top: 
 		var p1 := Vector3(x * (w1 / 2 + 0.005), y1, top_mid)
 		MeshKit.quad(st, p0 - Vector3(0, 0, 0.07), p0 + Vector3(0, 0, 0.07), p1 + Vector3(0, 0, 0.07), p1 - Vector3(0, 0, 0.07),
 			Vector3(x, 0, 0), roof)
-
-
-## Bumpers, head lamps and tail lamps on a body `width` x `length`, lamps at `lamp_y`
-## (what they look like by day: TrafficModels.lamps() lights them at night).
-static func _ends(st: SurfaceTool, width: float, length: float, bumper_y: float, lamp_y: float) -> void:
-	var trim := Color(0.16, 0.16, 0.17)
-	for end: float in [-1.0, 1.0]:
-		MeshKit.box(st, Vector3(width + 0.04, 0.16, 0.12), Vector3(0, bumper_y - 0.2, end * length / 2.0), trim)
-		for side: float in [-1.0, 1.0]:
-			var lamp := Color(0.92, 0.9, 0.82) if end < 0.0 else Color(0.6, 0.06, 0.05)
-			MeshKit.box(st, Vector3(0.3, 0.12, 0.04), Vector3(side * (width / 2.0 - 0.28), lamp_y, end * (length / 2.0 + 0.01)), lamp)
 
 
 ## A semi: a long-hood tractor with a sleeper (SEMI_*: where it ends and the trailer starts),
@@ -357,32 +447,101 @@ static func _flaps(st: SurfaceTool, z: float) -> void:
 
 
 static func _buggy(st: SurfaceTool) -> void:
-	# Horse in front (-Z), black box buggy behind, orange slow-moving-vehicle triangle on the back.
-	# UV.x marks what moves (buggy.gdshader): +1 and -1 the legs (a trot's two diagonal pairs,
-	# swinging opposite ways), 2 a wheel; UV.y the z of what it turns about.
+	# Horse in front (-Z), the buggy behind: a black box under a rounded roof, on the four
+	# spoked wheels, an orange slow-moving-vehicle triangle on its back. UV.x marks what moves
+	# (buggy.gdshader): +1 and -1 the legs (a trot's two diagonal pairs, swinging opposite
+	# ways), 2 a wheel; UV.y the z of what it turns about.
 	st.set_uv(Vector2.ZERO)
-	var horse := Color(0.33, 0.20, 0.11)
-	MeshKit.box(st, Vector3(0.55, 0.65, 1.5), Vector3(0, 1.3, -1.85), horse)  # body
-	MeshKit.box(st, Vector3(0.3, 0.7, 0.35), Vector3(0, 1.75, -2.6), horse)  # neck
-	MeshKit.box(st, Vector3(0.25, 0.3, 0.6), Vector3(0, 2.05, -2.85), horse)  # head
-	for x: float in [-0.18, 0.18]:
-		for z: float in [-2.4, -1.3]:
-			st.set_uv(Vector2(1.0 if (x < 0.0) == (z < -2.0) else -1.0, z))
-			MeshKit.box(st, Vector3(0.12, BUGGY_HIP, 0.12), Vector3(x, BUGGY_HIP / 2.0, z), horse)  # legs
-	st.set_uv(Vector2.ZERO)
-	for x in [-0.55, 0.55]:
-		MeshKit.box(st, Vector3(0.05, 0.05, 1.8), Vector3(x, 1.15, -1.3), Color(0.15, 0.12, 0.1))  # shafts
-	var black := Color(0.07, 0.07, 0.08)
-	MeshKit.box(st, Vector3(1.35, 1.4, 1.9), Vector3(0, 1.55, 0.9), black)
-	MeshKit.box(st, Vector3(1.0, 0.4, 0.02), Vector3(0, 1.75, -0.06), Color(0.2, 0.22, 0.25))  # windshield
+	_horse(st)
+	var black := Color(0.06, 0.06, 0.07)
+	var glass := Color(0.16, 0.18, 0.21)
+	var front := -0.05
+	var back := 1.85
+	MeshKit.loft(st, [[front, MeshKit.rounded(0.675, 0.85, 2.14, 0.04)], [back, MeshKit.rounded(0.675, 0.85, 2.14, 0.04)]],
+		[black, black, black, black, black], [black, black])
+	# The roof: arched, over the front a little.
+	var roof := PackedVector2Array([Vector2(0, 2.12), Vector2(0.70, 2.12), Vector2(0.72, 2.17), Vector2(0.62, 2.27),
+		Vector2(0.36, 2.33), Vector2(0, 2.35)])
+	MeshKit.loft(st, [[front - 0.22, roof], [back + 0.05, roof]], [black, black, black, black, black], [black, black])
+	# The front: the windshield, the dash under it, the splashboard and the floor out to it.
+	MeshKit.box(st, Vector3(1.1, 0.5, 0.02), Vector3(0, 1.78, front - 0.01), glass)
+	MeshKit.box(st, Vector3(1.24, 0.32, 0.04), Vector3(0, 1.08, front - 0.32), black)
+	MeshKit.box(st, Vector3(1.3, 0.05, 0.32), Vector3(0, 0.88, front - 0.16), black)
+	# A window in each side, up front, and two in the back.
+	for side: float in [-1.0, 1.0]:
+		MeshKit.box(st, Vector3(0.02, 0.36, 0.42), Vector3(side * 0.68, 1.78, 0.3), glass)
+		MeshKit.box(st, Vector3(0.32, 0.26, 0.02), Vector3(side * 0.3, 1.86, back + 0.01), glass)
+		# The lanterns' brackets, out from the front corners (lamps() hangs the lit lantern there).
+		MeshKit.box(st, Vector3(0.12, 0.03, 0.03), Vector3(side * 0.73, 1.52, 0.05), black)
+		MeshKit.box(st, Vector3(0.11, 0.12, 0.11), Vector3(side * 0.82, 1.6, 0.05), Color(0.12, 0.11, 0.09))
+		MeshKit.box(st, Vector3(0.1, 0.1, 0.02), Vector3(side * 0.55, 1.2, back + 0.011), RED_LENS)
+	# The running gear: the axles and their springs under the box.
+	for z: float in [0.2, 1.6]:
+		MeshKit.box(st, Vector3(1.4, 0.06, 0.06), Vector3(0, BUGGY_WHEEL, z), black)
+		MeshKit.box(st, Vector3(1.0, 0.2, 0.08), Vector3(0, 0.75, z), black)
+	# The shafts, from the dash to the horse's collar.
+	for side: float in [-1.0, 1.0]:
+		var a := Vector3(side * 0.44, 1.05, front - 0.3)
+		var b := Vector3(side * 0.34, 1.32, BUGGY_LEGS[0] - 0.08)
+		MeshKit.cylinder(st, 0.025, a.distance_to(b), (a + b) / 2.0, Color(0.15, 0.12, 0.1), Color(0.15, 0.12, 0.1), 4, b - a)
 	_spoked_wheels(st, 0.72, [0.2, 1.6])
+	st.set_uv(Vector2.ZERO)
 	# SMV emblem: an orange triangle with a red border, facing backward (+Z).
-	var back := Vector3(0, 1.45, 1.86)
-	MeshKit.tri(st, back + Vector3(-0.4, -0.3, 0), back + Vector3(0.4, -0.3, 0), back + Vector3(0, 0.38, 0),
+	var emblem := Vector3(0, 1.4, back + 0.02)
+	MeshKit.tri(st, emblem + Vector3(-0.4, -0.3, 0), emblem + Vector3(0.4, -0.3, 0), emblem + Vector3(0, 0.38, 0),
 		Vector3.BACK, Color(0.85, 0.08, 0.05))
-	back.z += 0.01
-	MeshKit.tri(st, back + Vector3(-0.28, -0.22, 0), back + Vector3(0.28, -0.22, 0), back + Vector3(0, 0.26, 0),
+	emblem.z += 0.01
+	MeshKit.tri(st, emblem + Vector3(-0.28, -0.22, 0), emblem + Vector3(0.28, -0.22, 0), emblem + Vector3(0, 0.26, 0),
 		Vector3.BACK, Color(1.0, 0.45, 0.05))
+
+
+## A bay standardbred in harness, nose at -3.1: a barrel lofted from the rump to the chest, the
+## neck up and forward from the withers, a head tapering down to the muzzle, ears, a black
+## mane and tail and legs (lower legs black, as a bay's are), the collar and saddle band.
+static func _horse(st: SurfaceTool) -> void:
+	var bay := Color(0.36, 0.2, 0.1)
+	var black := Color(0.07, 0.06, 0.06)
+	var harness := Color(0.05, 0.05, 0.05)
+	var coat: Array = [bay.darkened(0.2), bay, bay, bay.lightened(0.06), bay.lightened(0.06)]
+	MeshKit.loft(st, [
+		[-1.12, MeshKit.rounded(0.15, 1.08, 1.40, 0.06)],
+		[-1.24, MeshKit.rounded(0.25, 0.94, 1.50, 0.1)],
+		[-1.6, MeshKit.rounded(0.28, 0.88, 1.47, 0.1)],
+		[-2.05, MeshKit.rounded(0.28, 0.88, 1.5, 0.1)],
+		[-2.36, MeshKit.rounded(0.25, 0.95, 1.57, 0.09)],
+		[-2.5, MeshKit.rounded(0.18, 1.06, 1.5, 0.07)],
+	], coat, [bay, bay])
+	MeshKit.loft(st, [  # the neck
+		[-2.28, MeshKit.rounded(0.15, 1.28, 1.62, 0.05)],
+		[-2.55, MeshKit.rounded(0.13, 1.5, 1.86, 0.05)],
+		[-2.74, MeshKit.rounded(0.11, 1.72, 2.04, 0.04)],
+	], coat, [bay, bay])
+	MeshKit.loft(st, [  # the head
+		[-2.68, MeshKit.rounded(0.11, 1.8, 2.07, 0.04)],
+		[-2.9, MeshKit.rounded(0.1, 1.66, 1.93, 0.04)],
+		[-3.1, MeshKit.rounded(0.08, 1.5, 1.68, 0.03)],
+	], coat, [bay, black])
+	MeshKit.loft(st, [  # the mane, along the top of the neck
+		[-2.26, MeshKit.rounded(0.035, 1.6, 1.68, 0.01)],
+		[-2.72, MeshKit.rounded(0.035, 2.02, 2.11, 0.01)],
+	], [black, black, black, black, black], [black, black])
+	for side: float in [-1.0, 1.0]:
+		MeshKit.box(st, Vector3(0.04, 0.13, 0.06), Vector3(side * 0.07, 2.12, -2.72), bay.darkened(0.15))  # ears
+	MeshKit.cylinder(st, 0.055, 0.7, Vector3(0, 1.08, -1.02), black, black, 4, Vector3(0, -0.92, 0.39))  # the tail
+	# The harness: the collar round the neck's foot and the saddle band round the barrel.
+	MeshKit.loft(st, [[-2.33, MeshKit.rounded(0.18, 1.24, 1.7, 0.06)], [-2.43, MeshKit.rounded(0.17, 1.27, 1.74, 0.06)]],
+		[harness, harness, harness, harness, harness], [harness, harness])
+	MeshKit.loft(st, [[-1.94, MeshKit.rounded(0.295, 0.86, 1.52, 0.1)], [-2.04, MeshKit.rounded(0.295, 0.86, 1.52, 0.1)]],
+		[harness, harness, harness, harness, harness], [harness, harness])
+	# The legs, each tagged for buggy.gdshader to swing about its hip: the trot's diagonal
+	# pairs (near fore with off hind) swing together.
+	for x: float in [-0.15, 0.15]:
+		for z: float in BUGGY_LEGS:
+			st.set_uv(Vector2(1.0 if (x < 0.0) == (z == BUGGY_LEGS[0]) else -1.0, z))
+			MeshKit.box(st, Vector3(0.13, 0.46, 0.17), Vector3(x, BUGGY_HIP - 0.23, z), bay)
+			MeshKit.box(st, Vector3(0.08, 0.5, 0.09), Vector3(x, 0.3, z), black)
+			MeshKit.box(st, Vector3(0.1, 0.07, 0.12), Vector3(x, 0.035, z - 0.01), Color(0.04, 0.04, 0.04))
+	st.set_uv(Vector2.ZERO)
 
 
 ## A buggy's wheels: a rim, six spokes and a hub each (open, so they're seen to turn),

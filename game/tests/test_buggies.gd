@@ -202,8 +202,10 @@ func test_a_buggy_is_seen_to_be_on_the_move() -> void:
 			wheels += 1
 			check(absf(verts[i].z - uvs[i].y) <= TrafficModels.BUGGY_WHEEL + 0.05, "a wheel turns about its own axle")
 	check(legs.size() == 4, "four legs swing (%d)" % legs.size())
-	check(legs.get(Vector2(-1, -2.4)) == legs.get(Vector2(1, -1.3)) and legs.get(Vector2(1, -2.4)) == legs.get(Vector2(-1, -1.3))
-		and legs.get(Vector2(-1, -2.4)) != legs.get(Vector2(1, -2.4)), "a trot: the diagonal pairs together, the pairs opposite")
+	var fore: float = TrafficModels.BUGGY_LEGS[0]
+	var hind: float = TrafficModels.BUGGY_LEGS[1]
+	check(legs.get(Vector2(-1, fore)) == legs.get(Vector2(1, hind)) and legs.get(Vector2(1, fore)) == legs.get(Vector2(-1, hind))
+		and legs.get(Vector2(-1, fore)) != legs.get(Vector2(1, fore)), "a trot: the diagonal pairs together, the pairs opposite")
 	check(wheels > 400, "and four spoked wheels turn (%d vertices)" % wheels)
 	r.destroy()
 	var stopped := TrafficModels.build("buggy", RandomNumberGenerator.new())

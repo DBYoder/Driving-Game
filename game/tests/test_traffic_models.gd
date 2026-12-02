@@ -94,3 +94,22 @@ func test_every_lamp_sits_on_its_vehicle() -> void:
 					if hits.size() > 0:
 						gap = minf(gap, hits[0] - size[axis] / 2.0)
 			check(gap < 0.03, "%s: the lamp at %s is on the vehicle (%.2f m off)" % [kind, lamp[1], gap])
+
+
+func test_the_cars_are_shaped_and_the_pickups_bed_is_open() -> void:
+	# The sedan was one slab with a glass box on it, the pickup's bed a solid block, the horse a
+	# stack of boxes. Now they're lofted: a nose lower than the deck, an open bed, a horse whose
+	# muzzle leads the buggy's footprint.
+	var rng := RandomNumberGenerator.new()
+	var car := TrafficModels.build("car", rng)
+	var nose: float = 3.0 - _hits(car, Vector3(0, 3.0, -2.3), Vector3.DOWN)[0]
+	var deck: float = 3.0 - _hits(car, Vector3(0, 3.0, 1.8), Vector3.DOWN)[0]
+	check(nose < deck - 0.08, "the sedan's nose (%.2f m) is lower than its deck (%.2f m)" % [nose, deck])
+	var pickup := TrafficModels.build("pickup", rng)
+	var floor_y: float = 3.0 - _hits(pickup, Vector3(0, 3.0, 1.2), Vector3.DOWN)[0]
+	check(floor_y < 0.9, "the pickup's bed is open: its floor's %.2f m up, the walls' tops 1.19" % floor_y)
+	var buggy := TrafficModels.build("buggy", rng)
+	var spec: Dictionary = Traffic.KINDS.buggy
+	var muzzle: float = -4.0 + _hits(buggy, Vector3(0, 1.6, -4.0), Vector3.BACK)[0]
+	var front: float = -spec.length / 2.0 + spec.center
+	check(absf(muzzle - front) < 0.1, "the horse's muzzle (z %.2f) leads the buggy's footprint (%.2f)" % [muzzle, front])
