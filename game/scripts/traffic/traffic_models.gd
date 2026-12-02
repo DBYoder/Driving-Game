@@ -57,6 +57,11 @@ const PLOW_BACK := 4.4  ## ...and its tailgate
 const BUGGY_HIP := 1.0  ## the horse's legs swing from this high (buggy.gdshader: HIP)...
 const BUGGY_WHEEL := 0.6  ## ...and the buggy's wheels are this big, their axles this high (WHEEL)
 ## The amber beacon on the roof of the slow ones.
+## The third brake light, high in the middle (on cars and light trucks since '86): on the
+## sedan's deck lid, up the back of the pickup's cab.
+const HIGH_STOP := {"car": Vector3(0, 0.88, 2.15), "pickup": Vector3(0, 1.78, -0.186)}
+const NO_BRAKE_LIGHTS := ["buggy", "tractor", "combine"]
+const BRAKE := Color(1.0, 0.1, 0.06)
 const BEACONS := {"tractor": Vector3(0, 3.175, -2.2), "combine": Vector3(0, 4.425, -1.6), "snowplow": Vector3(0, 3.075, -1.55)}
 
 
@@ -105,11 +110,7 @@ static func set_travel(mesh: Mesh, meters: float) -> void:
 static func lamps(kind: String, spec: Dictionary) -> MeshInstance3D:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var l: float = spec.length
-	var w: float = spec.width
-	var c: float = spec.center
-	var front := -l / 2.0 + c
-	var back := l / 2.0 + c
+	var back: float = spec.length / 2.0 + spec.center
 	var white := Color(1.0, 0.97, 0.85)
 	var red := Color(0.95, 0.08, 0.05)
 	var amber := Color(1.0, 0.65, 0.15)
@@ -126,8 +127,7 @@ static func lamps(kind: String, spec: Dictionary) -> MeshInstance3D:
 				halos.append(at + Vector3(0, 0, 0.1))
 				halo_colors.append(Glow.TAIL * 0.6)
 		_:
-			var y := 0.7 if kind == "car" else 1.0
-			var right: Array = LAMPS.get(kind, [Vector3(w / 2.0 - 0.3, y, front - 0.03), Vector3(w / 2.0 - 0.25, y, back + 0.03)])
+			var right := _lamp_spots(kind, spec)
 			for side: float in [-1.0, 1.0]:
 				var mirror := Vector3(side, 1.0, 1.0)
 				var head: Vector3 = right[0] * mirror
@@ -160,6 +160,53 @@ static func lamps(kind: String, spec: Dictionary) -> MeshInstance3D:
 	node.mesh = mesh
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.add_child(Glow.colored(halos, halo_colors, 0.45))
+	return node
+
+
+## The right-hand head and tail lamps' places (LAMPS, or the corners of the footprint).
+static func _lamp_spots(kind: String, spec: Dictionary) -> Array:
+	var y := 0.7 if kind == "car" else 1.0
+	var half: float = spec.width / 2.0
+	var front: float = -spec.length / 2.0 + spec.center
+	var back: float = spec.length / 2.0 + spec.center
+	return LAMPS.get(kind, [Vector3(half - 0.3, y, front - 0.03), Vector3(half - 0.25, y, back + 0.03)])
+
+
+static var _brake_meshes := {}
+
+
+## Brake lights, day or night: the tail lamps lit bright (over the night's dimmer ones) and
+## a high stop lamp; hidden until Traffic shows them as it slows. null for a kind with none.
+static func brake_lamps(kind: String, spec: Dictionary) -> MeshInstance3D:
+	if kind in NO_BRAKE_LIGHTS:
+		return null
+	if not _brake_meshes.has(kind):
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var tail: Vector3 = _lamp_spots(kind, spec)[1]
+		var halos := PackedVector3Array()
+		for side: float in [-1.0, 1.0]:
+			var at := tail * Vector3(side, 1.0, 1.0)
+			MeshKit.box(st, Vector3(0.25, 0.17, 0.06), at, BRAKE)
+			halos.append(at + Vector3(0, 0, 0.1))
+		if HIGH_STOP.has(kind):
+			MeshKit.box(st, Vector3(0.36, 0.05, 0.05), HIGH_STOP[kind], BRAKE)
+			halos.append(HIGH_STOP[kind] + Vector3(0, 0, 0.1))
+		var mesh := st.commit()
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.vertex_color_use_as_albedo = true
+		mesh.surface_set_material(0, m)
+		_brake_meshes[kind] = [mesh, halos]
+	var node := MeshInstance3D.new()
+	node.mesh = _brake_meshes[kind][0]
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var halos: PackedVector3Array = _brake_meshes[kind][1]
+	var colors := PackedColorArray()
+	colors.resize(halos.size())
+	colors.fill(Glow.TAIL)
+	node.add_child(Glow.colored(halos, colors, 0.6))
+	node.visible = false
 	return node
 
 

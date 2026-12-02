@@ -267,3 +267,27 @@ func test_a_buggy_is_seen_to_be_on_the_move() -> void:
 	var stopped := TrafficModels.build("buggy", RandomNumberGenerator.new())
 	var still = (stopped.surface_get_material(0) as ShaderMaterial).get_shader_parameter("travel")
 	check(still == null or float(still) == 0.0, "one that hasn't gone anywhere (the 4-way stop's) stands still")
+
+
+func test_brake_lights_come_on_as_it_slows() -> void:
+	var r := Road.new()
+	var s := r.route.start_station + 1500.0
+	r.park(s - 600.0, RouteData.LANE)
+	r.traffic._add("car", 1.0, s)
+	r.traffic._add("tractor", 1.0, s + 700.0)
+	var sedan: Traffic.Vehicle = r.traffic.vehicles[0]
+	var tractor: Traffic.Vehicle = r.traffic.vehicles[1]
+	check(sedan.brakes != null and not sedan.brakes.visible, "a car has brake lights, off as it cruises")
+	check(tractor.brakes == null, "a tractor has none")
+	var lit := 0.0
+	while tractor.station - sedan.station > 55.0:
+		r.drive(0.5)
+		lit = maxf(lit, float(sedan.brakes.visible))
+	check(lit == 0.0, "off while its speed drifts on the open road (%.1f m/s)" % sedan.speed)
+	for i in 10:
+		r.drive(0.5)
+		lit = maxf(lit, float(sedan.brakes.visible))
+	check(lit == 1.0, "coming up on a tractor: on (%.1f m/s)" % sedan.speed)
+	r.drive(20.0)
+	check(not sedan.brakes.visible, "settled in behind it: off again (%.1f vs %.1f m/s)" % [sedan.speed, tractor.speed])
+	r.destroy()

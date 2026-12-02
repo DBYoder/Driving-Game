@@ -83,6 +83,12 @@ func test_every_lamp_sits_on_its_vehicle() -> void:
 		var lamps := _boxes(func(): lit.append(TrafficModels.lamps(kind, Traffic.KINDS[kind])))
 		(lit[0] as Node).free()
 		check(lamps.size() >= 4, "%s: lamps" % kind)
+		TrafficModels._brake_meshes.erase(kind)  # (cached: built once a kind)
+		var stops := _boxes(func(): lit.append(TrafficModels.brake_lamps(kind, Traffic.KINDS[kind])))
+		if lit[1]:
+			(lit[1] as Node).free()
+		check((stops.size() >= 2) == not kind in TrafficModels.NO_BRAKE_LIGHTS, "%s: brake lights (%d)" % [kind, stops.size()])
+		lamps.append_array(stops)
 		for lamp: Array in lamps:
 			var size: Vector3 = lamp[0]
 			var gap := INF

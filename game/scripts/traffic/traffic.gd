@@ -37,6 +37,8 @@ const SAME_SECONDS := Vector2(7.0, 15.0)
 const BUGGY_SECONDS := Vector2(8.5, 14.0)
 const WANDER := Vector2(0.03, 0.08)  ## a vehicle's speed drifts this share either side of its own...
 const WANDER_SECONDS := Vector2(25.0, 45.0)  ## ...over this long, so the gaps open and close
+const BRAKE_DECEL := 1.0  ## m/s² slowing: on with the brake lights (its drift is under half that)
+const BRAKE_HOLD := 0.6  ## s they stay on after
 const MAX_WRECKS := 8  ## past this, the farthest goes
 const WRECK_RANGE := 900.0  ## wrecks further than this from the car are cleared away
 const HEAD_ON_SPEED := 25.0  ## closing speed (m/s) at which a head-on ends the run
@@ -83,6 +85,8 @@ class Vehicle:
 	var touched := false
 	var last_gap := INF  ## station ahead of the player last tick (oncoming near-miss check)
 	var travel := 0.0  ## meters it's gone (a buggy's horse trots and its wheels turn by it)
+	var brakes: MeshInstance3D  ## its brake lights (TrafficModels.brake_lamps), or null
+	var braking := 0.0  ## seconds the brake lights stay on
 
 	## Keeps to the shoulder (a buggy), out of the lane.
 	func shoulder_goer() -> bool:
@@ -269,12 +273,16 @@ func _add(kind: String, direction: float, station := -1.0) -> void:
 		v.wander = _rng.randf_range(WANDER.x, WANDER.y)
 		v.wander_phase = _rng.randf() * TAU
 		v.wander_rate = TAU / _rng.randf_range(WANDER_SECONDS.x, WANDER_SECONDS.y)
+		v.cruise = v.base_cruise * (1.0 + v.wander * sin(v.wander_phase))  # (as _drive has it)
 	v.speed = v.cruise
 	v.node = MeshInstance3D.new()
 	v.node.mesh = TrafficModels.build(kind, _rng)
 	v.node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	if night:
 		v.node.add_child(TrafficModels.lamps(kind, spec))
+	v.brakes = TrafficModels.brake_lamps(kind, spec)
+	if v.brakes:
+		v.node.add_child(v.brakes)
 	add_child(v.node)
 	vehicles.append(v)
 	_place(v)
@@ -326,7 +334,10 @@ func _drive(v: Vehicle, delta: float) -> void:
 		lane_target = EDGE_LANE * v.direction  # round it on the edge of the lane
 	v.offset = move_toward(v.offset, lane_target, 1.5 * delta)
 	var rate := 2.0 if wanted > v.speed else 6.0
+	var was := v.speed
 	v.speed = move_toward(v.speed, wanted, rate * delta)
+	if v.brakes:
+		_brake_lights(v, (was - v.speed) / delta, wanted, delta)
 	v.station += v.direction * v.speed * delta
 	if v.direction > 0.0 and v.station > stop_at:
 		v.station = stop_at
@@ -335,6 +346,13 @@ func _drive(v: Vehicle, delta: float) -> void:
 	if v.kind == "buggy":
 		TrafficModels.set_travel(v.node.mesh, v.travel)
 	_place(v)
+
+
+## On while it slows (for whoever's ahead, for you, for a siren; not just easing off as
+## its speed drifts) and a moment after, so they don't flicker; and while it stands.
+func _brake_lights(v: Vehicle, decel: float, wanted: float, delta: float) -> void:
+	v.braking = BRAKE_HOLD if decel > BRAKE_DECEL else maxf(v.braking - delta, 0.0)
+	v.brakes.visible = v.braking > 0.0 or (v.speed < 0.5 and wanted < 0.5)
 
 
 ## Something stopped on a buggy's shoulder ahead of it (a deputy at a speed trap, the
@@ -454,6 +472,8 @@ func _make_wreck(v: Vehicle, velocity: Vector3) -> void:
 	body.global_transform = v.node.global_transform
 	body.reset_physics_interpolation()
 	v.node.reparent(body)
+	if v.brakes:
+		v.brakes.visible = false
 	body.linear_velocity = velocity + Vector3.UP * 1.5
 	body.angular_velocity = Vector3(_rng.randf_range(-1, 1), _rng.randf_range(-3, 3), _rng.randf_range(-1, 1))
 	_wrecks.append(body)
