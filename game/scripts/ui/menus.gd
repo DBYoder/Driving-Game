@@ -252,7 +252,12 @@ func _records_table() -> GridContainer:
 	grid.add_theme_constant_override("v_separation", 10)
 	grid.add_child(CarSelect._label("", 16))
 	for id: String in Condition.IDS:
-		grid.add_child(CarSelect._label(Condition.preset(id).display_name.replace(" ", "\n"), 16, Menu.GOLD))
+		# The conditions over the columns, one line or two ("Summer\nafternoon"), all on the
+		# same bottom line, over the records.
+		var header := CarSelect._label(Condition.preset(id).display_name.replace(" ", "\n"), 16, Menu.GOLD)
+		header.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+		header.size_flags_vertical = Control.SIZE_FILL
+		grid.add_child(header)
 	for car_id: String in CarStats.CARS:
 		var car_name := CarStats.preset(car_id).display_name
 		var name_label := CarSelect._label(car_name.substr(5), 16)  # "1998 Ford Windstar" -> "Ford Windstar"

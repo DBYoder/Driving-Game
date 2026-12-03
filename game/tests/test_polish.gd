@@ -272,3 +272,21 @@ func test_brake_lights() -> void:
 	model.set_headlights(false)
 	check(not model._halos.visible, "and not by day")
 	model.free()
+
+
+func test_the_records_headers_line_up() -> void:
+	var menus := Menus.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(menus)
+	menus.setup("")
+	var grid := menus._records_table()
+	menus.add_child(grid)
+	grid.size = grid.get_combined_minimum_size()
+	grid.notification(Container.NOTIFICATION_SORT_CHILDREN)
+	var headers: Array = grid.get_children().slice(1, Condition.IDS.size() + 1)
+	check(headers.any(func(l: Label): return l.text.contains("\n")) and headers.any(func(l: Label): return not l.text.contains("\n")),
+		"one-line and two-line headers")
+	var bottom: float = headers[0].position.y + headers[0].size.y
+	for l: Label in headers:
+		check(l.vertical_alignment == VERTICAL_ALIGNMENT_BOTTOM and is_equal_approx(l.position.y + l.size.y, bottom),
+			"%s sits on the same bottom line" % l.text.replace("\n", " "))
+	menus.free()
