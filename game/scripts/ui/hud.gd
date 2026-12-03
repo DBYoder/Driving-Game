@@ -1,6 +1,7 @@
 class_name Hud
 extends CanvasLayer
-## Trip readout (top left), clock (top right), score and combo (top center), who's
+## Trip readout (top left: the route and the car at the start, then just the mile and
+## what's next), clock (top right), score and combo (top center), who's
 ## chasing you (under the combo), speed, the boost meter and car health (bottom right), scoring popups,
 ## big messages, the results screen, and control hints (bottom left: up before the start,
 ## for the first stretch and in the pause menu).
@@ -12,8 +13,9 @@ const GAS_TO_TUCK := 0.6  ## ...then this long on the gas tucks them away (drivi
 const OFF_GAS_TO_SHOW := 1.5  ## ...and this long off it brings them back
 const FEET := 3.28084
 const DRAFT_SHOWN := 0.25  ## in this much of a truck's draft, the boost meter says so
-const INTRO_SHOWN := 12.0  ## the key hints stay up this many seconds into a run...
+const INTRO_SHOWN := 12.0  ## the key hints, the route and the car stay up this many seconds into a run...
 const INTRO_FADE := 1.5  ## ...then fade away over this long (the pause menu brings them back)
+const VIEW_SHOWN := 2.5  ## a new camera view's name shows this long
 
 var route: RouteData
 var car: Car
@@ -38,7 +40,10 @@ var touch := false
 var _results_buttons: HBoxContainer
 var deer: Deer  ## for the run's title (deer honked off the road)
 var ghost: Ghost  ## how far ahead or behind your best run you are
-var _trip: Label
+var _trip_head: Label  ## the route, the car and the condition (at the start)
+var _trip: Label  ## the mile and the next crossroad (under the head, or up top once it's gone)
+var _view_name := ""
+var _view_time := 0.0
 var _clock: Label
 var _score: Label
 var _combo: Label
@@ -72,6 +77,7 @@ func setup(r: RouteData, c: Car, game_run: Run, cam: ChaseCamera) -> void:
 	camera = cam
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
+	_trip_head = _label(20, Control.PRESET_TOP_LEFT, Vector2(24, 18))
 	_trip = _label(20, Control.PRESET_TOP_LEFT, Vector2(24, 18))
 	_clock = _label(34, Control.PRESET_TOP_RIGHT, Vector2(-24, 14))
 	_clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -111,15 +117,25 @@ func _process(delta: float) -> void:
 		return
 	var s := car.station
 	var finish_mile := route.mile_at(route.finish_station)
-	var lines := ["PRACTICE  ·  nothing's saved" if practice else ("DAILY CHALLENGE  ·  " if challenge else "") + Routes.headline(route.id),
+	_trip_head.text = "\n".join(["PRACTICE  ·  nothing's saved" if practice else ("DAILY CHALLENGE  ·  " if challenge else "") + Routes.headline(route.id),
 		"%s  ·  points ×%s%s" % [car.stats.display_name, str(car.stats.score_multiplier),
-			"  ·  " + condition_name if condition_name != "" else ""],
-		"Mile %.1f of %.1f    %s view" % [clampf(route.mile_at(s), 0.0, finish_mile), finish_mile, camera.mode_name()]]
+			"  ·  " + condition_name if condition_name != "" else ""]])
+	var intro := intro_alpha()
+	_trip_head.modulate.a = intro
+	_trip_head.visible = intro > 0.0
+	if camera.mode_name() != _view_name:
+		_view_time = VIEW_SHOWN if _view_name != "" else 0.0  # (switched: say so a moment)
+		_view_name = camera.mode_name()
+	_view_time = maxf(_view_time - delta, 0.0)
+	var mile := "Mile %.1f of %.1f" % [clampf(route.mile_at(s), 0.0, finish_mile), finish_mile]
+	var lines := [mile + ("    %s view" % _view_name if intro > 0.0 or _view_time > 0.0 else "")]
 	var next := route.next_crossroad(s + 15.0)  # (once you're at one, the one after it)
 	if not next.is_empty() and s < route.finish_station:
 		var label: String = next.name if next.route == "" else "%s (%s)" % [next.name, next.route]
 		lines.append("Next: %s in %s" % [label, distance_text(next.station - s)])
 	_trip.text = "\n".join(lines)
+	# Under the head while it's up, sliding up into its place as it fades.
+	_trip.position.y = _trip_head.position.y + _trip_head.get_combined_minimum_size().y * smoothstep(0.0, 1.0, intro)
 
 	var best := "Best  %s" % RunTracker.format_time(tracker.best_time) if tracker.best_time > 0.0 else "No best time yet"
 	_clock.text = "%s\n%s%s" % [RunTracker.format_time(tracker.elapsed), best, ghost_text()]
@@ -182,7 +198,8 @@ func _process(delta: float) -> void:
 		_show("", 40)
 
 
-## How much of what's only wanted at the start shows (the key hints): all of it at the line
+## How much of what's only wanted at the start shows (the key hints, the route and the
+## car up top left): all of it at the line
 ## and in the pause menu, fading out a few seconds into the run, none once it's over.
 func intro_alpha() -> float:
 	if get_tree().paused or tracker.state == RunTracker.State.READY:

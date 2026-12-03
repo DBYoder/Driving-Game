@@ -202,6 +202,43 @@ func test_the_key_hints_fade_after_the_start() -> void:
 	w.destroy()
 
 
+func test_the_route_and_the_car_only_at_the_start() -> void:
+	var w := World.new()
+	var camera := ChaseCamera.new()
+	w.root.add_child(camera)
+	var hud := Hud.new()
+	w.root.add_child(hud)
+	hud.condition_name = "Summer afternoon"
+	hud.setup(w.route, w.car, w.run, camera)
+	w.at(w.route.start_station - 3.0)
+	hud._process(DT)
+	check(hud._trip_head.visible and hud._trip_head.text.contains(Routes.headline(w.route.id))
+		and hud._trip_head.text.contains(w.car.stats.display_name) and hud._trip_head.text.contains("Summer afternoon"),
+		"at the line: the route, the car and the condition (%s)" % hud._trip_head.text)
+	check(hud._trip.text.begins_with("Mile 0.0 of") and hud._trip.text.contains("view"), "then the mile and the view (%s)" % hud._trip.text)
+	check(hud._trip.position.y > hud._trip_head.position.y + 30.0, "under them")
+	w.at(w.route.start_station + 800.0)
+	w.tracker.elapsed = Hud.INTRO_SHOWN + Hud.INTRO_FADE + 0.1
+	hud._process(DT)
+	check(not hud._trip_head.visible, "into the run: they're gone")
+	var lines := hud._trip.text.split("\n")
+	check(lines.size() == 2 and lines[0].begins_with("Mile 0.5 of") and not lines[0].contains("view") and lines[1].begins_with("Next: "),
+		"two lines: the mile and what's next (%s)" % [lines])
+	check(is_equal_approx(hud._trip.position.y, hud._trip_head.position.y), "up top in their place")
+	camera.mode = (camera.mode + 1) % ChaseCamera.MODES.size()
+	hud._process(DT)
+	check(hud._trip.text.contains(camera.mode_name() + " view"), "a new view says its name a moment (%s)" % hud._trip.text)
+	for i in int(Hud.VIEW_SHOWN * 60.0) + 2:
+		hud._process(DT)
+	check(not hud._trip.text.contains("view"), "then it's just the mile again")
+	var tree := hud.get_tree()
+	tree.paused = true
+	hud._process(DT)
+	tree.paused = false
+	check(hud._trip_head.visible, "the pause menu shows the route and the car again")
+	w.destroy()
+
+
 func test_the_name_box_takes_typing_with_an_arrow_key_held() -> void:
 	var w := World.new()
 	var camera := ChaseCamera.new()
