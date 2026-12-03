@@ -12,6 +12,8 @@ const RAILED_BRIDGE_M := 3.0  ## a bridge standing this high has a deck and guar
 const RAIL_APPROACH_M := 25.0  ## the guardrails run on this far past each end of the deck
 const LANE := 1.83  ## the middle of a lane, off the centerline, on a two-lane road
 const TALL_BARN_M := 14.0  ## see tidy_kind()
+const CONCRETE_BINS_RATIO := 1.4  ## a co-op's bin this many times as tall as it's long...
+const CONCRETE_BINS_SIDE := 12.0  ## ...and at least this wide is its slip-formed concrete bins (tidy_kind())
 const JUNCTION_CLEAR := 3.0  ## nothing roadside stands this close to the 4-way's pavement
 const ROAD_END_M := 25.0  ## a road that runs on past the finish is closed this far short of its end
 const BUILDING_CELL := 32.0  ## near_building()'s grid
@@ -410,13 +412,19 @@ func _clear_for_landmarks() -> void:
 
 ## What the lidar calls a barn but stands over TALL_BARN_M is a co-op's: a big round
 ## steel bin (a footprint about as wide as it's long), or the elevator itself (long and
-## narrow, the leg and the headhouse up top). No barn's that tall.
+## narrow, the leg and the headhouse up top). No barn's that tall. A co-op's "bin" that
+## stands well over its width (CONCRETE_BINS_RATIO) is no steel bin either: it's a block
+## of slip-formed concrete bins, like Wellman's, drawn as the elevator (fluted into its
+## bins, a headhouse on top).
 static func tidy_kind(b: Dictionary) -> String:
-	if b.kind != "barn" or float(b.height) < TALL_BARN_M:
-		return b.kind
 	var long := maxf(float(b.length), float(b.width))
 	var short := maxf(minf(float(b.length), float(b.width)), 0.1)
-	return "bin" if long / short <= 1.4 else "elevator"
+	var kind: String = b.kind
+	if kind == "barn" and float(b.height) >= TALL_BARN_M:
+		kind = "bin" if long / short <= 1.4 else "elevator"
+	if kind == "bin" and short >= CONCRETE_BINS_SIDE and float(b.height) >= CONCRETE_BINS_RATIO * long:
+		kind = "elevator"
+	return kind
 
 
 ## A data file that may not have been baked: its parsed JSON, or null.

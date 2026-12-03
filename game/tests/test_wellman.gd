@@ -27,8 +27,14 @@ func test_the_road_runs_on_past_the_finish() -> void:
 
 
 func test_tall_barns_are_the_co_ops_bins_and_elevators() -> void:
-	var b := {"kind": "barn", "height": 30.6, "length": 16.0, "width": 16.0}
-	check(RouteData.tidy_kind(b) == "bin", "a 30 m barn as wide as it's long is a bin")
+	var b := {"kind": "barn", "height": 24.0, "length": 23.0, "width": 22.0}
+	check(RouteData.tidy_kind(b) == "bin", "a 24 m barn as wide as it's long is a bin")
+	b = {"kind": "barn", "height": 30.6, "length": 16.0, "width": 16.0}
+	check(RouteData.tidy_kind(b) == "elevator", "one twice as tall as it's wide is concrete bins: drawn as the elevator")
+	b = {"kind": "bin", "height": 28.4, "length": 19.0, "width": 18.0}
+	check(RouteData.tidy_kind(b) == "elevator", "(a bin the bake made, too)")
+	b = {"kind": "bin", "height": 15.9, "length": 10.0, "width": 8.0}
+	check(RouteData.tidy_kind(b) == "bin", "a farm's narrow one isn't")
 	b = {"kind": "barn", "height": 27.8, "length": 14.0, "width": 7.0}
 	check(RouteData.tidy_kind(b) == "elevator", "a long narrow one is the elevator")
 	b = {"kind": "barn", "height": 9.0, "length": 30.0, "width": 14.0}
@@ -37,7 +43,12 @@ func test_tall_barns_are_the_co_ops_bins_and_elevators() -> void:
 		check(not r.buildings.any(func(x): return x.kind == "barn" and float(x.height) >= RouteData.TALL_BARN_M),
 			"no barns over %.0f m left on %s" % [RouteData.TALL_BARN_M, r.id])
 	var coop: Array = hw22.buildings.filter(func(x): return Vector2(x.x, x.z).distance_to(Vector2(-5523.0, 1056.0)) < 3.0)
-	check(coop.size() == 1 and coop[0].kind == "bin", "the co-op's big bin west of 8th Ave")
+	check(coop.size() == 1 and coop[0].kind == "elevator", "the co-op's concrete bins west of 8th Ave, fluted like Kalona's elevator")
+	var at_coop := func(x: Dictionary) -> bool: return Vector2(x.x, x.z).distance_to(Vector2(-5523.0, 1056.0)) < 300.0
+	var round_bins: Array = hw22.buildings.filter(func(x): return x.kind == "bin" and float(x.height) > 25.0 and at_coop.call(x))
+	check(round_bins.is_empty(), "no tall plain round bin left at Wellman's co-op: %s" % [round_bins])
+	var steel: Array = hw22.buildings.filter(func(x): return x.kind == "bin" and float(x.height) > 20.0)
+	check(not steel.is_empty(), "Kalona's co-op keeps its big round steel bin")
 	check(Scenery.KINDS.has("elevator"), "and the scenery draws elevators")
 
 
