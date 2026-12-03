@@ -2,7 +2,8 @@ class_name Hud
 extends CanvasLayer
 ## Trip readout (top left), clock (top right), score and combo (top center), who's
 ## chasing you (under the combo), speed, the boost meter and car health (bottom right), scoring popups,
-## big messages, the results screen, and control hints (bottom left).
+## big messages, the results screen, and control hints (bottom left: up before the start,
+## for the first stretch and in the pause menu).
 
 const MPH := 2.23694
 const RESULTS_DELAY := 2.5  ## seconds of crash cam before the results after a wreck
@@ -11,6 +12,8 @@ const GAS_TO_TUCK := 0.6  ## ...then this long on the gas tucks them away (drivi
 const OFF_GAS_TO_SHOW := 1.5  ## ...and this long off it brings them back
 const FEET := 3.28084
 const DRAFT_SHOWN := 0.25  ## in this much of a truck's draft, the boost meter says so
+const INTRO_SHOWN := 12.0  ## the key hints stay up this many seconds into a run...
+const INTRO_FADE := 1.5  ## ...then fade away over this long (the pause menu brings them back)
 
 var route: RouteData
 var car: Car
@@ -149,6 +152,8 @@ func _process(delta: float) -> void:
 	_banner_time = maxf(_banner_time - delta, 0.0)
 	_note_time = maxf(_note_time - delta, 0.0)
 	_note.modulate.a = clampf(_note_time, 0.0, 1.0)
+	_hint.modulate.a = 0.0 if touch else intro_alpha()
+	_hint.visible = _hint.modulate.a > 0.0
 	_go_flash = maxf(_go_flash - delta, 0.0)
 	_over_time = _over_time + delta if tracker.over() else 0.0
 	var show_results := tracker.state == RunTracker.State.FINISHED \
@@ -175,6 +180,16 @@ func _process(delta: float) -> void:
 		_show(_banner, 48)
 	else:
 		_show("", 40)
+
+
+## How much of what's only wanted at the start shows (the key hints): all of it at the line
+## and in the pause menu, fading out a few seconds into the run, none once it's over.
+func intro_alpha() -> float:
+	if get_tree().paused or tracker.state == RunTracker.State.READY:
+		return 1.0
+	if tracker.state != RunTracker.State.RUNNING:
+		return 0.0
+	return clampf((INTRO_SHOWN + INTRO_FADE - tracker.elapsed) / INTRO_FADE, 0.0, 1.0)
 
 
 ## Made it, and driving on (into town): once the results have been up a few seconds, the
@@ -333,7 +348,6 @@ func clear_leaderboard() -> void:
 ## The touch controls came up or went away.
 func set_touch(on: bool) -> void:
 	touch = on
-	_hint.visible = not on
 	_place_meters()
 	_refresh_results()
 

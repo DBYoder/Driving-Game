@@ -170,6 +170,38 @@ func test_driving_on_tucks_the_results_away() -> void:
 	w.destroy()
 
 
+func test_the_key_hints_fade_after_the_start() -> void:
+	var w := World.new()
+	var camera := ChaseCamera.new()
+	w.root.add_child(camera)
+	var hud := Hud.new()
+	w.root.add_child(hud)
+	hud.setup(w.route, w.car, w.run, camera)
+	w.at(w.route.start_station - 3.0)
+	hud._process(DT)
+	check(hud._hint.visible and hud._hint.modulate.a == 1.0, "at the line: the keys are up")
+	w.at(w.route.start_station + 1.0)
+	w.tracker.elapsed = Hud.INTRO_SHOWN - 1.0
+	hud._process(DT)
+	check(hud._hint.visible and hud._hint.modulate.a == 1.0, "for the first stretch too")
+	w.tracker.elapsed = Hud.INTRO_SHOWN + Hud.INTRO_FADE * 0.5
+	hud._process(DT)
+	check(hud._hint.visible and hud._hint.modulate.a > 0.2 and hud._hint.modulate.a < 0.8, "then they fade...")
+	w.tracker.elapsed = Hud.INTRO_SHOWN + Hud.INTRO_FADE + 0.1
+	hud._process(DT)
+	check(not hud._hint.visible, "...and they're gone")
+	var tree := hud.get_tree()
+	tree.paused = true
+	hud._process(DT)
+	tree.paused = false
+	check(hud._hint.visible and hud._hint.modulate.a == 1.0, "the pause menu brings them back")
+	hud.set_touch(true)
+	w.run.restart()
+	hud._process(DT)
+	check(not hud._hint.visible, "none with the touch controls up")
+	w.destroy()
+
+
 func test_the_name_box_takes_typing_with_an_arrow_key_held() -> void:
 	var w := World.new()
 	var camera := ChaseCamera.new()
