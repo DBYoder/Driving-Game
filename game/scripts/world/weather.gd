@@ -1,7 +1,7 @@
 class_name Weather
 extends Node3D
-## What falls from the sky and blows across the road: rain or snow around the camera,
-## lightning (a flash of the sky, then thunder a moment later) and side gusts that shove
+## What falls from the sky and blows across the road: rain or snow around the camera
+## (and in the snow, more of it blowing low across the ground with the wind), lightning (a flash of the sky, then thunder a moment later) and side gusts that shove
 ## the car, hardest on the tallest, slab-sided ones. Plus where the black ice is in winter.
 
 const WIND_FROM := Vector3(-1.0, 0.0, 0.0)  ## gusts blow from the west, across the road
@@ -12,6 +12,7 @@ const ICE_TREE_REACH := 12.0  ## trees reaching this close to the centerline sha
 const ICE_PATCH := 15.0  ## meters of ice around each shaded spot or bridge end
 const MIX_RATE := 22050.0
 const NEAR_FADE := Vector2(1.2, 4.0)  ## m from the camera: rain and snow unseen nearer, whole beyond
+const DRIFT_SPEED := Vector2(7.0, 12.0)  ## m/s: the snow blowing along the ground (with the wind, from WIND_FROM)
 
 var car: Car
 var camera: Camera3D
@@ -23,6 +24,7 @@ var flashes := 0
 var still := false  ## pictures that come out the same: no falling rain or snow, no lightning or gusts (Main: --still)
 var _rain: CPUParticles3D
 var _snow: CPUParticles3D
+var _drift: CPUParticles3D  ## the snow blowing low over the ground
 var _rng := RandomNumberGenerator.new()  ## lightning and the rain's hiss: different every time
 var _gust_rng := RandomNumberGenerator.new()  ## the gusts: they shove the car, so they follow the run's seed
 var _next_gust := 3.0
@@ -59,6 +61,11 @@ func setup(c: Car, cam: Camera3D, environment: Environment, sky_material: Shader
 	_gust_rng.seed = seed_value * 104729 + 7
 	_rain = _particles(900, 0.75, Vector3(26, 1, 26), Vector2(0.025, 0.8), Color(0.72, 0.78, 0.84, 0.35), true)
 	_snow = _particles(1400, 5.0, Vector3(32, 1, 32), Vector2(0.09, 0.09), Color(0.97, 0.98, 1.0, 0.95), false)
+	_drift = _particles(1500, 1.4, Vector3(14, 0.5, 14), Vector2(0.06, 0.06), Color(0.97, 0.98, 1.0, 0.75), false)
+	_drift.direction = -WIND_FROM + Vector3.UP * 0.06
+	_drift.spread = 7.0
+	_drift.initial_velocity_min = DRIFT_SPEED.x
+	_drift.initial_velocity_max = DRIFT_SPEED.y
 	_audio = AudioStreamPlayer.new()
 	_audio.bus = "Effects"
 	var generator := AudioStreamGenerator.new()
@@ -77,6 +84,8 @@ func apply(c: Condition) -> void:
 	_rain.visible = c.rain > 0.0 and not still
 	_snow.emitting = c.snowfall > 0.0 and not still
 	_snow.visible = c.snowfall > 0.0 and not still
+	_drift.emitting = c.snowfall > 0.0 and not still
+	_drift.visible = c.snowfall > 0.0 and not still
 	gust = 0.0
 	_gust_t = -1.0
 	_flash = -1.0
@@ -94,6 +103,7 @@ func apply(c: Condition) -> void:
 func set_particle_scale(scale: float) -> void:
 	_rain.amount = maxi(int(900 * scale), 50)
 	_snow.amount = maxi(int(1400 * scale), 50)
+	_drift.amount = maxi(int(1500 * scale), 50)
 
 
 ## Stretches of black ice for a condition that has it: the bridges, and wherever trees
@@ -167,6 +177,12 @@ func _process(delta: float) -> void:
 	var drift := Vector3(condition.wind_gusts * 0.004 + gust * 0.01, 0, 0)
 	_snow.gravity = drift
 	_snow.global_position = camera.global_position + (ahead * 3.0 if car else Vector3.ZERO) + Vector3.UP * 10.0
+	# (Upwind of what the camera's looking at, so it's streaming across in front of you.)
+	var ground := car.global_position.y if car else camera.global_position.y - 2.0
+	var look := -camera.global_basis.z
+	look.y = 0.0
+	_drift.global_position = Vector3(camera.global_position.x, ground + 0.4, camera.global_position.z) \
+		+ look.normalized() * 12.0 + ahead * 1.5 + WIND_FROM * 6.0
 	if condition.lightning and not still:
 		_lightning(delta)
 	_fill_audio()

@@ -6,7 +6,8 @@ extends Node3D
 ## anything stopped on its shoulder), keep their distance, and brake for the player.
 ##
 ## Scores: a near miss with oncoming traffic, and a clean pass of anything in your lane
-## (a close one counts extra). Near misses and close passes fill the boost meter.
+## (a close one counts extra). Near misses and close passes fill the boost meter, and so
+## does riding in a truck's draft.
 ## Hitting a vehicle is a real crash (damage, momentum, it tumbles away as a wreck);
 ## a head-on at speed or touching a buggy ends the run.
 ##
@@ -37,6 +38,21 @@ const SAME_SECONDS := Vector2(7.0, 15.0)
 const BUGGY_SECONDS := Vector2(8.5, 14.0)
 const WANDER := Vector2(0.03, 0.08)  ## a vehicle's speed drifts this share either side of its own...
 const WANDER_SECONDS := Vector2(25.0, 45.0)  ## ...over this long, so the gaps open and close
+const BRAKE_DECEL := 1.0  ## m/s² slowing: on with the brake lights (its drift is under half that)
+const BRAKE_HOLD := 0.6  ## s they stay on after
+## Tucked in close behind a truck at speed, the air's already moving: less drag (Car.draft)
+## and the boost meter fills, DRAFT_FILL a second at best. How much each kind breaks the wind:
+const DRAFTS := {"semi": 1.0, "grain_truck": 0.8, "snowplow": 0.8}
+const DRAFT_REACH := 30.0  ## m behind its back the draft starts...
+const DRAFT_CLOSE := 10.0  ## ...and is at its best this close
+const DRAFT_SPEED := Vector2(13.0, 20.0)  ## m/s: none below the first, all of it past the second
+const DRAFT_FILL := 0.07
+## At night the player's high beams are on, but dipped (and back on after BRIGHTS_AGAIN
+## seconds clear) for anything coming the other way this close, or anyone ahead this close.
+const DIM_FOR_ONCOMING := 320.0
+const DIM_FOR_AHEAD := 100.0
+const BRIGHTS_AGAIN := 1.0
+const SPRAY_SPEED := 10.0  ## m/s
 const MAX_WRECKS := 8  ## past this, the farthest goes
 const WRECK_RANGE := 900.0  ## wrecks further than this from the car are cleared away
 const HEAD_ON_SPEED := 25.0  ## closing speed (m/s) at which a head-on ends the run
@@ -83,6 +99,9 @@ class Vehicle:
 	var touched := false
 	var last_gap := INF  ## station ahead of the player last tick (oncoming near-miss check)
 	var travel := 0.0  ## meters it's gone (a buggy's horse trots and its wheels turn by it)
+	var brakes: MeshInstance3D  ## its brake lights (TrafficModels.brake_lamps), or null
+	var spray: MeshInstance3D  ## the spray it throws up off a wet road (TrafficModels.spray), or null
+	var braking := 0.0  ## seconds the brake lights stay on
 
 	## Keeps to the shoulder (a buggy), out of the lane.
 	func shoulder_goer() -> bool:
@@ -105,6 +124,8 @@ var other_cars: Array[Car] = []  ## besides the player's: police cruisers, which
 var same_mix := {"tractor": 0.3, "car": 0.7}
 var oncoming_mix := {"semi": 0.2, "pickup": 0.3, "car": 0.5}
 var night := false  ## head and tail lights on
+var wet := false  ## rain: spray behind anything going faster than SPRAY_SPEED
+var _beams_clear_for := 0.0  ## s nothing's been near enough to dip the player's high beams for
 var sirens: Array[Car] = []  ## cruisers with their lights on
 var _wrecks: Array[RigidBody3D] = []
 var _rng := RandomNumberGenerator.new()
@@ -141,12 +162,50 @@ func reset(seed_value := -1) -> void:
 
 func _physics_process(delta: float) -> void:
 	if car == null or not enabled:
+		if car:
+			car.draft = 0.0
+			car.high_beams = car.headlights
 		return
 	_spawn(delta)
 	for v in vehicles:
 		_drive(v, delta)
+	car.draft = draft_on(car)
+	_beams_clear_for = _beams_clear_for + delta if beams_clear(car) else 0.0
+	car.high_beams = car.headlights and _beams_clear_for >= BRIGHTS_AGAIN
+	if car.draft > 0.0 and run.tracker.running():
+		car.boost.fill(DRAFT_FILL * car.draft * delta, true)
 	_check_player()
 	_cleanup()
+
+
+## Nothing coming at car `c`, or ahead of it, close enough to dazzle with high beams.
+func beams_clear(c: Car) -> bool:
+	for v in vehicles:
+		var ahead := v.station - c.station
+		if (v.direction < 0.0 and ahead > -5.0 and ahead < DIM_FOR_ONCOMING) \
+				or (v.direction > 0.0 and ahead > 0.0 and ahead < DIM_FOR_AHEAD):
+			return false
+	return true
+
+
+## How much of a truck's draft car `c` is in, 0..1: close behind one going its way, in line
+## with it, at speed.
+func draft_on(c: Car) -> float:
+	var speed := c.linear_velocity.dot(route.tangent_at(c.station))
+	if speed < DRAFT_SPEED.x:
+		return 0.0
+	var best := 0.0
+	for v in vehicles:
+		if v.direction < 0.0 or not DRAFTS.has(v.kind):
+			continue
+		var spec: Dictionary = KINDS[v.kind]
+		var gap: float = v.station - spec.center - spec.length / 2.0 - c.station - c.stats.body_size.z / 2.0
+		if gap < -1.0 or gap > DRAFT_REACH:
+			continue
+		var aside := absf(c.lateral - v.offset)
+		best = maxf(best, DRAFTS[v.kind] * (1.0 - smoothstep(DRAFT_CLOSE, DRAFT_REACH, gap)) \
+			* (1.0 - smoothstep(0.4, spec.width / 2.0 + 0.2, aside)))
+	return best * smoothstep(DRAFT_SPEED.x, DRAFT_SPEED.y, speed)
 
 
 ## The nearest vehicle in the lane ahead of `station` going `direction` (within `reach`),
@@ -221,6 +280,9 @@ func apply_condition(c: Condition) -> void:
 	same_mix = c.same_direction
 	oncoming_mix = c.oncoming
 	night = c.night > 0.5
+	wet = c.rain > 0.0
+	if wet:
+		TrafficModels.set_spray_look(c.haze.lerp(Color.WHITE, 0.2), 0.55 * c.rain)
 
 
 ## Vehicles going `direction` that are still ahead of the player.
@@ -269,12 +331,19 @@ func _add(kind: String, direction: float, station := -1.0) -> void:
 		v.wander = _rng.randf_range(WANDER.x, WANDER.y)
 		v.wander_phase = _rng.randf() * TAU
 		v.wander_rate = TAU / _rng.randf_range(WANDER_SECONDS.x, WANDER_SECONDS.y)
+		v.cruise = v.base_cruise * (1.0 + v.wander * sin(v.wander_phase))  # (as _drive has it)
 	v.speed = v.cruise
 	v.node = MeshInstance3D.new()
 	v.node.mesh = TrafficModels.build(kind, _rng)
 	v.node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	if night:
 		v.node.add_child(TrafficModels.lamps(kind, spec))
+	v.brakes = TrafficModels.brake_lamps(kind, spec)
+	if v.brakes:
+		v.node.add_child(v.brakes)
+	if wet and kind != "buggy":
+		v.spray = TrafficModels.spray(kind, spec)
+		v.node.add_child(v.spray)
 	add_child(v.node)
 	vehicles.append(v)
 	_place(v)
@@ -326,15 +395,28 @@ func _drive(v: Vehicle, delta: float) -> void:
 		lane_target = EDGE_LANE * v.direction  # round it on the edge of the lane
 	v.offset = move_toward(v.offset, lane_target, 1.5 * delta)
 	var rate := 2.0 if wanted > v.speed else 6.0
+	var was := v.speed
 	v.speed = move_toward(v.speed, wanted, rate * delta)
+	if v.brakes:
+		_brake_lights(v, (was - v.speed) / delta, wanted, delta)
 	v.station += v.direction * v.speed * delta
 	if v.direction > 0.0 and v.station > stop_at:
 		v.station = stop_at
 		v.speed = 0.0
 	v.travel += v.speed * delta
+	if v.spray:
+		v.spray.visible = v.speed > SPRAY_SPEED
+		v.spray.scale.z = clampf(v.speed / 25.0, 0.4, 1.4)
 	if v.kind == "buggy":
 		TrafficModels.set_travel(v.node.mesh, v.travel)
 	_place(v)
+
+
+## On while it slows (for whoever's ahead, for you, for a siren; not just easing off as
+## its speed drifts) and a moment after, so they don't flicker; and while it stands.
+func _brake_lights(v: Vehicle, decel: float, wanted: float, delta: float) -> void:
+	v.braking = BRAKE_HOLD if decel > BRAKE_DECEL else maxf(v.braking - delta, 0.0)
+	v.brakes.visible = v.braking > 0.0 or (v.speed < 0.5 and wanted < 0.5)
 
 
 ## Something stopped on a buggy's shoulder ahead of it (a deputy at a speed trap, the
@@ -454,6 +536,10 @@ func _make_wreck(v: Vehicle, velocity: Vector3) -> void:
 	body.global_transform = v.node.global_transform
 	body.reset_physics_interpolation()
 	v.node.reparent(body)
+	if v.brakes:
+		v.brakes.visible = false
+	if v.spray:
+		v.spray.visible = false
 	body.linear_velocity = velocity + Vector3.UP * 1.5
 	body.angular_velocity = Vector3(_rng.randf_range(-1, 1), _rng.randf_range(-3, 3), _rng.randf_range(-1, 1))
 	_wrecks.append(body)

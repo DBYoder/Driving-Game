@@ -11,6 +11,12 @@ const MODES := [
 	{"name": "Drone", "back": 60.0, "up": 42.0, "look_ahead": 50.0, "look_up": 0.0},
 	{"name": "Hood", "back": -1.05, "up": 0.62, "look_ahead": 30.0, "look_up": 0.4},  # just ahead of the windshield
 ]
+## The view shakes (if the setting's on; never from the drone): it jitters this many m with
+## all four tires on a rumble strip, on the gravel or the grass at speed, and flat out...
+const STRIP_SHAKE := 0.02
+const ROUGH_SHAKE := 0.014
+const SPEED_SHAKE := 0.004
+const JOINT_KICK := 1.4  ## ...and drops (m/s, sprung back) as a bridge joint knocks the car
 
 var car: Car
 var mode := 0
@@ -19,6 +25,8 @@ var showroom := false  ## circle close and low, for the car-select screen
 var _heading := Vector3.FORWARD
 var _orbit := 0.0
 var _boost_kick := 0.0  ## 0..1, eases in and out with the boost
+var _dip := 0.0  ## m the view's dropped (a bridge joint's knock)...
+var _dip_speed := 0.0  ## ...and how fast it's moving
 
 
 func setup(c: Car) -> void:
@@ -54,6 +62,30 @@ func _process(delta: float) -> void:
 	else:
 		_boost_kick = move_toward(_boost_kick, 1.0 if car.boost.active else 0.0, delta * (3.0 if car.boost.active else 1.2))
 		_follow(1.0 - exp(-delta * 5.0))
+		_rattle(delta)
+
+
+
+## Shake the view: a jitter on a rumble strip, on the gravel or the grass, and a faint
+## one flat out (too fast to see as anything but a blur), and a sprung dip at a bridge joint.
+func _rattle(delta: float) -> void:
+	var kick := car.jolt
+	car.jolt = 0.0
+	if not Settings.shake or MODES[mode].name == "Drone":
+		_dip = 0.0
+		_dip_speed = 0.0
+		return
+	var speed := car.linear_velocity.length()
+	var rough := 0.0
+	for w: Car.Wheel in car.wheels:
+		if w.grounded and w.surface != "asphalt":
+			rough += 1.0 / car.wheels.size()
+	var shake := STRIP_SHAKE * car.rumble_strip + ROUGH_SHAKE * rough * smoothstep(3.0, 20.0, speed) \
+		+ SPEED_SHAKE * smoothstep(35.0, 70.0, speed)
+	_dip_speed += -kick * JOINT_KICK + (-_dip * 400.0 - _dip_speed * 24.0) * delta
+	_dip += _dip_speed * delta
+	var b := global_basis
+	global_position += (b.x * randf_range(-0.4, 0.4) + b.y * randf_range(-1.0, 1.0)) * shake + b.y * _dip
 
 
 ## Circle the car; `aside` shifts it that far to the right of the frame.

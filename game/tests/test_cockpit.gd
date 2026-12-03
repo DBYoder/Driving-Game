@@ -303,7 +303,10 @@ func test_the_gauges_follow_the_car() -> void:
 	cockpit._read(car, -3.0, 1.0 / 60.0)  # backing up
 	check_near(cockpit._wheel_spin.rotation.z, 0.3 * Cockpit.WHEEL_RATIO, 0.001, "the steering wheel turns with the wheels")
 	check(g.gear == "R", "in reverse")
-	check(g.lights.beam and g.lights.brake, "headlights and handbrake show on the dash")
+	check(not g.lights.beam and g.lights.brake, "the handbrake shows on the dash; low beams don't")
+	car.high_beams = true
+	cockpit._read(car, -3.0, 1.0 / 60.0)
+	check(g.lights.beam, "high beams do (the blue HIGH)")
 
 	Cockpit.clock_start = 12 * 60 + 59
 	Cockpit.clock_since = Time.get_ticks_msec()

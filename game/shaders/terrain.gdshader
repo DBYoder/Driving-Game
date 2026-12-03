@@ -28,6 +28,7 @@ const float ROW_M = 0.76;  // 30-inch rows
 const float COMBINE_M = 9.14;  // a 30-foot head's passes
 const float SWATH_M = 4.2;  // a mower-conditioner's
 const float FENCE_ROW_M = 2.6;  // the rough grass between fields
+const vec3 STALKS = vec3(0.44, 0.37, 0.26);  // corn stubble standing up through the snow
 const float BANK_FAR = 20.5;  // UV2.y: (BANK_FAR - meters from a creek's water) / 25.5 (TerrainTiles.banks)
 const float BANK_MUD = 1.0;  // bare mud this far up from the water...
 const float BANK_GRASS = 9.0;  // ...damp grass to here
@@ -89,6 +90,15 @@ void fragment() {
 			float passes = step(0.5, fract(across / (2.0 * COMBINE_M)));
 			crop = stubble * (0.95 + 0.10 * rows) * (0.97 + 0.06 * passes * g_fade(COMBINE_M, px))
 				* (1.0 + (g_noise(wp / 7.0) - 0.5) * 0.10);
+			// Under snow, the cut stalks still stand up through it in their rows: thin tan
+			// lines, broken, and more of them where the wind's scoured the snow thinner (a
+			// beige cast to the field from afar).
+			if (ground_snow > 0.0) {
+				float stalks = g_rows(across, ROW_M, 2, px);
+				float broken = mix(0.5, g_noise(vec2(along / 0.8, floor(across / ROW_M + 0.5) * 3.1)), g_fine(0.8, px));
+				float scoured = smoothstep(0.2, 0.8, g_noise(wp / 31.0 + 3.7));
+				crop = mix(crop, STALKS, min(ground_snow * stalks * mix(0.2, 0.95, scoured) * (0.4 + 0.6 * broken), 0.8));
+			}
 		} else {
 			crop = corn * (1.0 + (g_noise(wp / 13.0) - 0.5) * 0.10) * (0.96 + 0.08 * g_rows(across, ROW_M, 1, px));
 		}

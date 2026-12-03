@@ -28,6 +28,9 @@ func test_presets_set_everything_and_the_rest_can_change() -> void:
 	check(s.radio_volume == 0.0 and s.describe("radio_volume") == "0%", "down to 0, no further")
 	s.step("rumble", 1)
 	check(not s.rumble and s.describe("rumble") == "Off", "rumble switches off")
+	check(s.shake and s.describe("shake") == "On", "the camera shakes, to start with")
+	s.step("shake", 1)
+	check(not s.shake and s.describe("shake") == "Off", "and that switches off")
 	s.free()
 
 
@@ -37,12 +40,14 @@ func test_settings_are_saved_and_come_back() -> void:
 	s.set_preset("low", false)
 	s.step("effects_volume", -1)
 	s.step("fullscreen", 1)
+	s.step("shake", 1)
 	s.save()
 	var t = SettingsScript.new()
 	t.load_file(TEMP_SETTINGS)
 	check(t.preset == "low" and t.render_scale == s.render_scale and t.scenery == 0.5, "graphics come back")
 	check_near(t.effects_volume, 0.9, 0.001, "volumes come back")
 	check(t.fullscreen, "full screen comes back")
+	check(not t.shake, "camera shake off comes back")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEMP_SETTINGS))
 	t.load_file(TEMP_SETTINGS)
 	check(t.preset == "medium" and t.rumble, "no file: the defaults")
@@ -267,3 +272,21 @@ func test_brake_lights() -> void:
 	model.set_headlights(false)
 	check(not model._halos.visible, "and not by day")
 	model.free()
+
+
+func test_the_records_headers_line_up() -> void:
+	var menus := Menus.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(menus)
+	menus.setup("")
+	var grid := menus._records_table()
+	menus.add_child(grid)
+	grid.size = grid.get_combined_minimum_size()
+	grid.notification(Container.NOTIFICATION_SORT_CHILDREN)
+	var headers: Array = grid.get_children().slice(1, Condition.IDS.size() + 1)
+	check(headers.any(func(l: Label): return l.text.contains("\n")) and headers.any(func(l: Label): return not l.text.contains("\n")),
+		"one-line and two-line headers")
+	var bottom: float = headers[0].position.y + headers[0].size.y
+	for l: Label in headers:
+		check(l.vertical_alignment == VERTICAL_ALIGNMENT_BOTTOM and is_equal_approx(l.position.y + l.size.y, bottom),
+			"%s sits on the same bottom line" % l.text.replace("\n", " "))
+	menus.free()

@@ -42,6 +42,9 @@ func test_best_time_is_kept_and_only_improved() -> void:
 func test_format_time() -> void:
 	check(RunTracker.format_time(0.0) == "0:00.0", "zero")
 	check(RunTracker.format_time(754.36) == "12:34.4", "minutes and tenths")
+	check(RunTracker.format_time(419.97) == "7:00.0" and RunTracker.format_time(59.96) == "1:00.0",
+		"a time a hair under a minute rounds up to it, not to 60.0 seconds (%s)" % RunTracker.format_time(419.97))
+	check(RunTracker.format_time(5.04) == "0:05.0" and RunTracker.format_time(65.05) == "1:05.1", "seconds keep their leading zero")
 
 
 func test_the_title_screens_car_and_cars_put_down_up_the_road_save_nothing() -> void:

@@ -148,3 +148,17 @@ func test_the_creeks_have_muddy_banks() -> void:
 	var shader: String = preload("res://shaders/terrain.gdshader").code
 	check(shader.contains("bank = BANK_FAR - UV2.y") and shader.contains("if (bank < BANK_GRASS)"), "the terrain draws them")
 	check(is_equal_approx(TerrainTiles.BANK_FAR, 20.5) and shader.contains("BANK_FAR = 20.5"), "the shader and the data agree")
+
+
+func test_the_decks_have_expansion_joints() -> void:
+	for r: RouteData in [hw1, hw22]:
+		var joints := Bridges.joints(r)
+		check(joints.size() == r.decks.size() * 2, "two joints a deck (%d decks)" % r.decks.size())
+		for i in r.decks.size():
+			var b: Array = r.decks[i]
+			var into: float = joints[i * 2]
+			var out: float = joints[i * 2 + 1]
+			check(r.deck_at(into).is_empty() and not r.deck_at(into + r.spacing).is_empty(),
+				"the first joint's where the road turns to deck (%.1f, deck from %.1f)" % [into, float(b[0])])
+			check(r.deck_at(out).is_empty() and not r.deck_at(out - r.spacing).is_empty(),
+				"the second where it turns back (%.1f, deck to %.1f)" % [out, float(b[1])])

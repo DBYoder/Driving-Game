@@ -6,6 +6,8 @@
 // tilted whole triangles through the clumps. Looks like corn.gdshader's clumps from the side.
 shader_type spatial;
 render_mode unshaded, cull_disabled;
+#include "res://shaders/clouds.gdshaderinc"
+const float CORN_SUN = 0.6;  // of the corn's light that's the sun's (as corn.gdshader)
 
 uniform vec3 leaf : source_color = vec3(0.20, 0.40, 0.12);
 uniform vec3 tassel : source_color = vec3(0.62, 0.58, 0.36);
@@ -93,7 +95,7 @@ void fragment() {
 		float far = smoothstep(0.25, 0.9, px);
 		// Patches some meters across keep it looking like a crop, not paint, further out.
 		float patch = c_noise(xz / 7.0 + 11.0);
-		ALBEDO = mix(near_col, far_col, far) * (1.0 + (patch - 0.5) * 0.16) * light;
+		ALBEDO = mix(near_col, far_col, far) * (1.0 + (patch - 0.5) * 0.16) * light * (1.0 - CORN_SUN * clouds_at(world_pos.xz));
 	} else {
 		vec2 n = normalize(wall_normal);
 		bool show = kind < 1.5 ? corn_at(xz + n * 0.8)
@@ -109,6 +111,6 @@ void fragment() {
 			discard;
 		}
 		vec3 col = height01 > top - 0.035 ? tassel : leaf * (0.95 + 0.15 * sin(floor(x) * 1.9));
-		ALBEDO = col * mix(0.5, 1.05, clamp(height01, 0.0, 1.0)) * light;
+		ALBEDO = col * mix(0.5, 1.05, clamp(height01, 0.0, 1.0)) * light * (1.0 - CORN_SUN * clouds_at(world_pos.xz));
 	}
 }

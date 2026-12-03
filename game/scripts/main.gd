@@ -94,6 +94,7 @@ var environment: Environment
 var sky_material: ShaderMaterial  ## shaders/sky.gdshader
 var sun: DirectionalLight3D
 var props: PropField
+var livestock: Livestock
 var traffic: Traffic
 var cops: Cops
 var deer: Deer
@@ -234,6 +235,10 @@ func _ready() -> void:
 	add_child(props)
 	props.setup(route, fields, car, run.score)
 	props.smashed.connect(feel.on_smash)
+	livestock = Livestock.new()
+	livestock.still = _still
+	add_child(livestock)
+	livestock.setup(route, fields, car)
 	corn = CornField.new()
 	add_child(corn)
 	corn.setup(route, fields, car, run.score)
@@ -743,6 +748,7 @@ func _apply_light() -> void:
 	RenderingServer.global_shader_parameter_set("haze_color", Vector3(haze.r, haze.g, haze.b))
 	RenderingServer.global_shader_parameter_set("haze_range", Vector2(condition.fog_begin, condition.fog_end))
 	RenderingServer.global_shader_parameter_set("sky_sheen", condition.sky_sheen)
+	RenderingServer.global_shader_parameter_set("cloud_shadows", Vector2(condition.cloud_cover, condition.cloud_shadows))
 	RenderingServer.global_shader_parameter_set("ground_wet", condition.rain)
 	RenderingServer.global_shader_parameter_set("ground_snow", condition.snow)
 	if light.shadows:
@@ -795,6 +801,7 @@ func apply_condition(c: Condition) -> void:
 	cops.night = c.night > 0.5
 	deer.rate = c.deer_rate
 	deer.set_coat(c.deer_coat)
+	livestock.apply_condition(c)
 	deer.reset(_seed)
 	run.condition = c
 	run.car_changed()
@@ -844,6 +851,7 @@ func _spawn(station: float) -> void:
 	scenery.warm_up(route.position_at(station))
 	car.place_at(station)
 	props.refresh()
+	livestock.refresh()
 	corn.warm_up()
 	if camera.car:
 		camera.snap()

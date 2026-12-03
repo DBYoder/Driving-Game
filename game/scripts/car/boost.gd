@@ -1,7 +1,8 @@
 class_name Boost
 extends RefCounted
 ## The boost meter. Near misses fill it: an oncoming car whistling past your mirror, or
-## squeezing past something in your lane with almost no room. Hold the boost button to
+## squeezing past something in your lane with almost no room; and, slowly, riding in a
+## truck's draft (Traffic.DRAFTS). Hold the boost button to
 ## burn it: a hard shove forward and a higher top speed, more than any deputy's cruiser
 ## can match. Two full burns lose a deputy in any of the cars.
 
@@ -23,10 +24,11 @@ func reset() -> void:
 	active = false
 
 
-func fill(amount: float) -> void:
+## Top it up; `quietly`, a trickle (a truck's draft), with no `filled` for the HUD to flash.
+func fill(amount: float, quietly := false) -> void:
 	var before := meter
 	meter = minf(meter + amount, 1.0)
-	if meter > before:
+	if meter > before and not quietly:
 		filled.emit(meter - before)
 
 

@@ -27,6 +27,7 @@ var fog_end := 3000.0
 var cloud_cover := 0.32  ## share of the sky (sky.gdshader)
 var cloud_color := Color(1.0, 1.0, 1.0)  ## sunlit
 var cloud_shade := Color(0.70, 0.74, 0.80)  ## underneath
+var cloud_shadows := 0.7  ## of the sun's light a cloud's shadow keeps off the land (0: none: overcast, night)
 var stars := 0.0
 ## The sun's shadows (the Shadows setting): how dark (0: none, as at night), and how much
 ## of the sun's and the sky's light to use with them. The renderer draws a light that
@@ -79,7 +80,7 @@ var lightning := false
 # Traffic and deer
 var deer_rate := 1.0
 var deer_coat := Deer.SUMMER_COAT  ## gray-brown from the fall on
-var same_direction := {"buggy": 0.0, "tractor": 0.3, "car": 0.7}  ## mix after the buggies
+var same_direction := {"buggy": 0.0, "tractor": 0.3, "semi": 0.12, "car": 0.58}  ## mix after the buggies
 var oncoming := {"semi": 0.2, "pickup": 0.3, "car": 0.5}
 
 
@@ -105,6 +106,7 @@ static func preset(condition_id: String) -> Condition:
 			c.fog_begin = 350.0
 			c.fog_end = 2600.0
 			c.cloud_cover = 0.3
+			c.cloud_shadows = 0.6  # (the low sun: softer)
 			c.cloud_color = Color(1.0, 0.72, 0.52)
 			c.cloud_shade = Color(0.50, 0.42, 0.50)
 			c.corn_leaf = Color(0.52, 0.42, 0.24)
@@ -139,6 +141,7 @@ static func preset(condition_id: String) -> Condition:
 			c.fog_begin = 250.0
 			c.fog_end = 2400.0
 			c.cloud_cover = 0.22
+			c.cloud_shadows = 0.0  # (no sun to cast them)
 			c.cloud_color = Color(0.13, 0.15, 0.21)
 			c.cloud_shade = Color(0.04, 0.05, 0.08)
 			c.stars = 1.0
@@ -163,10 +166,20 @@ static func preset(condition_id: String) -> Condition:
 			c.fog_begin = 120.0
 			c.fog_end = 1500.0
 			c.cloud_cover = 0.95
+			c.cloud_shadows = 0.0  # (overcast: the light comes from all over)
 			c.cloud_color = Color(0.40, 0.43, 0.46)
 			c.cloud_shade = Color(0.20, 0.22, 0.24)
 			c.corn_leaf = Color(0.16, 0.33, 0.12)
 			c.corn_ground = Color(0.26, 0.36, 0.16)
+			# Under the overcast the land's darker and duller than a sunny day's, the grass and
+			# the leaves a deep wet green, not lime; the hay and the gravel darker for the rain.
+			c.soybeans = Color(0.21, 0.33, 0.13)
+			c.hay = Color(0.42, 0.43, 0.25)
+			c.pasture = Color(0.24, 0.34, 0.16)
+			c.verge = Color(0.25, 0.35, 0.17)
+			c.road_verge = Color(0.24, 0.33, 0.16)
+			c.leaf = Color(0.19, 0.32, 0.14)
+			c.gravel = Color(0.42, 0.39, 0.33)
 			c.asphalt = Color(0.10, 0.10, 0.11)
 			c.grip = 0.72
 			c.wind_gusts = 260.0
@@ -191,6 +204,7 @@ static func preset(condition_id: String) -> Condition:
 			c.fog_begin = 60.0
 			c.fog_end = 900.0
 			c.cloud_cover = 0.8
+			c.cloud_shadows = 0.0  # (overcast)
 			c.cloud_color = Color(0.88, 0.90, 0.93)
 			c.cloud_shade = Color(0.64, 0.67, 0.72)
 			c.corn_ground = Color(0.86, 0.87, 0.88)
@@ -198,7 +212,7 @@ static func preset(condition_id: String) -> Condition:
 			c.hay = Color(0.84, 0.85, 0.85)
 			c.pasture = Color(0.87, 0.88, 0.89)
 			c.verge = Color(0.90, 0.91, 0.92)
-			c.stubble = Color(0.80, 0.80, 0.78)
+			c.stubble = Color(0.86, 0.87, 0.88)  # (snow: the stalks through it are terrain.gdshader's)
 			c.harvested = 1.0
 			c.deer_coat = Deer.WINTER_COAT
 			c.road_verge = Color(0.88, 0.89, 0.91)
@@ -210,7 +224,7 @@ static func preset(condition_id: String) -> Condition:
 			c.grip = 0.82
 			c.ice_grip = 0.3
 			c.snowfall = 1.0
-			c.same_direction = {"buggy": 0.0, "snowplow": 0.12, "tractor": 0.05, "car": 0.83}
+			c.same_direction = {"buggy": 0.0, "snowplow": 0.12, "tractor": 0.05, "semi": 0.1, "car": 0.73}
 			c.oncoming = {"snowplow": 0.08, "semi": 0.17, "pickup": 0.35, "car": 0.4}
 	var grade: Array = GRADES.get(condition_id, [1.0, 1.0, 1.0])
 	c.saturation = grade[0]

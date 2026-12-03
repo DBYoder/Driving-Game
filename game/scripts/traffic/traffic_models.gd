@@ -39,19 +39,32 @@ const LAMPS := {
 	"pickup": [Vector3(0.68, 0.8, -2.775), Vector3(0.86, 0.98, 2.775)],  # (the bed's corners)
 	"semi": [Vector3(1.0, 1.13, SEMI_FRONT - 0.03), Vector3(1.05, 1.05, SEMI_BACK + 0.03)],
 	"grain_truck": [Vector3(1.0, 1.13, GRAIN_FRONT - 0.03), Vector3(1.0, 1.15, GRAIN_BACK + 0.03)],
-	"tractor": [Vector3(0.35, 1.5, -4.63), Vector3(0.95, 0.9, 4.63)],  # (the hood; the wagon's bed)
+	"tractor": [Vector3(0.24, 1.5, -4.63), Vector3(0.95, 0.9, 4.63)],  # (the nose; the bar under the wagon's bed)
 	"combine": [Vector3(0.7, 4.1, -2.43), Vector3(1.2, 1.4, 3.43)],  # (high on the cab; the body)
-	"snowplow": [Vector3(0.9, 1.4, -4.88), Vector3(1.05, 1.4, 4.43)],  # (over the blade; the box)
+	"snowplow": [Vector3(0.9, 2.2, -4.355), Vector3(1.05, 1.4, 4.43)],  # (the plow lights over the blade; the tailgate)
 }
 const SEDAN_HALF := 0.9  ## a sedan's body, each side of its middle
 const SEDAN_WHEELS := [-1.4, 1.42]
 const PICKUP_HALF := 1.0
 const PICKUP_WHEELS := [-1.75, 1.6]
 const BUGGY_LEGS := [-2.3, -1.3]  ## the horse's fore and hind legs (z)
+const TRACTOR_FRONT := -4.6  ## (Traffic.KINDS: 9.2 m long, centered)
+const COMBINE_FRONT := -5.55  ## the corn head's snouts (Traffic.KINDS: 10.5 m long, 0.3 m forward)...
+const COMBINE_CAB := -2.4  ## ...the cab's front...
+const COMBINE_BACK := 4.95  ## ...and the straw spreader
+const PLOW_FRONT := -4.65  ## the plow truck's bumper (Traffic.KINDS: 10.6 m long, 0.5 m forward)...
+const PLOW_BACK := 4.4  ## ...and its tailgate
 const BUGGY_HIP := 1.0  ## the horse's legs swing from this high (buggy.gdshader: HIP)...
 const BUGGY_WHEEL := 0.6  ## ...and the buggy's wheels are this big, their axles this high (WHEEL)
 ## The amber beacon on the roof of the slow ones.
-const BEACONS := {"tractor": Vector3(0, 3.175, -2.2), "combine": Vector3(0, 4.425, -1.6), "snowplow": Vector3(0, 3.275, -2.6)}
+## The third brake light, high in the middle (on cars and light trucks since '86): on the
+## sedan's deck lid, up the back of the pickup's cab.
+const HIGH_STOP := {"car": Vector3(0, 0.88, 2.15), "pickup": Vector3(0, 1.78, -0.186)}
+const NO_BRAKE_LIGHTS := ["buggy", "tractor", "combine"]
+const SPRAY_SLICES := 5
+const SPRAY_LENGTH := 9.0  ## m behind the back at 25 m/s (Traffic stretches it with the speed)
+const BRAKE := Color(1.0, 0.1, 0.06)
+const BEACONS := {"tractor": Vector3(0, 3.175, -2.2), "combine": Vector3(0, 4.425, -1.6), "snowplow": Vector3(0, 3.075, -1.55)}
 
 
 static func build(kind: String, rng: RandomNumberGenerator) -> ArrayMesh:
@@ -99,11 +112,7 @@ static func set_travel(mesh: Mesh, meters: float) -> void:
 static func lamps(kind: String, spec: Dictionary) -> MeshInstance3D:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var l: float = spec.length
-	var w: float = spec.width
-	var c: float = spec.center
-	var front := -l / 2.0 + c
-	var back := l / 2.0 + c
+	var back: float = spec.length / 2.0 + spec.center
 	var white := Color(1.0, 0.97, 0.85)
 	var red := Color(0.95, 0.08, 0.05)
 	var amber := Color(1.0, 0.65, 0.15)
@@ -120,8 +129,7 @@ static func lamps(kind: String, spec: Dictionary) -> MeshInstance3D:
 				halos.append(at + Vector3(0, 0, 0.1))
 				halo_colors.append(Glow.TAIL * 0.6)
 		_:
-			var y := 0.7 if kind == "car" else 1.0
-			var right: Array = LAMPS.get(kind, [Vector3(w / 2.0 - 0.3, y, front - 0.03), Vector3(w / 2.0 - 0.25, y, back + 0.03)])
+			var right := _lamp_spots(kind, spec)
 			for side: float in [-1.0, 1.0]:
 				var mirror := Vector3(side, 1.0, 1.0)
 				var head: Vector3 = right[0] * mirror
@@ -155,6 +163,108 @@ static func lamps(kind: String, spec: Dictionary) -> MeshInstance3D:
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.add_child(Glow.colored(halos, halo_colors, 0.45))
 	return node
+
+
+## The right-hand head and tail lamps' places (LAMPS, or the corners of the footprint).
+static func _lamp_spots(kind: String, spec: Dictionary) -> Array:
+	var y := 0.7 if kind == "car" else 1.0
+	var half: float = spec.width / 2.0
+	var front: float = -spec.length / 2.0 + spec.center
+	var back: float = spec.length / 2.0 + spec.center
+	return LAMPS.get(kind, [Vector3(half - 0.3, y, front - 0.03), Vector3(half - 0.25, y, back + 0.03)])
+
+
+static var _brake_meshes := {}
+
+
+## Brake lights, day or night: the tail lamps lit bright (over the night's dimmer ones) and
+## a high stop lamp; hidden until Traffic shows them as it slows. null for a kind with none.
+static func brake_lamps(kind: String, spec: Dictionary) -> MeshInstance3D:
+	if kind in NO_BRAKE_LIGHTS:
+		return null
+	if not _brake_meshes.has(kind):
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var tail: Vector3 = _lamp_spots(kind, spec)[1]
+		var halos := PackedVector3Array()
+		for side: float in [-1.0, 1.0]:
+			var at := tail * Vector3(side, 1.0, 1.0)
+			MeshKit.box(st, Vector3(0.25, 0.17, 0.06), at, BRAKE)
+			halos.append(at + Vector3(0, 0, 0.1))
+		if HIGH_STOP.has(kind):
+			MeshKit.box(st, Vector3(0.36, 0.05, 0.05), HIGH_STOP[kind], BRAKE)
+			halos.append(HIGH_STOP[kind] + Vector3(0, 0, 0.1))
+		var mesh := st.commit()
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.vertex_color_use_as_albedo = true
+		mesh.surface_set_material(0, m)
+		_brake_meshes[kind] = [mesh, halos]
+	var node := MeshInstance3D.new()
+	node.mesh = _brake_meshes[kind][0]
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var halos: PackedVector3Array = _brake_meshes[kind][1]
+	var colors := PackedColorArray()
+	colors.resize(halos.size())
+	colors.fill(Glow.TAIL)
+	node.add_child(Glow.colored(halos, colors, 0.6))
+	node.visible = false
+	return node
+
+
+static var _spray_meshes := {}
+static var spray_material: ShaderMaterial  ## shared by every vehicle's spray (tinted by Traffic per condition)
+
+
+## The spray off a wet road behind a vehicle (shaders/spray.gdshader): slices of mist across
+## its back, from the tires back SPRAY_LENGTH m, rising and spreading as they go, and one
+## down each side so it shows from beside it too. Its origin is the vehicle's back, so
+## Traffic stretches it back with the speed (scale.z). Hidden until then.
+static func spray(kind: String, spec: Dictionary) -> MeshInstance3D:
+	if not _spray_meshes.has(kind):
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var half: float = spec.width / 2.0
+		for i in SPRAY_SLICES:
+			var f := float(i) / (SPRAY_SLICES - 1)  # 0 at the tires, 1 at the end
+			var z := -1.2 + f * (SPRAY_LENGTH + 1.2)
+			var w := half + 0.2 + f * 1.4
+			var h := 0.9 + f * 1.8
+			_spray_quad(st, Vector3(-w, 0.05, z), Vector3(w, 0.05, z), h, f)
+		for side: float in [-1.0, 1.0]:
+			_spray_quad(st, Vector3(side * (half + 0.1), 0.05, -1.2), Vector3(side * (half + 1.4), 0.05, SPRAY_LENGTH), 1.6, 0.35)
+		_spray_meshes[kind] = st.commit()
+	var pivot := MeshInstance3D.new()
+	pivot.mesh = _spray_meshes[kind]
+	pivot.material_override = _spray_material()
+	pivot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	pivot.position = Vector3(0, 0, float(spec.length) / 2.0 + float(spec.center))
+	pivot.visible = false
+	return pivot
+
+
+## The spray's color (the rain's haze) and how thick it is at its thickest.
+static func set_spray_look(tint: Color, strength: float) -> void:
+	_spray_material().set_shader_parameter("tint", tint)
+	_spray_material().set_shader_parameter("strength", strength)
+
+
+static func _spray_material() -> ShaderMaterial:
+	if spray_material == null:
+		spray_material = ShaderMaterial.new()
+		spray_material.shader = preload("res://shaders/spray.gdshader")
+	return spray_material
+
+
+## One upright slice of spray from `a` to `b` (on the road), `height` tall, `back` (0..1) of
+## the way along the plume.
+static func _spray_quad(st: SurfaceTool, a: Vector3, b: Vector3, height: float, back: float) -> void:
+	var up := Vector3.UP * height
+	var color := Color(back, 0, 0)
+	for v: Array in [[a, Vector2(0, 0)], [b, Vector2(1, 0)], [b + up, Vector2(1, 1)], [a, Vector2(0, 0)], [b + up, Vector2(1, 1)], [a + up, Vector2(0, 1)]]:
+		st.set_color(color)
+		st.set_uv(v[1])
+		st.add_vertex(v[0])
 
 
 static func _wheels(st: SurfaceTool, half_track: float, zs: Array, radius: float, width := 0.22,
@@ -563,21 +673,70 @@ static func _spoked_wheels(st: SurfaceTool, half_track: float, zs: Array) -> voi
 	st.set_uv(Vector2.ZERO)
 
 
+## A combine on the road with its corn head on (wider than the lane): the head's snouts, the
+## feeder house up to a lofted body, the flared grain tank on top with the unloading auger
+## folded along it, a glass cab out front with its ladder, the radiator screen and the
+## straw spreader behind, lugged drive tires.
 static func _combine(st: SurfaceTool, rng: RandomNumberGenerator) -> void:
-	# A combine on the road: the header out front is wider than the lane.
 	var body := Color(0.13, 0.42, 0.14) if rng.randf() < 0.6 else Color(0.62, 0.08, 0.06)
+	var trim := body.darkened(0.4)
 	var yellow := Color(0.85, 0.72, 0.12)
-	MeshKit.box(st, Vector3(4.2, 1.0, 1.6), Vector3(0, 1.0, -4.3), yellow)  # header
-	MeshKit.box(st, Vector3(1.2, 0.8, 1.6), Vector3(0, 1.3, -3.0), body)  # feeder
-	MeshKit.box(st, Vector3(3.0, 2.2, 5.6), Vector3(0, 2.1, 0.6), body)  # body
-	MeshKit.box(st, Vector3(1.9, 1.3, 1.6), Vector3(0, 3.6, -1.6), GLASS)  # cab
-	MeshKit.box(st, Vector3(2.0, 0.1, 1.7), Vector3(0, 4.3, -1.6), Color(0.9, 0.9, 0.88))
-	MeshKit.box(st, Vector3(2.8, 1.0, 2.4), Vector3(0, 3.7, 1.2), body)  # grain tank
-	MeshKit.cylinder(st, 0.18, 4.0, Vector3(-1.8, 3.8, 1.6), body, body, 6, Vector3(1, 0, -0.3).normalized())  # auger
-	MeshKit.cylinder(st, 0.9, 0.6, Vector3(-1.45, 0.9, -1.4), TIRE, yellow, 10)
-	MeshKit.cylinder(st, 0.9, 0.6, Vector3(1.45, 0.9, -1.4), TIRE, yellow, 10)
-	MeshKit.cylinder(st, 0.55, 0.4, Vector3(-1.3, 0.55, 2.8), TIRE, yellow, 8)
-	MeshKit.cylinder(st, 0.55, 0.4, Vector3(1.3, 0.55, 2.8), TIRE, yellow, 8)
+	var white := Color(0.9, 0.9, 0.88)
+	# The corn head: a trough across, eight snouts pointing ahead and down.
+	var head := COMBINE_FRONT + 0.85
+	MeshKit.box(st, Vector3(4.2, 0.6, 0.6), Vector3(0, 1.05, head + 0.3), body)
+	MeshKit.box(st, Vector3(4.1, 0.12, 0.62), Vector3(0, 1.41, head + 0.3), trim)
+	for i in 8:
+		var x := -1.84 + i * 0.526
+		var tip := Vector3(x, 0.55, COMBINE_FRONT)
+		var w := 0.22
+		var b0 := Vector3(x - w, 0.78, head)
+		var b1 := Vector3(x + w, 0.78, head)
+		var t0 := Vector3(x, 1.3, head)
+		MeshKit.tri(st, b0, t0, tip, Vector3(-1, 0.4, -0.3), yellow if i % 2 == 0 else body)
+		MeshKit.tri(st, t0, b1, tip, Vector3(1, 0.4, -0.3), yellow if i % 2 == 0 else body)
+		MeshKit.tri(st, b0, b1, tip, Vector3(0, -1, -0.2), DARK)
+	# The feeder house up to the body, the body, the grain tank.
+	_slab(st, 0.65, head + 0.55, -2.25, 0.85, 1.45, 2.35, body)
+	MeshKit.loft(st, [
+		[-2.3, MeshKit.rounded(1.3, 0.95, 2.9, 0.12)],
+		[-1.6, MeshKit.rounded(1.42, 0.8, 3.0, 0.15)],
+		[3.1, MeshKit.rounded(1.42, 0.8, 3.0, 0.15)],
+		[3.4, MeshKit.rounded(1.3, 0.95, 2.8, 0.12)],
+	], [DARK, trim, body, body, body], [body, body])
+	var tank := PackedVector2Array([Vector2(0, 3.0), Vector2(1.3, 3.0), Vector2(1.62, 3.72), Vector2(1.66, 3.92), Vector2(1.5, 3.96), Vector2(0, 3.96)])
+	MeshKit.loft(st, [[-0.4, tank], [2.7, tank]], [body, body, body, trim, trim], [body, body])
+	# The cab: glass on posts, a white roof over it with the beacon.
+	var cab := Vector2(COMBINE_CAB, -0.85)
+	MeshKit.box(st, Vector3(1.9, 1.35, cab.y - cab.x), Vector3(0, 3.6, (cab.x + cab.y) / 2.0), GLASS)
+	for x: float in [-0.97, 0.97]:
+		for z: float in [cab.x + 0.03, cab.y - 0.03]:
+			MeshKit.box(st, Vector3(0.06, 1.4, 0.06), Vector3(x, 3.6, z), trim)
+	MeshKit.box(st, Vector3(2.1, 0.1, cab.y - cab.x + 0.3), Vector3(0, 4.3, (cab.x + cab.y) / 2.0), white)
+	# The ladder down the left from the cab's door, its rails and rungs.
+	for z: float in [-1.35, -0.95]:
+		var top := Vector3(-1.45, 2.9, z)
+		var foot := Vector3(-1.62, 0.35, z - 0.25)
+		MeshKit.cylinder(st, 0.03, top.distance_to(foot), (top + foot) / 2.0, DARK, DARK, 4, foot - top)
+	for k in 6:
+		var y := 0.6 + k * 0.42
+		var t := (2.9 - y) / 2.55
+		MeshKit.box(st, Vector3(0.04, 0.04, 0.42), Vector3(-1.45 - 0.17 * t, y, -1.15 - 0.25 * t), DARK)
+	# The unloading auger, folded along the tank's left side and down to its rest by the cab.
+	var a := Vector3(-1.55, 3.75, 2.5)
+	var b := Vector3(-1.75, 3.2, -0.6)
+	MeshKit.cylinder(st, 0.17, a.distance_to(b), (a + b) / 2.0, body, trim, 8, b - a)
+	MeshKit.box(st, Vector3(0.1, 0.9, 0.1), Vector3(-1.6, 2.75, -0.55), trim)  # (its rest)
+	# The engine at the back: the radiator's round screen, the stack; the straw spreader.
+	MeshKit.cylinder(st, 0.55, 0.05, Vector3(-1.44, 2.3, 2.3), DARK, Color(0.18, 0.18, 0.19), 12)
+	MeshKit.cylinder(st, 0.08, 0.8, Vector3(0.6, 4.3, 2.9), DARK, DARK, 6, Vector3.UP)
+	MeshKit.box(st, Vector3(1.8, 0.45, COMBINE_BACK - 3.4), Vector3(0, 1.0, (3.4 + COMBINE_BACK) / 2.0), DARK)
+	for x: float in [-0.45, 0.45]:
+		MeshKit.cylinder(st, 0.38, 0.06, Vector3(x, 0.74, COMBINE_BACK - 0.45), trim, trim, 10, Vector3.UP)
+	for side: float in [-1.0, 1.0]:
+		_farm_wheel(st, side * 1.78, -1.4, 0.92, 0.62, yellow, 15)
+		_fender(st, side * 1.78, -1.4, 0.92, 0.7, body)
+		_farm_wheel(st, side * 1.62, 2.8, 0.55, 0.38, yellow, 9)
 
 
 ## A straight truck: the semi's nose and day cab, a ribbed grain box on a hoist, its
@@ -626,34 +785,171 @@ static func _grain_truck(st: SurfaceTool, paint: Color) -> void:
 	_wheels(st, 0.95, [b1 - 2.2, b1 - 0.95], 0.5, 0.55)
 
 
+## A county plow truck: the semi's nose and day cab in orange, a curved plow blade angled
+## across on its push frame (the plow lights raised over it), a ribbed dump box of salt
+## with a shield over the cab, the spreader's spinner under the tailgate, a wing plow down
+## the right side, a tandem.
 static func _snowplow(st: SurfaceTool) -> void:
-	# A county plow truck: orange, angled blade in front, wing plow on the right.
 	var orange := Color(0.95, 0.45, 0.06)
+	var rib := orange.darkened(0.3)
 	var steel := Color(0.35, 0.36, 0.38)
-	MeshKit.box(st, Vector3(2.5, 1.5, 2.4), Vector3(0, 1.6, -2.8), orange)  # cab
-	MeshKit.box(st, Vector3(2.4, 0.9, 1.7), Vector3(0, 2.75, -2.6), GLASS)
-	MeshKit.box(st, Vector3(2.5, 0.9, 1.3), Vector3(0, 1.1, -4.2), orange)  # hood
-	MeshKit.box(st, Vector3(2.6, 1.6, 5.0), Vector3(0, 2.0, 1.9), orange)  # dump box (salt)
-	MeshKit.box(st, Vector3(3.4, 1.1, 0.2), Vector3(0, 0.75, -5.1), steel, 0.35)  # blade
-	MeshKit.box(st, Vector3(0.15, 0.7, 3.0), Vector3(1.6, 0.6, -0.5), steel)  # wing
-	_wheels(st, 1.0, [-3.6, 1.0, 2.6], 0.5, 0.35)
+	var front := PLOW_FRONT
+	_truck_front(st, orange, front)
+	var cab_back := front + TRUCK_NOSE + TRUCK_CAB
+	var b0 := cab_back + 0.3
+	var b1 := PLOW_BACK
+	var floor_y := 1.25
+	var top := 2.65
+	var half := 1.25
+	MeshKit.box(st, Vector3(0.9, 0.28, b1 - 0.4 - front - 0.25), Vector3(0, 0.8, (front + 0.25 + b1 - 0.4) / 2.0), DARK)  # frame
+	MeshKit.box(st, Vector3(1.0, 0.3, b1 - b0 - 0.22), Vector3(0, 1.1, (b0 + 0.1 + b1 - 0.12) / 2.0), DARK)
+	# The dump box: ribbed sides, the front wall with its shield out over the cab, the tailgate.
+	var ribs := []
+	var n := 8
+	var bay := (b1 - b0 - (n + 1) * 0.07) / n
+	for i in n:
+		ribs.append_array([[0.07, rib], [bay, orange]])
+	ribs.append([0.07, rib])
+	for side: float in [-1.0, 1.0]:
+		_strip(st, Vector3(side * half, floor_y, b0), Vector3.BACK, Vector3(0, top - floor_y, 0), Vector3(side, 0, 0), ribs)
+	MeshKit.quad(st, Vector3(-half, floor_y, b0), Vector3(half, floor_y, b0), Vector3(half, top, b0), Vector3(-half, top, b0), Vector3.FORWARD, orange)
+	MeshKit.quad(st, Vector3(-half, floor_y, b0), Vector3(half, floor_y, b0), Vector3(half, floor_y, b1), Vector3(-half, floor_y, b1), Vector3.DOWN, DARK)
+	MeshKit.quad(st, Vector3(-half, top, b0), Vector3(half, top, b0), Vector3(half, top, b1), Vector3(-half, top, b1), Vector3.UP, Color(0.78, 0.78, 0.76))  # (salt)
+	MeshKit.quad(st, Vector3(-half, floor_y, b1), Vector3(half, floor_y, b1), Vector3(half, top, b1), Vector3(-half, top, b1), Vector3.BACK, orange)
+	MeshKit.box(st, Vector3(half * 2.0, 0.08, 0.9), Vector3(0, CAB_ROOF + 0.22, b0 - 0.4), rib)  # the cab shield
+	MeshKit.box(st, Vector3(half * 2.0 - 0.2, 0.3, 0.08), Vector3(0, top + 0.15, b0 + 0.04), rib)
+	# The spreader under the tailgate: its chute and the spinner.
+	MeshKit.box(st, Vector3(0.6, 0.5, 0.35), Vector3(0, 0.95, b1 + 0.18), DARK)
+	MeshKit.cylinder(st, 0.32, 0.05, Vector3(0, 0.62, b1 + 0.3), steel, steel, 10, Vector3.UP)
+	for side: float in [-1.0, 1.0]:
+		MeshKit.box(st, Vector3(0.22, 0.12, 0.02), Vector3(side * 1.05, 1.4, b1 + 0.006), RED_LENS)
+	# The plow: a curved moldboard angled across, its cutting edge, the push frame and the ram.
+	var basis := Basis(Vector3.UP, 0.3)
+	var center := Vector3(0, 0, front - 0.85)
+	var curve := [Vector2(0.0, 0.05), Vector2(-0.08, 0.2), Vector2(-0.14, 0.5), Vector2(-0.13, 0.8), Vector2(-0.04, 1.05), Vector2(0.1, 1.2)]
+	for i in curve.size() - 1:
+		var p0: Vector2 = curve[i]
+		var p1: Vector2 = curve[i + 1]
+		var corners: Array[Vector3] = []
+		for c: Array in [[-1.7, p0], [1.7, p0], [1.7, p1], [-1.7, p1]]:
+			var q: Vector2 = c[1]
+			corners.append(center + basis * Vector3(float(c[0]), q.y, -q.x))
+		MeshKit.quad(st, corners[0], corners[1], corners[2], corners[3], basis * Vector3(0, 0.2, -1), DARK if i == 0 else orange)
+		MeshKit.quad(st, corners[0], corners[1], corners[2], corners[3], basis * Vector3(0, -0.2, 1), steel)
+	for x: float in [-0.55, 0.55]:
+		var at := center + basis * Vector3(x, 0.55, 0.2)
+		var to := Vector3(x * 0.9, 0.62, front + 0.05)
+		MeshKit.cylinder(st, 0.07, at.distance_to(to), (at + to) / 2.0, DARK, DARK, 4, to - at)
+	var ram_a := center + basis * Vector3(0, 0.95, 0.12)
+	var ram_b := Vector3(0, 1.05, front + 0.05)
+	MeshKit.cylinder(st, 0.06, ram_a.distance_to(ram_b), (ram_a + ram_b) / 2.0, CHROME, CHROME, 6, ram_b - ram_a)
+	# The plow lights, raised on posts at the hood's front corners to shine over the blade.
+	for side: float in [-1.0, 1.0]:
+		MeshKit.box(st, Vector3(0.05, 0.3, 0.05), Vector3(side * 0.9, 1.95, front + 0.45), DARK)
+		MeshKit.box(st, Vector3(0.3, 0.2, 0.15), Vector3(side * 0.9, 2.2, front + 0.4), DARK)
+		MeshKit.box(st, Vector3(0.24, 0.12, 0.02), Vector3(side * 0.9, 2.2, front + 0.32), Color(0.92, 0.9, 0.82))
+	# The wing plow down the right side, out from the frame on two arms.
+	var w0 := Vector3(1.75, 0.3, -2.0)
+	var w1 := Vector3(1.95, 0.3, 1.4)
+	var up := Vector3(-0.1, 0.75, 0)
+	MeshKit.quad(st, w0, w1, w1 + up, w0 + up, Vector3(1, 0.1, 0), orange)
+	MeshKit.quad(st, w0, w1, w1 + up, w0 + up, Vector3(-1, -0.1, 0), steel)
+	for z: float in [-1.4, 0.8]:
+		MeshKit.box(st, Vector3(1.2, 0.1, 0.1), Vector3(1.2, 0.75, z), DARK)
+	_wheels(st, 1.0, [front + 1.1], 0.5, 0.35)
+	_wheels(st, 0.95, [b1 - 1.7, b1 - 0.6], 0.5, 0.55)
 
 
+## A row-crop tractor (green, yellow wheels) pulling a hay rack of small square bales: a hood
+## lofted narrow to its grille with the weights under its nose, a glass cab on four posts
+## under a roof with its beacon, curved fenders over the big lugged back tires, an exhaust
+## stack; the wagon's rack, tongue and running gear, the bales stacked crossways on top.
 static func _tractor(st: SurfaceTool) -> void:
-	# Tractor in front (-Z) pulling a wagon of small square bales.
 	var green := Color(0.13, 0.42, 0.14)
-	MeshKit.box(st, Vector3(1.0, 1.0, 2.0), Vector3(0, 1.3, -3.6), green)  # hood
-	MeshKit.box(st, Vector3(1.6, 1.4, 1.5), Vector3(0, 2.3, -2.2), GLASS)  # cab
-	MeshKit.box(st, Vector3(1.65, 0.1, 1.55), Vector3(0, 3.05, -2.2), green)
-	MeshKit.cylinder(st, 0.85, 0.5, Vector3(-0.95, 0.85, -2.1), TIRE, Color(0.85, 0.75, 0.1), 10)
-	MeshKit.cylinder(st, 0.85, 0.5, Vector3(0.95, 0.85, -2.1), TIRE, Color(0.85, 0.75, 0.1), 10)
-	MeshKit.cylinder(st, 0.45, 0.3, Vector3(-0.75, 0.45, -4.2), TIRE, Color(0.85, 0.75, 0.1), 8)
-	MeshKit.cylinder(st, 0.45, 0.3, Vector3(0.75, 0.45, -4.2), TIRE, Color(0.85, 0.75, 0.1), 8)
-	MeshKit.box(st, Vector3(0.1, 0.1, 1.2), Vector3(0, 0.6, -0.8), Color(0.2, 0.2, 0.2))  # hitch
-	MeshKit.box(st, Vector3(2.3, 0.2, 4.8), Vector3(0, 0.9, 2.2), Color(0.45, 0.33, 0.2))  # wagon bed
+	var yellow := Color(0.9, 0.74, 0.1)
+	var front := TRACTOR_FRONT
+	MeshKit.loft(st, [
+		[front, MeshKit.rounded(0.40, 0.95, 1.62, 0.06)],
+		[front + 0.2, MeshKit.rounded(0.44, 0.92, 1.70, 0.08)],
+		[-2.95, MeshKit.rounded(0.46, 0.92, 1.80, 0.08)],
+	], [DARK, green, green, green, green], [green, green])
+	MeshKit.box(st, Vector3(0.5, 0.42, 0.02), Vector3(0, 1.2, front - 0.01), Color(0.06, 0.06, 0.07))  # the grille
+	for side: float in [-1.0, 1.0]:
+		MeshKit.box(st, Vector3(0.2, 0.12, 0.02), Vector3(side * 0.24, 1.5, front - 0.011), Color(0.92, 0.9, 0.82))
+	MeshKit.box(st, Vector3(0.9, 0.32, 0.3), Vector3(0, 0.75, front + 0.15), DARK)  # the weights
+	MeshKit.box(st, Vector3(0.6, 0.42, 1.5), Vector3(0, 0.74, -3.6), DARK)  # the engine, under the hood
+	MeshKit.box(st, Vector3(1.45, 0.12, 0.14), Vector3(0, 0.5, -3.9), DARK)  # the front axle
+	MeshKit.cylinder(st, 0.065, 0.9, Vector3(0.22, 2.2, -3.45), DARK, DARK, 6, Vector3.UP)  # the stack
+	# The cab: a platform and the fuel tank under it, four posts, glass all round, the roof.
+	var cab := Vector2(-2.95, -1.45)
+	MeshKit.box(st, Vector3(1.3, 0.5, cab.y - cab.x), Vector3(0, 1.3, (cab.x + cab.y) / 2.0), green)
+	for x: float in [-0.74, 0.74]:
+		for z: float in [cab.x + 0.04, cab.y - 0.04]:
+			MeshKit.box(st, Vector3(0.07, 1.45, 0.07), Vector3(x, 2.28, z), DARK)
+	MeshKit.box(st, Vector3(1.42, 1.4, cab.y - cab.x - 0.06), Vector3(0, 2.25, (cab.x + cab.y) / 2.0), GLASS)
+	MeshKit.box(st, Vector3(1.75, 0.12, 1.75), Vector3(0, 3.04, -2.2), Color(0.88, 0.88, 0.85))
+	# The back wheels under their fenders, the front ones.
+	for side: float in [-1.0, 1.0]:
+		_farm_wheel(st, side * 0.98, -2.1, 0.85, 0.5, yellow, 14)
+		_fender(st, side * 0.98, -2.1, 0.85, 0.58, green)
+		_farm_wheel(st, side * 0.8, -3.9, 0.5, 0.3, yellow, 9)
+	# The hitch and the wagon: tongue, frame, a rack with a ladder at the front, the bales.
+	MeshKit.box(st, Vector3(0.16, 0.12, 0.7), Vector3(0, 0.62, -1.2), DARK)
+	var wood := Color(0.45, 0.33, 0.2)
+	var a := Vector3(0, 0.62, -0.9)
+	var b := Vector3(0, 0.8, 0.2)
+	MeshKit.cylinder(st, 0.05, a.distance_to(b), (a + b) / 2.0, DARK, DARK, 4, b - a)
+	MeshKit.box(st, Vector3(1.0, 0.16, 4.3), Vector3(0, 0.82, 2.35), DARK)
+	MeshKit.box(st, Vector3(2.3, 0.12, 4.6), Vector3(0, 0.96, 2.3), wood)
+	MeshKit.box(st, Vector3(2.3, 0.2, 0.06), Vector3(0, 0.9, 4.57), DARK)  # (the tail lamps' bar)
+	for x: float in [-1.1, 1.1]:
+		MeshKit.box(st, Vector3(0.08, 1.7, 0.08), Vector3(x, 1.87, 0.06), wood)
+		for z: float in [1.2, 2.4, 3.6]:
+			MeshKit.box(st, Vector3(0.06, 0.4, 0.06), Vector3(x, 1.22, z), wood)
+	for y: float in [1.45, 1.95, 2.45]:
+		MeshKit.box(st, Vector3(2.2, 0.08, 0.06), Vector3(0, y, 0.06), wood)
 	var straw := Color(0.82, 0.72, 0.42)
 	for row in 3:
-		for z in [0.6, 1.7, 2.8, 3.9]:
-			for x in [-0.6, 0.6]:
-				MeshKit.box(st, Vector3(1.1, 0.4, 1.0), Vector3(x, 1.2 + row * 0.42, z), straw.darkened(0.06 * ((row + int(z)) % 3)))
-	_wheels(st, 0.95, [0.6, 3.8], 0.4, 0.25)
+		var crossways := row % 2 == 1
+		for i in 4:
+			for j in 2:
+				if row == 2 and i == 3:
+					continue  # (the top row's short of the back)
+				var z := 0.75 + i * 1.05 + (0.25 if crossways else 0.0)
+				var size := Vector3(1.0, 0.4, 1.0) if crossways else Vector3(1.05, 0.4, 0.98)
+				MeshKit.box(st, size, Vector3(-0.55 + j * 1.1, 1.24 + row * 0.42, z), straw.darkened(0.05 * ((row + i + j) % 3)))
+	_wheels(st, 0.95, [0.8, 3.8], 0.4, 0.25)
+	var emblem := Vector3(0, 1.35, 4.62)  # (the wagon's slow-moving-vehicle triangle)
+	MeshKit.tri(st, emblem + Vector3(-0.3, -0.22, 0), emblem + Vector3(0.3, -0.22, 0), emblem + Vector3(0, 0.3, 0), Vector3.BACK, Color(0.85, 0.08, 0.05))
+	emblem.z += 0.01
+	MeshKit.tri(st, emblem + Vector3(-0.2, -0.15, 0), emblem + Vector3(0.2, -0.15, 0), emblem + Vector3(0, 0.2, 0), Vector3.BACK, Color(1.0, 0.45, 0.05))
+
+
+## A farm tire on its axle at `x`, `z`: black, `radius` round and `width` wide, lugs across
+## its tread, a rim the `rim` color on its outer face round a dark hub.
+static func _farm_wheel(st: SurfaceTool, x: float, z: float, radius: float, width: float, rim: Color, lugs: int) -> void:
+	var c := Vector3(x, radius, z)
+	var out := signf(x)
+	MeshKit.cylinder(st, radius - 0.04, width, c, TIRE, TIRE, 12)
+	for i in lugs:  # (ridges across the tread, three-sided)
+		var a := TAU * i / lugs
+		MeshKit.cylinder(st, 0.05, width * 0.92, c + Vector3(0, cos(a), sin(a)) * (radius - 0.03), TIRE, TIRE, 3)
+	MeshKit.cylinder(st, radius * 0.6, 0.04, c + Vector3(out * width / 2.0, 0, 0), rim, rim, 12)
+	MeshKit.cylinder(st, radius * 0.18, 0.08, c + Vector3(out * (width / 2.0 + 0.02), 0, 0), DARK, DARK, 8)
+
+
+## A fender arching over a wheel at `x`, `z`: a curved shell `width` wide from just behind
+## the top of the tire round over it, a little clear of its tread.
+static func _fender(st: SurfaceTool, x: float, z: float, radius: float, width: float, color: Color) -> void:
+	var r := radius + 0.08
+	var c := Vector3(x, radius, z)
+	var n := 7
+	for i in n:
+		var a0 := lerpf(0.25, PI - 0.55, float(i) / n)
+		var a1 := lerpf(0.25, PI - 0.55, float(i + 1) / n)
+		var p0 := c + Vector3(0, sin(a0), cos(a0)) * r
+		var p1 := c + Vector3(0, sin(a1), cos(a1)) * r
+		var half := Vector3(width / 2.0, 0, 0)
+		var mid := (p0 + p1) / 2.0 - c
+		MeshKit.quad(st, p0 - half, p0 + half, p1 + half, p1 - half, mid, color)
+		MeshKit.quad(st, p0 - half, p0 + half, p1 + half, p1 - half, -mid, color.darkened(0.4))

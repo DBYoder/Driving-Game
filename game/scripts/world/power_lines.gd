@@ -1,7 +1,7 @@
 class_name PowerLines
 extends Node3D
 ## A line of wooden utility poles along the highway, just inside the right-of-way, with
-## three wires sagging between them. It runs down one side and every so often swings
+## three wires sagging between them, and now and then a row of blackbirds on a wire. It runs down one side and every so often swings
 ## across the road (at a crossroad) to carry on along the other. Poles step aside for
 ## crossroads, streets, bridges, buildings and the landmarks. They're solid: hit one and it's like
 ## hitting a tree.
@@ -22,6 +22,9 @@ const CLEAR_OF_BRIDGES := 12.0
 const CLEAR_OF_BUILDINGS := 2.0  ## a pole (and its crossarm) this far from any wall
 const SWITCH_EVERY := 3.0 * RouteData.MILE_M  ## roughly how often it crosses the road
 const POLE_RADIUS := 0.16
+const PERCHED := 0.12  ## share of the spans with birds sitting on a wire...
+const PERCHED_COUNT := Vector2i(3, 11)  ## ...this many...
+const PERCHED_GAP := 0.3  ## ...at least this far apart
 const CROWN_CLEAR := 0.6  ## a pole stands this far outside any tree's crown
 
 var route: RouteData
@@ -97,6 +100,7 @@ func _on_street(streets: Streets, p: Vector3) -> bool:
 
 func _build() -> void:
 	var pole_mesh := _pole_mesh()
+	var bird_mesh := Livestock.perched_bird()
 	var wire_material := StandardMaterial3D.new()
 	wire_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	wire_material.albedo_color = Color(0.12, 0.12, 0.13)
@@ -127,7 +131,9 @@ func _build() -> void:
 		add_child(node)
 		# Wires from each pole to the next (this chunk's last runs on to the next chunk's first).
 		var lines := PackedVector3Array()
+		var perched: Array[Transform3D] = []
 		for i in range(first, mini(last, poles.size() - 1)):
+			perched.append_array(birds_on(i))
 			for attach: Vector3 in _attach_points():
 				var a := poles[i] * attach
 				var b := poles[i + 1] * attach
@@ -140,6 +146,18 @@ func _build() -> void:
 					lines.append(prev)
 					lines.append(p)
 					prev = p
+		if not perched.is_empty():
+			var birds := MultiMesh.new()
+			birds.transform_format = MultiMesh.TRANSFORM_3D
+			birds.mesh = bird_mesh
+			birds.instance_count = perched.size()
+			for k in perched.size():
+				birds.set_instance_transform(k, perched[k])
+			var flock := MultiMeshInstance3D.new()
+			flock.multimesh = birds
+			flock.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			flock.visibility_range_end = DRAW_RANGE * 0.4
+			add_child(flock)
 		if lines.is_empty():
 			continue
 		var arrays := []
@@ -153,6 +171,31 @@ func _build() -> void:
 		wires.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		wires.visibility_range_end = DRAW_RANGE
 		add_child(wires)
+
+
+## The birds sitting on the span from pole `i` to the next, if any (the same every run): a
+## row along one of the crossarm's wires, each facing off it one way or the other.
+func birds_on(i: int) -> Array[Transform3D]:
+	var out: Array[Transform3D] = []
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(i * 7907 + 3)
+	if rng.randf() >= PERCHED:
+		return out
+	var attach: Vector3 = _attach_points()[rng.randi_range(0, 1)]
+	var a := poles[i] * attach
+	var b := poles[i + 1] * attach
+	if a.distance_to(b) > SPACING * 3.0:
+		return out
+	var across := (b - a).cross(Vector3.UP).normalized()
+	var t := rng.randf_range(0.15, 0.6)
+	for k in rng.randi_range(PERCHED_COUNT.x, PERCHED_COUNT.y):
+		t += (PERCHED_GAP + rng.randf_range(0.0, 0.9)) / a.distance_to(b)
+		if t > 0.9:
+			break
+		var p := a.lerp(b, t) + Vector3.DOWN * SAG * 4.0 * t * (1.0 - t)
+		var facing := across * (1.0 if rng.randf() < 0.5 else -1.0)
+		out.append(Transform3D(Basis.looking_at(facing, Vector3.UP), p))
+	return out
 
 
 ## Where the wires hang, in a pole's own space: each end of the crossarm and the top.

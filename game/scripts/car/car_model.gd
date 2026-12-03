@@ -31,6 +31,10 @@ extends Node3D
 signal part_lost(body: RigidBody3D)  ## a piece came off; it's a physics body now
 
 const TIRE := Color(0.06, 0.06, 0.06)
+## The headlight beams: pitch (degrees, down), reach (m), spread (degrees), brightness and
+## how fast it falls off with distance.
+const LOW_BEAM := {"pitch": -3.5, "range": 110.0, "angle": 30.0, "energy": 11.0, "falloff": 0.6}
+const HIGH_BEAM := {"pitch": -1.3, "range": 220.0, "angle": 24.0, "energy": 18.0, "falloff": 0.35}
 const HUB := Color(0.70, 0.71, 0.73)
 const BAY := Color(0.09, 0.09, 0.09)  ## under the hood and trunk lid, the doorway
 const MAX_DENT := 0.3  ## meters any point of the body can be pushed in
@@ -214,6 +218,7 @@ var _smoke: CPUParticles3D
 var _beacons: Array[StandardMaterial3D] = []  ## a cruiser's red and blue lights
 var _beacons_on := false
 var _headlights: Array[SpotLight3D] = []
+var _high_beams := false
 var _flame: MeshInstance3D  ## out of the tailpipe while boosting
 var _boosting := false
 var _lean := Vector2.ZERO  ## smoothed (roll, pitch) in radians
@@ -619,15 +624,23 @@ func set_headlights(on: bool) -> void:
 	for side: float in [-1.0, 1.0]:
 		var beam := SpotLight3D.new()
 		beam.position = Vector3(side * w * 0.3, -0.05, -l / 2.0 - 0.05)
-		beam.rotation_degrees = Vector3(-3.5, 0, 0)
-		beam.spot_range = 110.0
-		beam.spot_angle = 30.0
-		beam.spot_attenuation = 0.6
-		beam.light_energy = 11.0
 		beam.light_color = Color(1.0, 0.95, 0.85)
 		beam.shadow_enabled = false
 		_body.add_child(beam)
 		_headlights.append(beam)
+	set_high_beams(_high_beams)
+
+
+## Low beams dip down the road and spread; high beams reach twice as far, more tightly.
+func set_high_beams(on: bool) -> void:
+	_high_beams = on
+	var beam: Dictionary = HIGH_BEAM if on else LOW_BEAM
+	for light in _headlights:
+		light.rotation_degrees = Vector3(beam.pitch, 0, 0)
+		light.spot_range = beam.range
+		light.spot_angle = beam.angle
+		light.light_energy = beam.energy
+		light.spot_attenuation = beam.falloff
 
 
 ## The light bar on the roof and SHERIFF on the doors.

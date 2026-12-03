@@ -267,3 +267,85 @@ func test_a_buggy_is_seen_to_be_on_the_move() -> void:
 	var stopped := TrafficModels.build("buggy", RandomNumberGenerator.new())
 	var still = (stopped.surface_get_material(0) as ShaderMaterial).get_shader_parameter("travel")
 	check(still == null or float(still) == 0.0, "one that hasn't gone anywhere (the 4-way stop's) stands still")
+
+
+func test_brake_lights_come_on_as_it_slows() -> void:
+	var r := Road.new()
+	var s := r.route.start_station + 1500.0
+	r.park(s - 600.0, RouteData.LANE)
+	r.traffic._add("car", 1.0, s)
+	r.traffic._add("tractor", 1.0, s + 700.0)
+	var sedan: Traffic.Vehicle = r.traffic.vehicles[0]
+	var tractor: Traffic.Vehicle = r.traffic.vehicles[1]
+	check(sedan.brakes != null and not sedan.brakes.visible, "a car has brake lights, off as it cruises")
+	check(tractor.brakes == null, "a tractor has none")
+	var lit := 0.0
+	while tractor.station - sedan.station > 55.0:
+		r.drive(0.5)
+		lit = maxf(lit, float(sedan.brakes.visible))
+	check(lit == 0.0, "off while its speed drifts on the open road (%.1f m/s)" % sedan.speed)
+	for i in 10:
+		r.drive(0.5)
+		lit = maxf(lit, float(sedan.brakes.visible))
+	check(lit == 1.0, "coming up on a tractor: on (%.1f m/s)" % sedan.speed)
+	r.drive(20.0)
+	check(not sedan.brakes.visible, "settled in behind it: off again (%.1f vs %.1f m/s)" % [sedan.speed, tractor.speed])
+	r.destroy()
+
+
+func test_spray_off_a_wet_road() -> void:
+	var r := Road.new()
+	var s := r.route.start_station + 1500.0
+	r.park(s - 600.0, RouteData.LANE)
+	r.traffic._add("car", 1.0, s)
+	check(r.traffic.vehicles[0].spray == null, "a dry road: no spray")
+	var storm := Condition.new()
+	storm.rain = 1.0
+	r.traffic.apply_condition(storm)
+	r.traffic._add("semi", 1.0, s + 300.0)
+	r.traffic._add("buggy", 1.0, s + 900.0)
+	var semi: Traffic.Vehicle = r.traffic.vehicles[1]
+	var buggy: Traffic.Vehicle = r.traffic.vehicles[2]
+	check(semi.spray != null and buggy.spray == null, "in the rain a semi throws up spray, a buggy doesn't")
+	check(TrafficModels.spray_material.get_shader_parameter("strength") > 0.0, "and it shows")
+	r.drive(0.5)
+	check(semi.spray.visible, "at %.0f m/s it's out behind it" % semi.speed)
+	var long := semi.spray.scale.z
+	semi.base_cruise = 5.0
+	semi.wander = 0.0
+	r.drive(10.0)
+	check(not semi.spray.visible, "slowed to %.0f m/s, it's gone" % semi.speed)
+	semi.speed = 30.0
+	r.traffic._drive(semi, DT)
+	check(semi.spray.scale.z > long, "faster, it trails further back")
+	check(semi.spray.position.z > 8.0, "it starts from the back of the trailer (%.1f m)" % semi.spray.position.z)
+	r.destroy()
+
+
+func test_high_beams_dip_for_others() -> void:
+	var r := Road.new()
+	var s := r.route.start_station + 1500.0
+	r.park(s, RouteData.LANE)
+	r.car.headlights = true
+	r.traffic.night = true
+	for i in 70:
+		r.traffic._physics_process(DT)
+	check(r.car.high_beams, "an empty road at night: high beams")
+	r.traffic._add("car", -1.0, s + 250.0)
+	r.traffic._physics_process(DT)
+	check(not r.car.high_beams, "dipped for a car coming the other way")
+	r.traffic.vehicles[0].station = s - 20.0
+	r.traffic._physics_process(DT)
+	check(not r.car.high_beams, "not straight back on as it goes by")
+	for i in 70:
+		r.traffic._physics_process(DT)
+	check(r.car.high_beams or r.traffic.vehicles.size() > 1, "back on a moment after")
+	r.traffic.reset()
+	r.traffic._add("car", 1.0, s + 60.0)
+	check(not r.traffic.beams_clear(r.car), "dipped for one you're following")
+	r.traffic.vehicles[0].station = s + 300.0
+	check(r.traffic.beams_clear(r.car), "but not one far up the road")
+	r.car.headlights = false
+	r.traffic._physics_process(DT)
+	check(not r.car.high_beams, "by day: none")
+	r.destroy()

@@ -44,6 +44,7 @@ var master_volume := 1.0
 var effects_volume := 1.0
 var radio_volume := 0.8
 var rumble := true
+var shake := true  ## the camera shakes (rumble strips, gravel, bridge joints, flat out)
 var ghost := true  ## your best run's ghost car (Ghost)
 var player_name := ""  ## on the shared leaderboard ("": asked after the next run)
 var touch_controls := "auto"  ## see Touch: "auto", "on" or "off"
@@ -111,6 +112,7 @@ func reset() -> void:
 	effects_volume = 1.0
 	radio_volume = 0.8
 	rumble = true
+	shake = true
 	ghost = true
 	player_name = ""
 	touch_controls = "auto"
@@ -151,6 +153,7 @@ func load_file(path := SAVE_PATH) -> void:
 	effects_volume = clampf(float(cfg.get_value("sound", "effects", effects_volume)), 0.0, 1.0)
 	radio_volume = clampf(float(cfg.get_value("sound", "radio", radio_volume)), 0.0, 1.0)
 	rumble = bool(cfg.get_value("controller", "rumble", true))
+	shake = bool(cfg.get_value("graphics", "shake", true))
 	ghost = bool(cfg.get_value("graphics", "ghost", true))
 	player_name = str(cfg.get_value("leaderboard", "name", ""))
 	var t: String = cfg.get_value("controls", "touch", "auto")
@@ -171,6 +174,7 @@ func save() -> void:
 	cfg.set_value("sound", "effects", effects_volume)
 	cfg.set_value("sound", "radio", radio_volume)
 	cfg.set_value("controller", "rumble", rumble)
+	cfg.set_value("graphics", "shake", shake)
 	cfg.set_value("graphics", "ghost", ghost)
 	cfg.set_value("leaderboard", "name", player_name)
 	cfg.set_value("controls", "touch", touch_controls)
@@ -211,6 +215,8 @@ func step(setting: String, direction: int) -> void:
 			set(setting, clampf(snappedf(float(get(setting)) + 0.1 * direction, 0.1), 0.0, 1.0))
 		"rumble":
 			rumble = not rumble
+		"shake":
+			shake = not shake
 		"ghost":
 			ghost = not ghost
 		"player_name":
@@ -238,6 +244,8 @@ func describe(setting: String) -> String:
 			return "%d%%" % roundi(float(get(setting)) * 100.0)
 		"rumble":
 			return "On" if rumble else "Off"
+		"shake":
+			return "On" if shake else "Off"
 		"ghost":
 			return "Your best run's" if ghost else "Off"
 		"player_name":
