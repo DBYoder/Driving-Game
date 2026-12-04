@@ -361,7 +361,7 @@ further down are rougher and will be re-planned once we get there.
 **The hub**
 - [x] 8. **The collection shell:** the game starts at a hub menu with the driving game and the
   sale barn inside it, and records are kept by game.
-- [ ] 9. **The daily sale** with its leaderboard (a game key on the server).
+- [x] 9. **The daily sale** with its leaderboard (a game key on the server).
 - [ ] 10. **The world builder** split out of `main.gd`, so other scenes can show the real
   world. Full QA drives, since the drive's world-building moves.
 - [ ] 11. **The Kalona town bake:** ground, buildings and streets around the four-way, the

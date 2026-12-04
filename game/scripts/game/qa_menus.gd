@@ -2,8 +2,9 @@ class_name QaMenus
 extends Node
 ## A scripted walk through the menus, pressing buttons the way a player would:
 ##   HighwayOne --headless --fixed-fps 60 -- --qa-menus
-## The Kalona hub (its car drives itself, on runs that don't count) → the sale barn's ring
-## (a bid) → the records, by game → the driving game's title screen → Settings (High
+## The Kalona hub (its car drives itself, on runs that don't count) → the sale barn → its
+## ring (a bid) → the daily sale's card and its ring → the records, by game → the driving
+## game's title screen → Settings (High
 ## graphics) → Records → Practice from mile 4 (gas, horn, a deputy on your tail) → pause →
 ## Change car (the chase stays behind) → back to the title → Drive a real run from Kalona →
 ## pause → quit to the title → the daily challenge (a day's that's on this route): its car,
@@ -31,8 +32,12 @@ func _ready() -> void:
 			_expect(main.menus.hub.selected_id() == "barn", "▼ to the Kalona Sales Barn")
 			_press("menu_accept"),
 		func():
+			_expect(main.menus.barn_menu.visible and main.menus.barn_menu.selected_id() == "sale", "the sale barn's menu, on Sale day")
+			_press("menu_accept"),
+		func():
 			var ring: SaleRingScreen = main.menus.barn
-			_expect(ring.visible and not main.menus.hub.visible and ring.auction != null, "the sale ring opens, a lot in the ring")
+			_expect(ring.visible and not main.menus.barn_menu.visible and ring.auction != null and ring.daily == "",
+				"the sale ring opens, a lot in the ring")
 			_expect(ring.auction.lot.kind == CattleMarket.FAT, "the fat cattle first (%s)" % ring.auction.lot.describe())
 			_press("menu_right")
 			_expect(ring.sale.fits(ring.auction.lot), "→ skips to a lot on your order (lot %d)" % ring.auction.lot.number)
@@ -48,8 +53,31 @@ func _ready() -> void:
 			_expect(ring.auction.high == ring.you, "Enter bids: you have it")
 			_press("menu_back"),
 		func():
-			_expect(main.menus.hub.visible and main.menus.hub.selected_id() == "barn", "Esc goes back to the hub, on the sale barn")
+			_expect(main.menus.barn_menu.visible and main.menus.barn_menu.selected_id() == "sale", "Esc goes back to the barn's menu")
 			_expect(not get_viewport().disable_3d, "and the world's drawn again")
+			_press("menu_down")
+			_expect(main.menus.barn_menu.selected_id() == "daily", "▼ to Daily sale")
+			_press("menu_accept"),
+		func():
+			var day: String = main.menus.daily_sale_day()
+			var order := SaleRingScreen.daily_sale(day, CattleMarket.new()).describe_order()
+			_expect(main.menus.barn_daily.visible and main.menus.barn_daily._subtitle.text.begins_with(Challenge.describe_date(day)),
+				"the daily sale's card, for today (%s)" % day)
+			_expect(_texts(main.menus.barn_daily).any(func(t: String): return t.contains(order)), "with today's order (%s)" % order)
+			_press("menu_accept"),
+		func():
+			var ring: SaleRingScreen = main.menus.barn
+			var lots := SaleRingScreen.daily_sale(main.menus.daily_sale_day(), CattleMarket.new()).lots
+			_expect(ring.visible and ring.daily == main.menus.daily_sale_day() and ring._when.text.begins_with("DAILY SALE"),
+				"Go to the sale: the daily sale, in the ring")
+			_expect(ring.sale.lots.size() == lots.size() and range(lots.size()).all(func(i): return ring.sale.lots[i].describe() == lots[i].describe()),
+				"its lots, the same as everyone's")
+			_press("menu_back"),
+		func():
+			_expect(main.menus.barn_menu.visible and main.menus.barn_menu.selected_id() == "daily", "Esc: back to the barn's menu, on Daily sale")
+			_press("menu_back"),
+		func():
+			_expect(main.menus.hub.visible and main.menus.hub.selected_id() == "barn", "Esc again: the hub, on the sale barn")
 			_press("menu_down", 2)
 			_expect(main.menus.hub.selected_id() == "records", "▼ ▼ to Records")
 			_press("menu_accept"),
@@ -200,6 +228,16 @@ func _press(action: String, times := 1) -> void:
 			e.pressed = pressed
 			Input.parse_input_event(e)
 		Input.flush_buffered_events()
+
+
+## Every label's text in a control and under it.
+static func _texts(node: Node) -> Array[String]:
+	var out: Array[String] = []
+	if node is Label:
+		out.append((node as Label).text)
+	for child in node.get_children():
+		out.append_array(_texts(child))
+	return out
 
 
 ## Where a menu's line is.

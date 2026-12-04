@@ -11,7 +11,8 @@ extends Node3D
 ##   --car=<id>           windstar, tercel or legend (skips the car-select screen)
 ##   --garage             open the car-select screen even with other options (--practice: for a practice run)
 ##   --title              open the driving game's title screen (not the Kalona hub) even with other options
-##   --menu=<id>          and open settings, records, hub (the Kalona games), barn (the sale ring) or pause (screenshots)
+##   --menu=<id>          and open settings, records, hub (the Kalona games), barn (the sale ring), barn-daily
+##                        (the daily sale's card) or pause (screenshots)
 ##   --barn-skip          and in the sale ring, skip to the first lot on your order
 ##   --damage=<0..1>      start with the car beaten up (for looking at the damage)
 ##   --orbit              circle the car with the camera (for screenshots)
@@ -384,6 +385,9 @@ func _ready() -> void:
 			menus.barn.open()
 			if args.has("barn-skip"):
 				menus.barn.skip_ahead()
+		"barn-daily":
+			menus.close_all()
+			menus.open_barn_daily(menus.barn_menu)
 		"pause":
 			toggle_pause()
 

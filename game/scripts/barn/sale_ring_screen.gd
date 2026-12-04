@@ -8,7 +8,11 @@ extends CanvasLayer
 ##
 ## Lots your order's after come through live; the rest go by fast, unless you bid. Enter /
 ## Space / A (or BID) nods; → skips ahead to the next lot your order's after; Esc / B goes
-## back. At the end of the day: how you did. The chant comes in a later item.
+## back. At the end of the day: how you did.
+##
+## The daily sale (item 9) is the same for everyone that day: its order, its lots, and each
+## lot's buyers' minds (seeded lot by lot, so what you did on the lots before doesn't change
+## them). Played to the end, its score goes on the shared leaderboard.
 
 signal closed
 
@@ -18,6 +22,9 @@ const FAST := 10.0  ## how much faster the lots you're not after go by
 const PAUSE := 2.0  ## seconds between a lot selling and the next coming in (live; fast: a fifth of it)
 
 var market := CattleMarket.new()
+var daily := ""  ## the day of the daily sale in the ring ("": a sale of your own)
+var leader_line := ""  ## where the daily sale placed on the leaderboard (or that it's on its way)
+var asking_name := false  ## for the leaderboard, after a daily sale
 var records_path := ""  ## where the records are kept (BarnRecords; "": none, in tests)
 var best_day := false  ## the sale just over was your best yet
 var sale: SaleDay
@@ -27,7 +34,11 @@ var auction: Auction
 var you := Bidder.new()
 var regulars: Array[Regular] = []  ## in the seats all day
 var crowd := Bidder.new()  ## everybody else, as one bidder: never far over the middle of the market
-var rng := RandomNumberGenerator.new()
+var rng := RandomNumberGenerator.new()  ## the lot in the ring's (seeded for each lot)
+var _picker := RandomNumberGenerator.new()  ## picks your own sales
+var _seed := 0  ## the sale's
+var _pending := {}  ## the daily sale on its way to the leaderboard
+var _name_callback: JavaScriptObject  ## (the page's name box, in a browser on a phone)
 var money := 0.0  ## of your order's budget, left
 var filled := 0  ## head bought that your order's after
 var head_bought := 0  ## all you've bought
@@ -64,6 +75,8 @@ var _plan_text: Label
 var _top: Label
 var _over: Label
 var _result: Label
+var _leader: Label
+var _name_edit: LineEdit
 var _bid: Button
 var _next: Button
 var _skip: Button
@@ -78,8 +91,10 @@ func setup(seed_value := 0) -> void:
 	you.number = YOU
 	if seed_value:
 		rng.seed = seed_value
+		_picker.seed = seed_value
 	else:
 		rng.randomize()
+		_picker.randomize()
 	regulars = Regular.cast()
 	auctioneer = Chant.new(rng.randi())
 	voice = BarnVoice.new()
@@ -128,6 +143,15 @@ func setup(seed_value := 0) -> void:
 	_who = _add(column, 20, Menu.DIM)
 	_tell = _add(column, 18, Color(0.95, 0.8, 0.55))
 	_result = _add(column, 18, Color.WHITE)
+	_leader = _add(column, 20, Menu.GOLD)
+	_name_edit = LineEdit.new()
+	_name_edit.placeholder_text = "Your name for the leaderboard, then Enter"
+	_name_edit.max_length = Leaderboard.NAME_LENGTH
+	_name_edit.add_theme_font_size_override("font_size", 20)
+	_name_edit.visible = false
+	# (Deferred: Enter in the box mustn't fall through to the ring and start the sale again.)
+	_name_edit.text_submitted.connect(name_entered, CONNECT_DEFERRED)
+	column.add_child(_name_edit)
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 22)
@@ -144,6 +168,7 @@ func setup(seed_value := 0) -> void:
 	add_child(_notebook())
 	visible = false
 	visibility_changed.connect(_shown)
+	Leaderboard.sale_posted.connect(_on_sale_posted)
 
 
 ## Shown, the ring's drawn instead of the world behind it (which can't be seen anyway);
@@ -201,9 +226,13 @@ func _notebook() -> Control:
 	return panel
 
 
-func open() -> void:
+## Into the ring: a sale of your own (`day` ""), or that day's daily sale. The sale that's on
+## carries on, if it's the one.
+func open(day := "") -> void:
+	var fresh := sale == null or finished or day != daily
+	daily = day
 	visible = true
-	if sale == null or finished:
+	if fresh:
 		new_sale()
 	_refresh()
 
@@ -212,12 +241,15 @@ func close() -> void:
 	visible = false
 	voice.hush()
 	yeller.hush()
+	_name_edit.visible = false
 	closed.emit()
 
 
-## This Thursday's sale (the next one from today), and a new order to fill.
+## This Thursday's sale (the next one from today), and a new order to fill; or the daily
+## sale again.
 func new_sale() -> void:
-	sale = SaleDay.make(SaleDay.thursday_from(Challenge.today()), market, rng.randi())
+	_seed = daily_seed(daily) if daily != "" else int(_picker.randi())
+	sale = daily_sale(daily, market) if daily != "" else SaleDay.make(SaleDay.thursday_from(Challenge.today()), market, _seed)
 	day = sale.day
 	money = sale.order.budget
 	filled = 0
@@ -226,8 +258,11 @@ func new_sale() -> void:
 	margin = 0.0
 	score = 0.0
 	finished = false
-	for r: Regular in regulars:
-		r.start_day()
+	regulars = Regular.cast()  # (fresh, with all their money)
+	leader_line = ""
+	asking_name = false
+	_pending = {}
+	_name_edit.visible = false
 	index = -1
 	next_lot()
 
@@ -242,16 +277,22 @@ func next_lot() -> void:
 	if index >= sale.lots.size():
 		_finish()
 		return
+	# (Seeded lot by lot, and regular by regular: how far each will go on this lot doesn't hang
+	# on what happened to the lots before, only on what they've still to buy.)
+	rng.seed = lot_seed(_seed, index)
 	var lot := sale.lots[index]
 	_worth = market.price(lot.kind, day, lot.quality, lot.weight, lot.sex, lot.holstein)
-	var bidders: Array[Bidder] = [you]
-	for r: Regular in regulars:
-		r.appraise(lot, market, day, rng)
-		bidders.append(r)
 	crowd.number = 100 + rng.randi() % 300
 	crowd.limit = _worth * rng.randf_range(0.85, 0.97)
+	var auction_seed := rng.randi()
+	var bidders: Array[Bidder] = [you]
+	var mind := RandomNumberGenerator.new()
+	for r: Regular in regulars:
+		mind.seed = lot_seed(_seed + r.number, index)
+		r.appraise(lot, market, day, mind)
+		bidders.append(r)
 	bidders.append(crowd)
-	auction = Auction.new(lot, bidders, _worth, rng.randi())
+	auction = Auction.new(lot, bidders, _worth, auction_seed)
 	ring.bring_in(lot)
 	plan = Notebook.plan(lot, market, day, lot.guess())
 	auctioneer.reset()
@@ -264,6 +305,21 @@ func next_lot() -> void:
 	_told = ""
 	result = ""
 	_refresh()
+
+
+## The daily sale's seed, for `day`: the same for everyone.
+static func daily_seed(day_: String) -> int:
+	return Challenge._next(Challenge._fnv("Kalona Sales Barn " + day_)) + 1
+
+
+## That day's daily sale: the Thursday's (the next one from it), its order and its lots.
+static func daily_sale(day_: String, market_: CattleMarket) -> SaleDay:
+	return SaleDay.make(SaleDay.thursday_from(day_), market_, daily_seed(day_))
+
+
+## Lot `i`'s seed in the sale seeded `sale_seed`: who's after it and how far they'll go.
+static func lot_seed(sale_seed: int, i: int) -> int:
+	return Challenge._fnv("%d lot %d" % [sale_seed, i])
 
 
 ## Whether the lot in the ring goes at the auctioneer's pace (or fast: one you're not after).
@@ -306,6 +362,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not visible or event.is_echo():
 		return
 	if event.is_action_pressed("menu_accept"):
+		if asking_name:
+			return  # (it's the name box's)
 		if finished:
 			new_sale()
 		elif auction and auction.over():
@@ -393,22 +451,81 @@ func _finish() -> void:
 		head_bought, mini(filled, sale.order.head), sale.order.head, _money(sale.order.budget - money), _signed(margin),
 		", less %s for the %d head you're short" % [_money(SaleDay.SHORT * short), short] if short > 0 else "", _signed(score),
 		" Your best day yet!" if best_day else ""]
+	_post_daily()
 	_refresh()
+
+
+## A daily sale played to the end: onto the shared leaderboard, if there is one, under your
+## name (asked for the first time).
+func _post_daily() -> void:
+	if daily == "" or not Leaderboard.enabled():
+		return
+	_pending = Leaderboard.sale_body(Settings.player_name, score, daily, Menus.VERSION)
+	if Settings.player_name.is_empty():
+		_ask_name()
+	else:
+		_send_daily()
+
+
+func _ask_name() -> void:
+	asking_name = true
+	leader_line = "Your name for the leaderboard"
+	if OS.has_feature("web") and Touch.active:  # (the page's own box, so the phone's keyboard comes up)
+		_name_callback = JavaScriptBridge.create_callback(func(args: Array):
+			name_entered.call_deferred(str(args[0]) if args.size() > 0 else ""))
+		JavaScriptBridge.get_interface("window").highwayAskName(Settings.player_name, _name_callback)
+		return
+	_name_edit.text = ""
+	_name_edit.visible = true
+	_name_edit.grab_focus.call_deferred()
+
+
+## The name's typed (or skipped: "").
+func name_entered(text: String) -> void:
+	if _pending.is_empty():
+		return
+	var player := Leaderboard.tidy_name(text)
+	_name_edit.visible = false
+	asking_name = false
+	if player.is_empty():
+		_pending = {}
+		leader_line = "Not posted: no name"
+		_refresh()
+		return
+	Settings.player_name = player
+	Settings.save()
+	_pending.name = player
+	_send_daily()
+
+
+func _send_daily() -> void:
+	leader_line = "Sending to the leaderboard..."
+	Leaderboard.post_sale(_pending)
+	_refresh()
+
+
+func _on_sale_posted(result: Dictionary) -> void:
+	if not _pending.is_empty():
+		_pending = {}
+		leader_line = Leaderboard.sale_placing(result)
+		_refresh()
 
 
 func _refresh() -> void:
 	if auction == null:
 		return
 	var lot := auction.lot
-	_when.text = "KALONA SALES BARN  ·  %s  ·  %s  ·  %s" % [sale.describe_date().to_upper(), sale.clock(index),
-		"SALE'S OVER" if finished else sale.segment(index).to_upper()]
+	_when.text = "%s  ·  %s  ·  %s  ·  %s" % ["DAILY SALE" if daily != "" else "KALONA SALES BARN", sale.describe_date().to_upper(),
+		sale.clock(index), "SALE'S OVER" if finished else sale.segment(index).to_upper()]
 	_order.text = "Your order: %s.\n%d of %d bought  ·  %s of %s left\nOn your plans so far: %s" % [sale.describe_order(),
 		mini(filled, sale.order.head), sale.order.head, _money(money), _money(sale.order.budget), _signed(margin)]
 	_result.text = result
 	_result.visible = result != ""
+	_leader.text = leader_line
+	_leader.visible = leader_line != ""
 	_bid.disabled = finished or auction.over() or auction.high == you or not can_afford()
 	_next.visible = finished or auction.over()
-	_next.text = "New sale" if finished else "Next lot"
+	_next.text = ("New sale" if daily == "" else "Bid it again") if finished else "Next lot"
 	_skip.visible = not finished
 	if finished:
 		for label: Label in [_lot, _looks, _chant, _who, _tell, _fit, _guide, _plan_text, _top, _over]:

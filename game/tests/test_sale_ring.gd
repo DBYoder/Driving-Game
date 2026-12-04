@@ -25,10 +25,14 @@ func test_off_the_hub() -> void:
 	check(ids.find("barn") == ids.find("driving") + 1, "Kalona Sales Barn, under the driving game")
 	menus.hub.open(ids.find("barn"))
 	menus.hub.accept()
-	check(menus.barn.visible and not menus.hub.visible and menus.any_open(), "it opens the ring, over the hub")
+	check(menus.barn_menu.visible and menus.barn_menu.selected_id() == "sale", "it opens the barn's menu, on Sale day")
+	menus.barn_menu.accept()
+	check(menus.barn.visible and not menus.hub.visible and not menus.barn_menu.visible and menus.any_open(), "Sale day opens the ring")
 	check(menus.barn.auction != null and not menus.barn.auction.over(), "with a lot in the ring")
 	_press(menus.barn, "menu_back")
-	check(menus.hub.visible and not menus.barn.visible and menus.hub.selected_id() == "barn", "Esc goes back to the hub, on its line")
+	check(menus.barn_menu.visible and not menus.barn.visible and menus.barn_menu.selected_id() == "sale", "Esc goes back to the barn's menu")
+	menus.barn_menu.back()
+	check(menus.hub.visible and menus.hub.selected_id() == "barn", "and Esc again to the hub, on its line")
 	menus.free()
 
 

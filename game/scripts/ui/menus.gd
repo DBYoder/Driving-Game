@@ -2,7 +2,8 @@ class_name Menus
 extends Node
 ## The hub (the Kalona games: the driving game, the sale barn, the crop duster to come),
 ## the driving game's title screen, the pause menu, the settings, the records (kept by game),
-## the leaderboard and the daily challenge, and getting between them. Main does what they
+## the leaderboard and the daily challenge, the sale barn's menu and its daily sale, and
+## getting between them. Main does what they
 ## ask (see the signals).
 
 signal drive(practice: bool)  ## off to the garage
@@ -25,9 +26,12 @@ var settings: Menu
 var records: Menu
 var leaderboard: Menu  ## the shared top tens (when there's a leaderboard)
 var daily: Menu  ## the daily challenge: what it is today, and today's top tens
+var barn_menu: Menu  ## the sale barn: a sale day of your own, or the daily sale
+var barn_daily: Menu  ## the daily sale: what it is today, and today's ten best
 var barn: SaleRingScreen  ## the sale barn's ring
 var barn_records: Label  ## the sale barn's, on the records screen
 var challenge_day := ""  ## the day the daily challenge is for ("" = today, UTC; the menu QA picks one)
+var sale_day := ""  ## the day the daily sale is for ("" = today, UTC)
 var records_path := ""  ## where the records are kept ("" in tests: none)
 var _back_to: Menu  ## where the settings and records go back to
 
@@ -102,11 +106,32 @@ func setup(path: String) -> void:
 			_close(daily))
 	daily.closed.connect(func(): _close(daily))
 
+	barn_menu = _menu("KALONA SALES BARN", "Thursdays from 9: fat cattle, bred cows, feeders, then market cows", "left", 56, 6)
+	for b: Array in [["sale", "Sale day"], ["daily", "Daily sale"], ["hub", "Back to Kalona"]]:
+		barn_menu.add_button(b[0], b[1])
+	barn_menu.set_footer("▲ ▼ choose     Enter / A: OK     Esc / B: back")
+	barn_menu.chosen.connect(_on_barn)
+	barn_menu.closed.connect(func():
+		barn_menu.close()
+		hub.open(_line(hub, "barn")))
+
+	barn_daily = _menu("DAILY SALE", "", "center", 40, 8)
+	barn_daily.add_button("go", "Go to the sale")
+	barn_daily.add_button("back", "Back")
+	barn_daily.chosen.connect(func(id: String):
+		if id == "go":
+			barn_daily.close()
+			barn.open(daily_sale_day())
+		else:
+			_close(barn_daily))
+	barn_daily.closed.connect(func(): _close(barn_daily))
+	Leaderboard.sales_fetched.connect(_on_sales_fetched)
+
 	barn = SaleRingScreen.new()
 	add_child(barn)
 	barn.setup()
 	barn.records_path = records_path
-	barn.closed.connect(func(): hub.open(_line(hub, "barn")))
+	barn.closed.connect(func(): barn_menu.open(_line(barn_menu, "daily" if barn.daily != "" else "sale")))
 
 
 ## Where a menu's line is (its first, if it hasn't one).
@@ -122,7 +147,7 @@ func _on_hub(id: String) -> void:
 			title.open()
 		"barn":
 			hub.close()
-			barn.open()
+			barn_menu.open()
 		"duster":
 			hub.set_subtitle("Crop dusting from the Kalona airpark: coming, not built yet")
 		"records":
@@ -133,13 +158,26 @@ func _on_hub(id: String) -> void:
 			quit.emit()
 
 
+## The sale barn's menu: into the ring, the daily sale's card, or back to the hub.
+func _on_barn(id: String) -> void:
+	match id:
+		"sale":
+			barn_menu.close()
+			barn.open()
+		"daily":
+			open_barn_daily(barn_menu)
+		"hub":
+			barn_menu.close()
+			hub.open(_line(hub, "barn"))
+
+
 func any_open() -> bool:
 	return hub.visible or title.visible or pause.visible or settings.visible or records.visible or leaderboard.visible \
-		or daily.visible or barn.visible
+		or daily.visible or barn_menu.visible or barn_daily.visible or barn.visible
 
 
 func close_all() -> void:
-	for m: Menu in [hub, title, pause, settings, records, leaderboard, daily]:
+	for m: Menu in [hub, title, pause, settings, records, leaderboard, daily, barn_menu, barn_daily]:
 		m.close()
 	barn.visible = false
 
@@ -180,6 +218,73 @@ func open_daily(from: Menu) -> void:
 	daily.open()
 	if Leaderboard.enabled():
 		Leaderboard.fetch(c.route, c.date)
+
+
+## Today's daily sale's day (or sale_day).
+func daily_sale_day() -> String:
+	return sale_day if sale_day != "" else Challenge.today()
+
+
+func open_barn_daily(from: Menu) -> void:
+	_back_to = from
+	from.close()
+	var day := daily_sale_day()
+	barn_daily.set_subtitle(Challenge.describe_date(day) + "  ·  the same sale for everyone today")
+	barn_daily.set_body(sale_card(day, {} if Leaderboard.enabled() else {"ok": false, "error": "off"}))
+	barn_daily.open()
+	if Leaderboard.enabled():
+		Leaderboard.fetch_sales(day)
+
+
+func _on_sales_fetched(day: String, board: Dictionary) -> void:
+	if barn_daily.visible and day == daily_sale_day():
+		barn_daily.set_body(sale_card(day, board))
+
+
+## What the day's daily sale is (the order you've come to fill), and its ten best days so
+## far (`board`: {} while they're on their way; not ok with error "off": no leaderboard
+## here, so none).
+static func sale_card(day: String, board: Dictionary) -> Control:
+	var sale := SaleRingScreen.daily_sale(day, CattleMarket.new())
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 4)
+	for line: Array in [["%s at the Kalona Sales Barn" % sale.describe_date(), 24, Color.WHITE],
+			["Your order: %s, %s to spend" % [sale.describe_order(), SaleRingScreen._money(sale.order.budget)], 20, Color.WHITE],
+			["The lots and the buyers' minds are the same for everyone today. Your score: what you buy makes, less $%d a head you're short." % int(SaleDay.SHORT), 16, Menu.DIM]]:
+		var label := CarSelect._label(line[0], line[1], line[2])
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		label.custom_minimum_size.x = 640
+		box.add_child(label)
+	if board.get("error", "") == "off":
+		return box
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(0, 8)
+	box.add_child(gap)
+	box.add_child(CarSelect._label("TODAY'S TEN BEST", 18, Menu.GOLD))
+	box.add_child(CarSelect._label("Loading...", 16, Menu.DIM) if board.is_empty() else sales_table(board))
+	return box
+
+
+## A day's ten best daily sales: name and score.
+static func sales_table(board: Dictionary) -> Control:
+	if not board.get("ok", false):
+		return CarSelect._label("Couldn't reach the leaderboard (%s)" % board.get("error", "?"), 18, Menu.DIM)
+	var entries: Array = board.get("scores", [])
+	if entries.is_empty():
+		return CarSelect._label("No sales yet today: be the first", 16, Menu.DIM)
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 22)
+	grid.add_theme_constant_override("v_separation", 1)
+	for i in entries.size():
+		var e: Dictionary = entries[i]
+		for text: String in ["%d." % (i + 1), String(e.get("name", "")), SaleRingScreen._signed(float(e.get("score", 0)))]:
+			var label := CarSelect._label(text, 16, Color.WHITE)
+			label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+			grid.add_child(label)
+	var center := CenterContainer.new()
+	center.add_child(grid)
+	return center
 
 
 func _on_fetched(route_id: String, board: Dictionary) -> void:
@@ -283,7 +388,8 @@ func _on_pause(id: String) -> void:
 func _close(menu: Menu) -> void:
 	menu.close()
 	if _back_to:
-		var id := {settings: "settings", records: "records", leaderboard: "leaderboard", daily: "challenge"}.get(menu, "records") as String
+		var id := {settings: "settings", records: "records", leaderboard: "leaderboard", daily: "challenge",
+			barn_daily: "daily"}.get(menu, "records") as String
 		_back_to.open(maxi(_back_to.items.find_custom(func(it): return it.id == id), 0))
 
 
