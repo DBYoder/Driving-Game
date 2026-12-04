@@ -1,0 +1,408 @@
+# Kalona: a collection of games — Plan
+
+The driving game becomes one of three games set in and around Kalona, Iowa. You pick a game
+inside **the Kalona Casey's**. The second game is a cattle-farming game built around
+Thursday's sale at **the Kalona Sales Barn**. The third is a crop duster flying out of the
+old **Kalona airpark**. It's all one Godot project, one download and one web build, and it
+reuses as much of the driving game as it can: the real ground, fields, buildings and roads,
+the cattle, the weather, the menus and the tests.
+
+**This is a direction, not a spec.** It gets built one small item at a time (§8), each one
+tested and playable, and the design below will change as we play it.
+
+---
+
+## 1. Decisions so far
+
+| Question | Decision | What it implies |
+|---|---|---|
+| Real names | **The real Casey's and the real Kalona Sales Barn.** It's a free fan game, not for sale. | All brand names and wording live in one data file, so a name could be changed in one place if anyone ever asked. **The people are made up.** The barn staff, the consignors and the buyers in the game are fictional, even where the real market reports name real farms. |
+| The hub | **Inside the Kalona Casey's, 601 E Ave (IA 22)** | The store is built from the chain's current look (§3). The windows look out on the real E Ave. |
+| The sale barn | **A real farm simulation with fairly deep systems, with the focus on the bidding** | The farm decides what each lot is worth to *you*, and the ring is where that gets tested (§4). |
+| The crop duster | **Flies out of the Kalona airpark (closed), restored as a grass strip** | The strip is already inside the Highway 22 data (§5). |
+| Order | **One small item at a time: the bidding first, then the hub, then the farm, then the duster** | The bidding is the heart of the sale barn, so it's playable before anything else is built around it (§8). |
+
+---
+
+## 2. Where everything is
+
+Both driving routes start at the IA 1 / IA 22 four-way, at 1st St and E Ave on the west side
+of town. Positions below are in the Highway 22 route's game frame: x is metres east of
+UTM 15N E 602197, z is metres south of N 4592402.
+
+| Place | Real address / code | Game position (Highway 22 frame) | In the baked data today? |
+|---|---|---|---|
+| The four-way (both routes' start) | 1st St & E Ave | (5121, −1093) | Yes |
+| **Casey's** | 601 E Ave: the 6th St corner of E Ave | ≈ (5960, −1140), 840 m east of the four-way | Ground and lidar buildings yes. E Ave east of the route's end isn't a road in the data. |
+| **Kalona Sales Barn** | 121 9th St | ≈ (6290, −775), 9th St between A and B Ave | At the edge: the lidar buildings reach ±1000 m from the road and the barn is 999 m out. The streets stop at 7th St. |
+| **Kalona airpark** (closed) | F7R6+MW → 41.4917 N, 91.7377 W | (3174, −1708), 650 m south of IA 22, about 2 km west of the four-way | Yes, well inside |
+
+The Casey's and the barn positions come from the street grid and the address numbers. I'll
+check both against aerial imagery before building on them. A small cluster of low sheds and
+lean-tos at the barn's spot fits a sale barn's pens.
+
+**One shared frame for the town:** I'll bake a **Kalona town area**: ground, lidar
+buildings and streets for about 3 km × 3 km around the four-way, in the Highway 22 frame.
+That covers the Casey's, the barn and the airpark with room to spare, and **neither driving
+route changes**. The Highway 1 corridor joins that frame with a fixed offset (its origin is
+6,247 m east and 12,799 m north of Highway 22's), which the duster's larger map uses later.
+
+---
+
+## 3. The hub: inside Casey's
+
+### 3.1 What it looks like (from the research)
+- **Outside.** This is the post-2020 look in the Wikipedia photo of a current store:
+  - cream stucco walls over a dark brown base
+  - a red standing-seam metal roof
+  - a curved, barrel-topped parapet over the door, with the red sign box and the white
+    script "Casey's" logo with a black drop shadow
+  - a black awning over the glass doors
+  - small blue squares with red centres, like quilt blocks, on the walls
+  - an ice chest by the door, black bollards and a yellow curb
+  - a canopy over the pumps out front, with red edging
+
+  The Kalona store may be an older building in the pre-2020 colours. A photo of it from
+  you would let me match it, but the current look is the default until then.
+- **Inside.** This is the standard Casey's layout:
+  - the counter, with the **pizza kitchen** behind it
+  - a heated case of pizza slices and breakfast pizza
+  - the **donut case**
+  - the coffee and fountain-drink bar
+  - a back wall of lit cooler doors
+  - low aisles of snacks
+  - a checkout with the lottery case
+
+  It's all built in code from the same box, cylinder and quad helpers as the town, so it
+  costs no art pipeline and stays small for the web build.
+
+### 3.2 How the menu works
+- **The camera stands behind the counter, looking out through the front windows.** You see
+  the pumps, E Ave (IA 22) with traffic and the odd buggy going by, and the houses across
+  the street, all from the streamed world in the current weather and time of day.
+- **The menu is the existing Menu panel on the left**: ▲ ▼, Enter, touch and gamepad all
+  work as they do now. **When you move between lines, the camera turns to frame that
+  line's object:**
+
+| Line | What the camera looks at |
+|---|---|
+| **Highways 1 & 22** (the driving game) | The Iowa road-map rack by the door |
+| **Kalona Sales Barn** | This Thursday's **sale bill** pinned to the community board. It shows the early consignments, generated by the sale barn game itself. |
+| **Crop dusting** | An "Ag pilot wanted — Kalona airpark" flyer on the same board. It says "coming soon" until the game exists. |
+| Records / Leaderboard | The board's corner, where the top scores are pinned |
+| Settings, Quit | The counter |
+
+- Sounds: the door chime, the cooler hum and the fountain machine, made in code like the
+  engine sounds.
+- Choosing a game fades into it. Quitting a game brings you back through the door.
+
+---
+
+## 4. The sale barn game
+
+### 4.1 The idea
+You run a small cattle operation outside Kalona. **Every Thursday is sale day.** The whole
+farm (grass, hay, feed, health, the weather and the bank) exists to answer one question
+before a lot walks into the ring: **"what's the most I can pay for these?"** Then you have to
+win them at a price below that, against buyers who've done their own sums. Selling works the
+same way in reverse: when your calves come through the ring, you watch the bids and decide
+whether to let them go.
+
+### 4.2 The real sale, as the game uses it
+All of this is from kalonasalesbarn.com and its market reports. It sets the calendar, the
+order of the day and the prices.
+
+- **Weekly cattle sale: Thursdays at 9:00 AM.** The order is fat cattle first, then baby
+  calves, bred cows, pairs, feeder cattle, and market bulls & cows.
+- **Receiving:** the drive-through unloading chute is open Wednesday until 9 PM and
+  Thursday from 6:30 AM. Cattle should be checked in by 11 AM. **In the game, your cattle
+  have to be there by then or they don't sell this week.**
+- **Hay & bedding sale: Thursdays at 11:00 AM**, priced per bale (receiving Wednesday 8 AM
+  to 9 PM, load-out through Saturday noon).
+- **Special sales:** the **Day-After-Thanksgiving Feeder Sale** (1,104 head on Nov 27,
+  2026) and special bred-cow and feeder sales "as announced".
+- **Early consignments** are posted ahead, e.g. *"60 Angus Simm x Steers & Heifers. Double
+  Vacc. LTW. 600–800#"*. In the game they're your reason to show up on a given Thursday.
+- **Buyers** register for a buyer number with a driver's licence, plus a bank letter to pay
+  by cheque. Online bidding runs through DVAuction.
+- **Fed cattle:** the packers buy only from **BQA-certified** producers (Beef Quality
+  Assurance; free, done online). In the game, a short BQA quiz unlocks top prices for your
+  fat cattle.
+- **The Lunchroom**, just outside the ring, is open Wednesday and Thursday from 8 AM through
+  the sale. It serves pancakes, cinnamon rolls, sandwiches, the daily special, and
+  homemade pie with ice cream.
+
+**The price anchors** come from the Thursday, Dec 3, 2026 report (1,328 head) and the
+Thanksgiving sale. Prices are $/cwt (per 100 lb) unless noted:
+
+| Class | Real range | Notes for the game |
+|---|---|---|
+| Feeder steers 300–400# | $430–450 | The **price slide**: the lighter the calf, the more per pound. Heifers bring $20–80 less. |
+| Feeder steers 500–600# | $290–380 | |
+| Feeder steers 700–800# | $255–337.50 | |
+| Feeders 800–1,000# (Thanksgiving) | $245–349.75 | |
+| Fat cattle, Choice / Select | $210–220.50 / $205–210 | Holsteins $175–200 |
+| Market cows | $40–255 (most $100–149) | Price depends on flesh and how much meat they'll yield |
+| Market bulls | $130–224 | |
+| Bred cows & pairs | **$2,050–3,100 per head** | Bid per head, not per cwt |
+| Hay, large round alfalfa / grass / cornstalks | $45–140 / $45–105 / $30–70 **per bale** | The Thursday 11 AM hay sale, also an auction |
+
+The barn's commission and yardage rates aren't published. I'll use typical Midwest
+numbers from one tunable file, plus the real federal **$1/head beef checkoff**.
+
+### 4.3 The ring: the heart of the game
+- **The view:** you sit in the tiered seats around the ring, built from your photos.
+  - The gate opens and a lot walks in (the existing Angus and Hereford cows, plus new
+    shapes for calves, bulls and a Holstein).
+  - Above the auctioneer's block, the **board** shows head count, average weight and the
+    current bid.
+  - The **chant** appears as a caption ticker ("two-eighty-five, now ninety, ninety, will ya
+    give ninety…") over a rhythmic babble made in code from vowel-shaped noise. If you or a
+    friend can record a real chant, I'll cut it into numbers and fillers.
+  - **Ringmen** shout "Yep!" and point when they take a bid.
+- **How the bidding works:**
+  - The auctioneer opens high ("who'll give three hundred?") and drops until someone starts.
+  - Then he climbs in steps ($5, then $2, then $1 per cwt). He drops to half-steps as the
+    bidding slows, just as real auctioneers do.
+  - **You bid with one button, the nod, timed to the chant.** If nobody answers the ask,
+    it's "going… going…", then **SOLD**.
+  - Per-head classes (bred cows, pairs, baby calves) climb in $25–$100 steps.
+- **Your notebook** sits over the ring. For the lot in front of you, it shows:
+  - **your break-even price and your top bid**, worked out by your farm (§4.4) from the
+    lot's weight and type, what's in your barn and pasture right now, and what cattle like
+    these should sell for when they're done
+  - what you can see of the cattle, in clues you learn to read: uniform or mixed, fleshy or
+    thin, a dull eye or a cough (sick), "double vacc, LTW" from a consignor you've had good
+    luck with
+- **The other buyers** are the real game. Each is a made-up regular with their own needs,
+  money and habits:
+
+| Buyer | Buys | How they bid |
+|---|---|---|
+| **Order buyers** for feedlots | Loads of uniform feeders, 120 head at a time | Deep pockets but a fixed price limit from their order. They stop when the order's filled, so late in the sale they get **hungrier or vanish**. |
+| **Packer buyers** | Fat cattle, market cows and bulls | Bid to a grid (grade, yield, weight). Steady and hard to push. |
+| **Local backgrounders** | Light calves, small lots | Sometimes bid on feel. One of them **remembers you outbidding them** and runs you up. |
+| **Dairy-beef buyer** | Holsteins and bottle calves | Owns that corner of the market. |
+| **The online bidder** (DVAuction screen) | Anything | Shows on a screen by the block, with a lag: slow to answer, but sometimes doesn't quit. |
+
+  - Each buyer values a lot with the same market model as you, but with their own costs and
+    guesses plus some noise. Their limit moves with how badly they still need cattle today.
+  - **Tells:** a buyer near their limit takes longer to answer, and some have a habit (a
+    pen tap, a look at the phone). Bluffers answer fast right up until they stop.
+  - Over the weeks you get to know the regulars, and your notebook keeps what you've
+    learned about each one.
+- **Selling your own cattle:**
+  - You choose how to sort them into lots: uniform lots bring more, and steers and heifers
+    sell apart.
+  - You can set a **floor**. If the bidding stops short, they're "no sale" and go home with
+    you, at a fee.
+  - Fewer cattle on offer that week, or a bigger crowd, means better prices.
+- **Sale-day time:**
+  - The sale runs as a timeline in the real order. Lots you don't care about sell on
+    **fast-forward**: about two seconds each, prices flashing on the board. Press to slow
+    any lot down to live.
+  - You can **step out to the Lunchroom** between segments, where you overhear gossip
+    (a buyer's order filled, a drought out west, corn going up).
+  - The **11 AM hay sale** runs in a smaller ring with the same bidding, per bale.
+
+### 4.4 The farm: the deep systems
+Everything below runs as plain data with no scenes, so tests can simulate decades in
+seconds. The weekly farm turn is a single screen: alerts, pens, fields, the bank, and
+"Go to the sale".
+
+| System | What's simulated | What you decide | How it reaches the ring |
+|---|---|---|---|
+| **The cattle** | Each animal: breed (Angus, Simm-Angus, Hereford, Charolais-cross, Holstein), sex (steer, heifer, bull, cow), weight, frame, flesh (body condition 1–9), age, vaccinations, weaned or not, temperament, and a hidden **gain potential** | Sort, group, cull, keep heifers | Weight and type set the price and the slide. The hidden gain potential is the gamble. |
+| **Growth** | A simplified energy model. Upkeep rises with weight and in the cold, the rest goes to gain, and the ration and health cap it. A typical feeder gains 2–4 lb/day on a good ration, but only 1 lb/day on poor hay in January. | The ration for each pen: pasture, hay, corn, distillers grains, mineral | **Cost of gain**, the biggest term in your break-even |
+| **Grass** | Pasture growth by month: the spring flush, the summer slump, regrowth in the fall. Rain and drought change it. Overgrazing this year means less grass next year. | Head per pasture, rotating pastures, renting more | How many calves you can carry, and so how many you need to buy, and when |
+| **Hay** | Make your own (cut in June, July and August, rain risk, bale count and quality), or buy it at the Thursday hay sale | Cut, buy, how much to keep for winter | Winter cost of gain. A short hay year pushes everyone to sell, and feeder prices fall. |
+| **Health** | Shipping fever after the sale, worse for calves that are unvaccinated, unweaned, light or mixed from many farms. Plus pinkeye in summer, foot rot in mud, poor doers and death loss. | Vaccinate, treat (vet bills), pull sick ones, cull poor doers | Cheap, risky calves vs dear, "double vacc, LTW" ones: **a real bidding trade-off** |
+| **Weather** | A seasonal Iowa year: cold snaps, mud in spring, heat in summer, and drought years. It reuses the driving game's conditions for the look. | Shelter, bedding, when to haul | Gain, health and grass all move with it |
+| **Cow-calf** (later) | Bred cows calve in Feb–April, calf survival in the cold, weaning in the fall, breeding back | Buy bred cows and pairs, keep heifers, sell old cows | The bred cow, pairs and market cow parts of the sale |
+| **Fat cattle** (later) | Finish to 1,300–1,500 lb. The Choice vs Select grade depends on days on feed and genetics. Needs the BQA certificate. | When to sell (every extra week costs more and adds less) | The 9 AM fat cattle segment, against the packer buyers |
+| **The market** | A multi-year cattle cycle, **seasonal patterns** for each class (cheap calves in the fall run, dear grass cattle in spring), weekly noise, and supply (a big Thanksgiving run softens prices). Plus events: a drought sells off cows; dear corn pushes feeder prices down. | When to buy, when to sell, what kind | Each week's prices in the ring, and every buyer's limits |
+| **Money** | Cash, an operating loan from the bank with interest, a yearly review with the banker, commission, yardage, checkoff, trucking | Borrow, pay down, spend on facilities | Your budget on sale day: overspend and the banker calls |
+| **Hauling** (later) | Your pickup and gooseneck trailer (about 20 calves or 8 fats a load) or hired trucking. Weight lost on the way, and bruising. | Haul it yourself or hire it | Cattle that arrive gaunt or bruised bring less. And see §4.6. |
+
+**The weekly market report** comes out in the same layout as the barn's real one: receipts,
+the top steer and heifer, and ranges by class and weight. It also shows the early
+consignments for next week. It's your main research tool, and the board in Casey's shows the
+current one.
+
+### 4.5 Modes
+- **Career:** start with a rented pasture, a few acres of hay, a pickup and trailer, some
+  cash and a loan. Play week by week for as many years as you like, with net-worth goals and
+  a saved game.
+- **Sale day:** one Thursday with no farm. You're an order buyer with an order to fill
+  ("40 head of 500–600# black steers, average under $X") or a load to sell well. Quick to
+  play and good for learning the ring.
+- **Daily sale:** the same seeded Thursday for everyone, with a leaderboard on margin. It
+  works like the driving game's daily challenge.
+
+### 4.6 Ties to the rest of the collection
+- **Haul your cattle in the driving game:** drive the pickup and stock trailer over the real
+  roads from your farm to the barn. Rough driving costs weight and bruises, and so money.
+- The barn and its pens are built at their real spot, so they show up in Kalona in every
+  game.
+- Your pastures are real fields in the patchwork. The duster flies over them, and your cows
+  graze there in the driving game too.
+
+---
+
+## 5. The crop duster (after the sale barn)
+- **Base: the Kalona airpark** (closed), restored as a grass strip with a windsock, a
+  hangar, and a tender truck (the existing grain truck) to reload. The strip's line comes
+  from the ground data and imagery.
+- **Map:**
+  - First, the Highway 22 corridor: about 13 km long and 2.4 km wide, plus the town area.
+  - Then the Highway 1 corridor joined on through the shared frame, for an L-shaped map
+    about 37 km long.
+  - An "edge of the map" turn-back keeps you on the detailed ground.
+- **Loop:** take a work order, spray the marked fields (coverage tracked field by field,
+  shown as a wet tint), land to reload. Score coverage, time and clean flying, minus drift
+  onto houses, pastures and the creek, plus a bonus for flying under the wires.
+- **New:**
+  - a single-seat ag plane (a low-wing Pawnee-style to start)
+  - an arcade flight model with stalls and ground effect
+  - collisions with tree crowns and wires
+  - spray coverage tracking
+  - an altitude, airspeed and hopper HUD
+  - a radial engine sound
+  - a flying QA bot
+- **Reused:** the ground, fields and crops, trees, power lines (wires to fly under), the bird
+  flock (bird strikes), weather and wind, the spray shader, cows that scatter when you buzz
+  them, traffic below, and the cameras.
+
+---
+
+## 6. What's reused
+
+| Already built | Hub | Sale barn | Crop duster |
+|---|---|---|---|
+| Ground, fields, buildings, trees, streaming, both corridors | The view out the windows | Your farm and pastures, the barn in town | The whole map |
+| Field patchwork, one crop per quarter-quarter | | Your pastures, hay and corn ground | Which fields to spray |
+| Cows (Angus and Hereford, grazing or standing) | | The herd, and the cattle in the ring | They scatter when buzzed |
+| Weather and the five conditions | Day and night outside | The seasons' look, cold and mud | Wind and gusty storm days |
+| Menus, settings, touch and gamepad, records, leaderboard, daily challenge | All | All, plus a saved career | All |
+| Procedural sound | Store hum, door chime | The chant babble, cattle, the gate | Radial engine |
+| Car physics, traffic and the pickup model, roads | Traffic on E Ave | The cattle haul | Traffic below |
+| The grain truck | | Hauling grain from the co-op | The tender truck |
+| Power lines and birds | | | Wires and bird strikes |
+| QA bots, budget checks, headless tests | Menu QA | Simulated seasons and auctions | Flying autopilot |
+
+---
+
+## 7. Architecture
+- **Item 10 splits `main.gd`** (1,089 lines), which today both builds the world and runs the
+  drive.
+  - A new **`WorldBuilder`** takes over the world-building: the ground and streaming, fields,
+    corn, buildings, trees, power lines, livestock, sky and condition, and optional traffic.
+    It builds them around any focus point: the car, the hub's camera, the farm, or the plane.
+  - `main.gd` keeps the drive itself: the car, the run, the HUD, cops, deer and the menus.
+- **A new collection scene** boots into the hub. Each game is its own scene, entered from the
+  hub and returning to it.
+- **Records and leaderboards are keyed by game.**
+  - The driving records file and the server's existing boards stay exactly as they are.
+  - New games get their own records and their own leaderboard keys (`barn-daily`, …).
+  - The server gains a game column that defaults to the drive, so old clients keep working.
+- **The sale barn sim** is a set of plain GDScript classes with no nodes, so headless tests
+  can run years of it in seconds:
+  - the animals and pens, growth, health, grass and hay
+  - the market, the bidders and the auction state machine
+  - the career save
+  - every tunable number in one data file
+- **Names and wording** (Casey's, Kalona Sales Barn, Lunchroom menu) live in one strings file.
+- **Budgets:** the store and the ring are small rooms, held to the same draw-call and
+  triangle limits as the drive.
+
+### How I verify it (since I can't play it)
+- **The auction:**
+  - a bot sits through thousands of seeded lots, checking that:
+    - every auction ends
+    - no buyer goes over their limit
+    - prices land near the market model
+    - the order buyers drop out once their orders are filled
+- **Simulated seasons:** an autopilot farmer plays 10 years each with several strategies
+  (follow the break-even, buy cheap and risky, buy at random, never feed hay). The checks:
+  - gains stay within real bounds
+  - prices stay inside real ranges
+  - there are **no money exploits** (buying and reselling the same day must lose money)
+  - the careful farmer profits modestly in an average year, and the reckless one goes broke
+- **The real reports as tests:** a seeded Thursday in early December has to produce a
+  report whose ranges overlap the real Dec 3, 2026 one.
+- **Screenshots** of the hub, the ring, the board and the farm screen in each condition,
+  like the current menu QA.
+
+---
+
+## 8. The work, one item at a time
+Each item is small: one commit with its tests, something you can try or see. They go onto
+one open pull request until you say merge. The bidding comes first, because it's the heart
+of the sale barn and the quickest way to find out whether the game's fun. Until the hub
+exists, the sale barn gets a temporary line on the driving game's title screen. Items
+further down are rougher and will be re-planned once we get there.
+
+**The bidding**
+- [ ] 1. **The market model:** a price for any class, sex and weight in any week of the
+  year, anchored to the real Dec 3, 2026 report. Tests only; nothing to see yet.
+- [ ] 2. **One auction, bare:**
+  - the auctioneer's ask ladder: open high, drop, climb, then half-steps
+  - one-button bidding against one simple rival
+  - on a plain 2D screen, reached from a temporary "Kalona Sales Barn" line on the title
+    screen
+- [ ] 3. **Rival buyers:** a few made-up regulars, each with needs, money, a limit and a tell.
+- [ ] 4. **The notebook:** your break-even and top bid for the lot in the ring. It uses a
+  fixed cost of gain until the farm exists.
+- [ ] 5. **Sale day:** a run of lots in the real order of sale, with a buy order, a budget,
+  fast-forward and a result at the end.
+- [ ] 6. **The ring in 3D:** the seats, the board, the gate, and cattle walking in.
+- [ ] 7. **The chant:** the caption ticker, the babble sound and the ringmen's "Yep!".
+
+**The hub**
+- [ ] 8. **The collection shell:** the game starts at a hub menu with the driving game and the
+  sale barn inside it, and records are kept by game.
+- [ ] 9. **The daily sale** with its leaderboard (a game key on the server).
+- [ ] 10. **The world builder** split out of `main.gd`, so other scenes can show the real
+  world. Full QA drives, since the drive's world-building moves.
+- [ ] 11. **The Kalona town bake:** ground, buildings and streets around the four-way, the
+  Casey's, the barn and the airpark.
+- [ ] 12. **Casey's outside**, at 601 E Ave.
+- [ ] 13. **Casey's inside**, with the counter view, the menu camera and the board. The hub
+  moves in here.
+
+**The farm** (each item adds one system to a weekly turn)
+- [ ] 14. Your pens and cattle, growth on a ration, and the weekly turn between sales
+- [ ] 15. Selling your own: sorting into lots, a floor, no-sale
+- [ ] 16. The weekly market report in the barn's layout, with the early consignments
+- [ ] 17. Grass and pastures
+- [ ] 18. Hay, and the 11 AM hay sale
+- [ ] 19. Health
+- [ ] 20. Weather and the seasons
+- [ ] 21. Money: the loan, the banker, the fees
+- [ ] 22. The career save
+- [ ] 23. The cattle cycle and market events
+- [ ] 24. Fat cattle, grading and BQA
+- [ ] 25. Cow-calf
+- [ ] 26. The Lunchroom and its gossip
+- [ ] 27. Special sales, starting with the Thanksgiving feeder sale
+
+**Later**
+- [ ] The sale barn built in town, and the cattle haul in the pickup and trailer
+- [ ] The crop duster, starting with flying one field from the airpark (§5)
+- [ ] One shared bank across the games
+
+---
+
+## 9. Sources
+- **kalonasalesbarn.com:**
+  - the Cattle, Hay, Lunchroom, Contact and event pages
+  - the Dec 3, 2026 cattle and hay market reports
+  - the Nov 12, 2026 cattle report
+  - the Day-After-Thanksgiving Feeder Sale report (Nov 27, 2026)
+- **Casey's:** Wikipedia's article on Casey's General Stores (history, the October 2020
+  rebrand, the current logo) and its photo of a current store. The Kalona store is
+  Casey's at 601 E Ave.
+- **The airpark:** the plus code F7R6+MW, Kalona.
+- **Positions:** the game's own baked Highway 22 and Highway 1 data (streets and lidar
+  buildings).
+- Your four photos of the ring, the barn's outside and the Lunchroom.
