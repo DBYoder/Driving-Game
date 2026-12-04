@@ -343,7 +343,7 @@ exists, the sale barn gets a temporary line on the driving game's title screen. 
 further down are rougher and will be re-planned once we get there.
 
 **The bidding**
-- [ ] 1. **The market model:** a price for any class, sex and weight in any week of the
+- [x] 1. **The market model:** a price for any class, sex and weight in any week of the
   year, anchored to the real Dec 3, 2026 report. Tests only; nothing to see yet.
 - [ ] 2. **One auction, bare:**
   - the auctioneer's ask ladder: open high, drop, climb, then half-steps
