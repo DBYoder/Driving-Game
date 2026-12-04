@@ -22,6 +22,7 @@ var settings: Menu
 var records: Menu
 var leaderboard: Menu  ## the shared top tens (when there's a leaderboard)
 var daily: Menu  ## the daily challenge: what it is today, and today's top tens
+var barn: SaleRingScreen  ## the sale barn's ring (for now: until there's a hub, it's off the title screen)
 var challenge_day := ""  ## the day the daily challenge is for ("" = today, UTC; the menu QA picks one)
 var records_path := ""  ## where the records are kept ("" in tests: none)
 var _back_to: Menu  ## where the settings and records go back to
@@ -35,8 +36,8 @@ func setup(path: String) -> void:
 	title = _menu(route.title, "%s → %s" % [route.from, route.to], "left", 64, 6)
 	var web := OS.has_feature("web")  # in a browser: no quitting (close the tab), no radio
 	var shared := Leaderboard.enabled()
-	for b: Array in [["drive", "Drive"], ["challenge", "Daily challenge"], ["practice", "Practice"], ["records", "Records"],
-			["leaderboard", "Leaderboard"], ["settings", "Settings"], ["quit", "Quit"]]:
+	for b: Array in [["drive", "Drive"], ["challenge", "Daily challenge"], ["practice", "Practice"],
+			["barn", "Kalona Sales Barn"], ["records", "Records"], ["leaderboard", "Leaderboard"], ["settings", "Settings"], ["quit", "Quit"]]:
 		if not (web and b[0] == "quit") and not (not shared and b[0] == "leaderboard"):
 			title.add_button(b[0], b[1])
 	title.set_footer("▲ ▼ choose     Enter / A: OK          %s" % VERSION)
@@ -88,14 +89,21 @@ func setup(path: String) -> void:
 			_close(daily))
 	daily.closed.connect(func(): _close(daily))
 
+	barn = SaleRingScreen.new()
+	add_child(barn)
+	barn.setup()
+	barn.closed.connect(func(): title.open(maxi(title.items.find_custom(func(it): return it.id == "barn"), 0)))
+
 
 func any_open() -> bool:
-	return title.visible or pause.visible or settings.visible or records.visible or leaderboard.visible or daily.visible
+	return title.visible or pause.visible or settings.visible or records.visible or leaderboard.visible or daily.visible \
+		or barn.visible
 
 
 func close_all() -> void:
 	for m: Menu in [title, pause, settings, records, leaderboard, daily]:
 		m.close()
+	barn.visible = false
 
 
 func open_settings(from: Menu) -> void:
@@ -203,6 +211,9 @@ func _on_title(id: String) -> void:
 			drive.emit(id == "practice")
 		"challenge":
 			open_daily(title)
+		"barn":
+			title.close()
+			barn.open()
 		"records":
 			open_records(title)
 		"leaderboard":

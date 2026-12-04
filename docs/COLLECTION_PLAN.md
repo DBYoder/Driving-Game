@@ -345,7 +345,7 @@ further down are rougher and will be re-planned once we get there.
 **The bidding**
 - [x] 1. **The market model:** a price for any class, sex and weight in any week of the
   year, anchored to the real Dec 3, 2026 report. Tests only; nothing to see yet.
-- [ ] 2. **One auction, bare:**
+- [x] 2. **One auction, bare:**
   - the auctioneer's ask ladder: open high, drop, climb, then half-steps
   - one-button bidding against one simple rival
   - on a plain 2D screen, reached from a temporary "Kalona Sales Barn" line on the title

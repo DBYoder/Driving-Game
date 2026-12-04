@@ -3,7 +3,7 @@ extends Node
 ## A scripted walk through the menus, pressing buttons the way a player would:
 ##   HighwayOne --headless --fixed-fps 60 -- --qa-menus
 ## Title screen (its car drives itself, on runs that don't count) → Settings (High
-## graphics) → Records → Practice from mile 4 (gas, horn, a deputy on your tail) → pause →
+## graphics) → Records → the sale barn's ring (a bid) → Practice from mile 4 (gas, horn, a deputy on your tail) → pause →
 ## Change car (the chase stays behind) → back to the title → Drive a real run from Kalona →
 ## pause → quit to the title → the daily challenge (a day's that's on this route): its car,
 ## condition and seed, the same traps again on a restart → quit to the title. Checks each
@@ -26,8 +26,8 @@ func _ready() -> void:
 		func():
 			_expect(main.car.forward_speed() > 5.0, "the title screen's car drives itself (%.0f mph)" % (main.car.forward_speed() * Hud.MPH))
 			_expect(main.tracker.running() and not main.tracker.counts(), "on a run that doesn't count (no records, nothing posted)")
-			_press("menu_down", 4)
-			_expect(main.menus.title.selected_id() == "settings", "▼ ×4 gets to Settings")
+			_press("menu_down", 5)
+			_expect(main.menus.title.selected_id() == "settings", "▼ ×5 gets to Settings")
 			_press("menu_accept"),
 		func():
 			_expect(main.menus.settings.visible and not main.menus.title.visible, "Settings opens over the title")
@@ -47,6 +47,23 @@ func _ready() -> void:
 			_press("menu_accept"),
 		func():
 			_expect(main.menus.title.visible, "and closes")
+			_press("menu_up")
+			_expect(main.menus.title.selected_id() == "barn", "▲ to the Kalona Sales Barn")
+			_press("menu_accept"),
+		func():
+			var ring: SaleRingScreen = main.menus.barn
+			_expect(ring.visible and not main.menus.title.visible and ring.auction != null, "the sale ring opens, a lot in the ring")
+			_hold(2.5),
+		func():
+			var ring: SaleRingScreen = main.menus.barn
+			_expect(ring.auction.time > 2.0, "the auctioneer's selling them (%s)" % ring.chant(ring.auction))
+			if ring.auction.over():
+				_press("menu_accept")  # (gone already: the next lot)
+			_press("menu_accept")
+			_expect(ring.auction.high == ring.you, "Enter bids: you have it")
+			_press("menu_back"),
+		func():
+			_expect(main.menus.title.visible and main.menus.title.selected_id() == "barn", "Esc goes back to the title")
 			_press("menu_up")
 			_expect(main.menus.title.selected_id() == "practice", "▲ to Practice")
 			_press("menu_accept"),

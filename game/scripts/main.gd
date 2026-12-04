@@ -11,7 +11,7 @@ extends Node3D
 ##   --car=<id>           windstar, tercel or legend (skips the car-select screen)
 ##   --garage             open the car-select screen even with other options (--practice: for a practice run)
 ##   --title              open the title screen even with other options
-##   --menu=<id>          and open settings, records or pause (for screenshots)
+##   --menu=<id>          and open settings, records, barn (the sale ring) or pause (for screenshots)
 ##   --damage=<0..1>      start with the car beaten up (for looking at the damage)
 ##   --orbit              circle the car with the camera (for screenshots)
 ##   --chase              start with a deputy on your tail
@@ -375,6 +375,9 @@ func _ready() -> void:
 			menus.open_settings(menus.title if menus.title.visible else menus.pause)
 		"records":
 			menus.open_records(menus.title)
+		"barn":
+			menus.title.close()
+			menus.barn.open()
 		"pause":
 			toggle_pause()
 
@@ -546,7 +549,7 @@ func _reset_world() -> void:
 
 ## Pause (the pause menu) or carry on. Not over the garage or the other menus.
 func toggle_pause() -> void:
-	if garage.visible or menus.title.visible or menus.settings.visible or menus.records.visible:
+	if garage.visible or (menus.any_open() and not menus.pause.visible):
 		return
 	if get_tree().paused:
 		resume()
