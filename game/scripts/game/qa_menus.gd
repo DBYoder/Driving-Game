@@ -2,8 +2,9 @@ class_name QaMenus
 extends Node
 ## A scripted walk through the menus, pressing buttons the way a player would:
 ##   HighwayOne --headless --fixed-fps 60 -- --qa-menus
-## Title screen (its car drives itself, on runs that don't count) → Settings (High
-## graphics) → Records → the sale barn's ring (a bid) → Practice from mile 4 (gas, horn, a deputy on your tail) → pause →
+## The Kalona hub (its car drives itself, on runs that don't count) → the sale barn's ring
+## (a bid) → the records, by game → the driving game's title screen → Settings (High
+## graphics) → Records → Practice from mile 4 (gas, horn, a deputy on your tail) → pause →
 ## Change car (the chase stays behind) → back to the title → Drive a real run from Kalona →
 ## pause → quit to the title → the daily challenge (a day's that's on this route): its car,
 ## condition and seed, the same traps again on a restart → quit to the title. Checks each
@@ -21,38 +22,17 @@ var _traps: Array = []
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_steps = [
-		func(): _expect(main.menus.title.visible, "the title screen is up at the start"),
+		func(): _expect(main.menus.hub.visible and not main.menus.title.visible, "the Kalona hub is up at the start"),
 		func(): _hold(3.0),
 		func():
-			_expect(main.car.forward_speed() > 5.0, "the title screen's car drives itself (%.0f mph)" % (main.car.forward_speed() * Hud.MPH))
+			_expect(main.car.forward_speed() > 5.0, "the hub's car drives itself (%.0f mph)" % (main.car.forward_speed() * Hud.MPH))
 			_expect(main.tracker.running() and not main.tracker.counts(), "on a run that doesn't count (no records, nothing posted)")
-			_press("menu_down", 5)
-			_expect(main.menus.title.selected_id() == "settings", "▼ ×5 gets to Settings")
-			_press("menu_accept"),
-		func():
-			_expect(main.menus.settings.visible and not main.menus.title.visible, "Settings opens over the title")
-			_press("menu_right")
-			_expect(Settings.preset == "high", "◀ ▶ changes the graphics (now %s)" % Settings.preset)
-			_expect(get_viewport().msaa_3d == Viewport.MSAA_2X, "High turns on anti-aliasing")
-			_press("menu_left")
-			_press("menu_back"),
-		func():
-			_expect(main.menus.title.visible and main.menus.title.selected_id() == "settings", "Esc goes back to the title")
 			_press("menu_down")
-			_expect(main.menus.title.selected_id() == "quit", "▼ to Quit")
-			_press("menu_up", 2)
-			_press("menu_accept"),
-		func():
-			_expect(main.menus.records.visible, "Records opens")
-			_press("menu_accept"),
-		func():
-			_expect(main.menus.title.visible, "and closes")
-			_press("menu_up")
-			_expect(main.menus.title.selected_id() == "barn", "▲ to the Kalona Sales Barn")
+			_expect(main.menus.hub.selected_id() == "barn", "▼ to the Kalona Sales Barn")
 			_press("menu_accept"),
 		func():
 			var ring: SaleRingScreen = main.menus.barn
-			_expect(ring.visible and not main.menus.title.visible and ring.auction != null, "the sale ring opens, a lot in the ring")
+			_expect(ring.visible and not main.menus.hub.visible and ring.auction != null, "the sale ring opens, a lot in the ring")
 			_expect(ring.auction.lot.kind == CattleMarket.FAT, "the fat cattle first (%s)" % ring.auction.lot.describe())
 			_press("menu_right")
 			_expect(ring.sale.fits(ring.auction.lot), "→ skips to a lot on your order (lot %d)" % ring.auction.lot.number)
@@ -68,7 +48,44 @@ func _ready() -> void:
 			_expect(ring.auction.high == ring.you, "Enter bids: you have it")
 			_press("menu_back"),
 		func():
-			_expect(main.menus.title.visible and main.menus.title.selected_id() == "barn", "Esc goes back to the title")
+			_expect(main.menus.hub.visible and main.menus.hub.selected_id() == "barn", "Esc goes back to the hub, on the sale barn")
+			_expect(not get_viewport().disable_3d, "and the world's drawn again")
+			_press("menu_down", 2)
+			_expect(main.menus.hub.selected_id() == "records", "▼ ▼ to Records")
+			_press("menu_accept"),
+		func():
+			_expect(main.menus.records.visible and main.menus.barn_records.text != "", "Records opens, with the sale barn's (%s)"
+				% main.menus.barn_records.text.replace("\n", " / "))
+			_press("menu_accept"),
+		func():
+			_expect(main.menus.hub.visible and main.menus.hub.selected_id() == "records", "and closes, back to the hub")
+			_press("menu_up", 3)
+			_expect(main.menus.hub.selected_id() == "driving", "▲ ×3 to Highways 1 & 22")
+			_press("menu_accept"),
+		func():
+			_expect(main.menus.title.visible and not main.menus.hub.visible, "the driving game's title screen")
+			var settings_at := _line(main.menus.title, "settings")
+			_press("menu_down", settings_at)
+			_expect(main.menus.title.selected_id() == "settings", "▼ ×%d gets to Settings" % settings_at)
+			_press("menu_accept"),
+		func():
+			_expect(main.menus.settings.visible and not main.menus.title.visible, "Settings opens over the title")
+			_press("menu_right")
+			_expect(Settings.preset == "high", "◀ ▶ changes the graphics (now %s)" % Settings.preset)
+			_expect(get_viewport().msaa_3d == Viewport.MSAA_2X, "High turns on anti-aliasing")
+			_press("menu_left")
+			_press("menu_back"),
+		func():
+			_expect(main.menus.title.visible and main.menus.title.selected_id() == "settings", "Esc goes back to the title")
+			_press("menu_down")
+			_expect(main.menus.title.selected_id() == "hub", "▼ to Back to Kalona")
+			_press("menu_up", 2)
+			_press("menu_accept"),
+		func():
+			_expect(main.menus.records.visible, "Records opens")
+			_press("menu_accept"),
+		func():
+			_expect(main.menus.title.visible, "and closes")
 			_press("menu_up")
 			_expect(main.menus.title.selected_id() == "practice", "▲ to Practice")
 			_press("menu_accept"),
@@ -183,6 +200,11 @@ func _press(action: String, times := 1) -> void:
 			e.pressed = pressed
 			Input.parse_input_event(e)
 		Input.flush_buffered_events()
+
+
+## Where a menu's line is.
+static func _line(menu: Menu, id: String) -> int:
+	return menu.items.find_custom(func(it): return it.id == id)
 
 
 func _hold(seconds: float) -> void:

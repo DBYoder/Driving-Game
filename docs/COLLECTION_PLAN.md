@@ -359,7 +359,7 @@ further down are rougher and will be re-planned once we get there.
 - [x] 7. **The chant:** the caption ticker, the babble sound and the ringmen's "Yep!".
 
 **The hub**
-- [ ] 8. **The collection shell:** the game starts at a hub menu with the driving game and the
+- [x] 8. **The collection shell:** the game starts at a hub menu with the driving game and the
   sale barn inside it, and records are kept by game.
 - [ ] 9. **The daily sale** with its leaderboard (a game key on the server).
 - [ ] 10. **The world builder** split out of `main.gd`, so other scenes can show the real

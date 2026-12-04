@@ -1,7 +1,9 @@
 class_name Menus
 extends Node
-## The title screen, the pause menu, the settings, the records, the leaderboard and the
-## daily challenge, and getting between them. Main does what they ask (see the signals).
+## The hub (the Kalona games: the driving game, the sale barn, the crop duster to come),
+## the driving game's title screen, the pause menu, the settings, the records (kept by game),
+## the leaderboard and the daily challenge, and getting between them. Main does what they
+## ask (see the signals).
 
 signal drive(practice: bool)  ## off to the garage
 signal challenge(day: String)  ## drive the daily challenge
@@ -16,13 +18,15 @@ const SETTINGS := [["preset", "Graphics"], ["render_scale", "Resolution"], ["sce
 	["shadows", "Shadows"], ["fullscreen", "Display"], ["master_volume", "Volume"], ["effects_volume", "Car and effects"],
 	["radio_volume", "Radio"], ["rumble", "Controller rumble"], ["shake", "Camera shake"], ["ghost", "Ghost car"], ["touch_controls", "Touch controls"]]
 
-var title: Menu
+var hub: Menu  ## where the game starts: pick a game (docs/COLLECTION_PLAN.md §8, item 8; in Casey's, later)
+var title: Menu  ## the driving game's
 var pause: Menu
 var settings: Menu
 var records: Menu
 var leaderboard: Menu  ## the shared top tens (when there's a leaderboard)
 var daily: Menu  ## the daily challenge: what it is today, and today's top tens
-var barn: SaleRingScreen  ## the sale barn's ring (for now: until there's a hub, it's off the title screen)
+var barn: SaleRingScreen  ## the sale barn's ring
+var barn_records: Label  ## the sale barn's, on the records screen
 var challenge_day := ""  ## the day the daily challenge is for ("" = today, UTC; the menu QA picks one)
 var records_path := ""  ## where the records are kept ("" in tests: none)
 var _back_to: Menu  ## where the settings and records go back to
@@ -33,16 +37,25 @@ func setup(path: String) -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
 	var route := Routes.info()
-	title = _menu(route.title, "%s → %s" % [route.from, route.to], "left", 64, 6)
 	var web := OS.has_feature("web")  # in a browser: no quitting (close the tab), no radio
 	var shared := Leaderboard.enabled()
+	hub = _menu("KALONA", "Games from a small Iowa town", "left", 64, 6)
+	for b: Array in [["driving", "Highways 1 & 22"], ["barn", "Kalona Sales Barn"], ["duster", "Crop dusting"],
+			["records", "Records"], ["settings", "Settings"], ["quit", "Quit"]]:
+		if not (web and b[0] == "quit"):
+			hub.add_button(b[0], b[1])
+	hub.set_footer("▲ ▼ choose     Enter / A: OK          %s" % VERSION)
+	hub.chosen.connect(_on_hub)
+	hub.closed.connect(func(): hub.open(hub.items.size() - 1))  # Esc: over to Quit (or Settings, on the web)
+
+	title = _menu(route.title, "%s → %s" % [route.from, route.to], "left", 64, 6)
 	for b: Array in [["drive", "Drive"], ["challenge", "Daily challenge"], ["practice", "Practice"],
-			["barn", "Kalona Sales Barn"], ["records", "Records"], ["leaderboard", "Leaderboard"], ["settings", "Settings"], ["quit", "Quit"]]:
-		if not (web and b[0] == "quit") and not (not shared and b[0] == "leaderboard"):
+			["records", "Records"], ["leaderboard", "Leaderboard"], ["settings", "Settings"], ["hub", "Back to Kalona"]]:
+		if not (not shared and b[0] == "leaderboard"):
 			title.add_button(b[0], b[1])
 	title.set_footer("▲ ▼ choose     Enter / A: OK          %s" % VERSION)
 	title.chosen.connect(_on_title)
-	title.closed.connect(func(): title.open(title.items.size() - 1))  # Esc: over to Quit
+	title.closed.connect(func(): title.open(title.items.size() - 1))  # Esc: over to Back to Kalona
 
 	pause = _menu("PAUSED", "", "center", 44, 6)
 	for b: Array in [["resume", "Resume"], ["restart", "Restart the run"], ["garage", "Change car"],
@@ -66,7 +79,7 @@ func setup(path: String) -> void:
 	settings.chosen.connect(func(_id): _close(settings))
 	settings.closed.connect(func(): _close(settings))
 
-	records = _menu("RECORDS", "%s: best score and time to %s" % [route.title.capitalize(), route.to], "center", 40, 8)
+	records = _menu("RECORDS", "Kept by game", "center", 40, 8)
 	records.add_button("back", "Back")
 	records.set_footer("Esc / B: back")
 	records.chosen.connect(func(_id): _close(records))
@@ -92,16 +105,41 @@ func setup(path: String) -> void:
 	barn = SaleRingScreen.new()
 	add_child(barn)
 	barn.setup()
-	barn.closed.connect(func(): title.open(maxi(title.items.find_custom(func(it): return it.id == "barn"), 0)))
+	barn.records_path = records_path
+	barn.closed.connect(func(): hub.open(_line(hub, "barn")))
+
+
+## Where a menu's line is (its first, if it hasn't one).
+static func _line(menu: Menu, id: String) -> int:
+	return maxi(menu.items.find_custom(func(it): return it.id == id), 0)
+
+
+## The hub: off to a game.
+func _on_hub(id: String) -> void:
+	match id:
+		"driving":
+			hub.close()
+			title.open()
+		"barn":
+			hub.close()
+			barn.open()
+		"duster":
+			hub.set_subtitle("Crop dusting from the Kalona airpark: coming, not built yet")
+		"records":
+			open_records(hub)
+		"settings":
+			open_settings(hub)
+		"quit":
+			quit.emit()
 
 
 func any_open() -> bool:
-	return title.visible or pause.visible or settings.visible or records.visible or leaderboard.visible or daily.visible \
-		or barn.visible
+	return hub.visible or title.visible or pause.visible or settings.visible or records.visible or leaderboard.visible \
+		or daily.visible or barn.visible
 
 
 func close_all() -> void:
-	for m: Menu in [title, pause, settings, records, leaderboard, daily]:
+	for m: Menu in [hub, title, pause, settings, records, leaderboard, daily]:
 		m.close()
 	barn.visible = false
 
@@ -116,7 +154,7 @@ func open_settings(from: Menu) -> void:
 func open_records(from: Menu) -> void:
 	_back_to = from
 	from.close()
-	records.set_body(_records_table())
+	records.set_body(_records_body())
 	records.open()
 
 
@@ -211,17 +249,16 @@ func _on_title(id: String) -> void:
 			drive.emit(id == "practice")
 		"challenge":
 			open_daily(title)
-		"barn":
-			title.close()
-			barn.open()
 		"records":
 			open_records(title)
 		"leaderboard":
 			open_leaderboard(title)
 		"settings":
 			open_settings(title)
-		"quit":
-			quit.emit()
+		"hub":
+			title.close()
+			hub.set_subtitle("Games from a small Iowa town")
+			hub.open(_line(hub, "driving"))
 
 
 func _on_pause(id: String) -> void:
@@ -253,6 +290,23 @@ func _close(menu: Menu) -> void:
 func _refresh_settings() -> void:
 	for s: Array in SETTINGS + [["player_name", ""]]:
 		settings.set_value(s[0], Settings.describe(s[0]))
+
+
+## The records, game by game: the driving game's best score and time for every car in
+## every condition, and the sale barn's best day.
+func _records_body() -> VBoxContainer:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 8)
+	var route := Routes.info()
+	box.add_child(CarSelect._label("%s: BEST SCORE AND TIME TO %s" % [route.title.to_upper(), route.to.to_upper()], 18, Menu.GOLD))
+	box.add_child(_records_table())
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(0, 10)
+	box.add_child(gap)
+	box.add_child(CarSelect._label("KALONA SALES BARN", 18, Menu.GOLD))
+	barn_records = CarSelect._label(BarnRecords.describe(records_path), 18, Color.WHITE)
+	box.add_child(barn_records)
+	return box
 
 
 ## Best score and time for every car in every condition.

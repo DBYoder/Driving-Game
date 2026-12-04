@@ -1,5 +1,5 @@
 extends "res://tests/test_case.gd"
-## The sale ring's screen (SaleRingScreen), off the title screen for now: a Thursday's lots
+## The sale ring's screen (SaleRingScreen), off the Kalona hub: a Thursday's lots
 ## in the order of sale, one button to bid, your order to fill, and how you did.
 
 
@@ -17,18 +17,18 @@ func _press(ring: SaleRingScreen, action: String) -> void:
 	ring._unhandled_input(e)
 
 
-func test_off_the_title_screen() -> void:
+func test_off_the_hub() -> void:
 	var menus := Menus.new()
 	(Engine.get_main_loop() as SceneTree).root.add_child(menus)
 	menus.setup("")
-	var ids: Array = menus.title.items.map(func(it): return it.id)
-	check(ids.find("barn") == ids.find("practice") + 1, "Kalona Sales Barn, under Practice")
-	menus.title.open(ids.find("barn"))
-	menus.title.accept()
-	check(menus.barn.visible and not menus.title.visible and menus.any_open(), "it opens the ring, over the title screen")
+	var ids: Array = menus.hub.items.map(func(it): return it.id)
+	check(ids.find("barn") == ids.find("driving") + 1, "Kalona Sales Barn, under the driving game")
+	menus.hub.open(ids.find("barn"))
+	menus.hub.accept()
+	check(menus.barn.visible and not menus.hub.visible and menus.any_open(), "it opens the ring, over the hub")
 	check(menus.barn.auction != null and not menus.barn.auction.over(), "with a lot in the ring")
 	_press(menus.barn, "menu_back")
-	check(menus.title.visible and not menus.barn.visible and menus.title.selected_id() == "barn", "Esc goes back to the title, on its line")
+	check(menus.hub.visible and not menus.barn.visible and menus.hub.selected_id() == "barn", "Esc goes back to the hub, on its line")
 	menus.free()
 
 

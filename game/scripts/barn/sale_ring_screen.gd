@@ -18,6 +18,8 @@ const FAST := 10.0  ## how much faster the lots you're not after go by
 const PAUSE := 2.0  ## seconds between a lot selling and the next coming in (live; fast: a fifth of it)
 
 var market := CattleMarket.new()
+var records_path := ""  ## where the records are kept (BarnRecords; "": none, in tests)
+var best_day := false  ## the sale just over was your best yet
 var sale: SaleDay
 var day := 337  ## of the year (the sale's)
 var index := -1  ## the lot in the ring, in the sale's lots
@@ -386,9 +388,11 @@ func _finish() -> void:
 	finished = true
 	var short := maxi(sale.order.head - filled, 0)
 	score = margin - SaleDay.SHORT * short
-	result = "That's the sale. You bought %d head, %d of the %d you came for, for %s. On your plans they'll make %s%s. Your day: %s." % [
+	best_day = BarnRecords.add_sale(records_path, sale.date, score, head_bought)
+	result = "That's the sale. You bought %d head, %d of the %d you came for, for %s. On your plans they'll make %s%s. Your day: %s.%s" % [
 		head_bought, mini(filled, sale.order.head), sale.order.head, _money(sale.order.budget - money), _signed(margin),
-		", less %s for the %d head you're short" % [_money(SaleDay.SHORT * short), short] if short > 0 else "", _signed(score)]
+		", less %s for the %d head you're short" % [_money(SaleDay.SHORT * short), short] if short > 0 else "", _signed(score),
+		" Your best day yet!" if best_day else ""]
 	_refresh()
 
 

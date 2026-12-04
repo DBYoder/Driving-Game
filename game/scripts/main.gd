@@ -10,8 +10,8 @@ extends Node3D
 ##   --autopilot-mph=<n>  the autopilot's cruising speed (default 70)
 ##   --car=<id>           windstar, tercel or legend (skips the car-select screen)
 ##   --garage             open the car-select screen even with other options (--practice: for a practice run)
-##   --title              open the title screen even with other options
-##   --menu=<id>          and open settings, records, barn (the sale ring) or pause (for screenshots)
+##   --title              open the driving game's title screen (not the Kalona hub) even with other options
+##   --menu=<id>          and open settings, records, hub (the Kalona games), barn (the sale ring) or pause (screenshots)
 ##   --barn-skip          and in the sale ring, skip to the first lot on your order
 ##   --damage=<0..1>      start with the car beaten up (for looking at the damage)
 ##   --orbit              circle the car with the camera (for screenshots)
@@ -368,7 +368,7 @@ func _ready() -> void:
 	elif args.has("garage"):
 		open_garage(args.has("practice"))
 	elif args.has("title") or args.has("qa-menus") or not skip_garage:
-		open_title()
+		open_title(not args.has("title"))  # (the game starts at the hub; --title: the driving game's title)
 	elif not _testing and not args.has("smoke-test") and not shooting and not args.has("benchmark"):
 		radio.start()
 	match args.get("menu", ""):
@@ -376,8 +376,11 @@ func _ready() -> void:
 			menus.open_settings(menus.title if menus.title.visible else menus.pause)
 		"records":
 			menus.open_records(menus.title)
+		"hub":
+			menus.close_all()
+			menus.hub.open()
 		"barn":
-			menus.title.close()
+			menus.close_all()
 			menus.barn.open()
 			if args.has("barn-skip"):
 				menus.barn.skip_ahead()
@@ -448,7 +451,7 @@ func _physics_process(delta: float) -> void:
 	scenery.focus = car.global_position
 	_aim_town_glow()
 	# The title screen's car: off again from Kalona if it wrecks or gets to the finish.
-	if menus.title.visible and (tracker.over() or car.driver == null):
+	if (menus.title.visible or menus.hub.visible) and (tracker.over() or car.driver == null):
 		_demo_wait += delta
 		if _demo_wait > 3.0:
 			_start_demo()
@@ -567,8 +570,9 @@ func resume() -> void:
 
 
 ## The title screen: the car you drove last cruising up the road on its own in the
-## conditions you drove in, the camera circling it, the menu beside it.
-func open_title() -> void:
+## conditions you drove in, the camera circling it, the menu beside it (`hub`: the Kalona
+## games' menu, where the game starts; otherwise the driving game's).
+func open_title(hub := false) -> void:
 	get_tree().paused = false
 	menus.close_all()
 	garage.visible = false
@@ -587,7 +591,7 @@ func open_title() -> void:
 	run.car_changed()
 	_start_demo()
 	camera.showroom = true
-	menus.title.open()
+	(menus.hub if hub else menus.title).open()
 	radio.start()
 
 
