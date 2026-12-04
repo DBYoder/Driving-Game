@@ -63,5 +63,25 @@ func test_let_them_go() -> void:
 		ring._process(1.0 / 30.0)
 		t += 1.0 / 30.0
 	check(ring.auction.over() and ring.bought == 0 and ring.margin == 0.0, "sit on your hands and you buy nothing")
-	check(ring.result.begins_with("Buyer") or ring.result.begins_with("No sale"), "somebody else gets them: %s" % ring.result)
+	check(ring.result.contains(" got them at ") or ring.result.begins_with("No sale"), "somebody else gets them: %s" % ring.result)
+	ring.free()
+
+
+func test_the_regulars_in_the_seats() -> void:
+	var ring := _ring()
+	ring.open()
+	check(ring.regulars.size() == 5 and ring._seats.text.begins_with("Merle: "), "the regulars, in the seats: %s" % ring._seats.text)
+	var tells := 0
+	var regulars_bought := 0
+	for i in 40:
+		var t := 0.0
+		while not ring.auction.over() and t < 120.0:
+			ring._process(1.0 / 30.0)
+			tells += int(ring._tell.text != "")
+			t += 1.0 / 30.0
+		regulars_bought += int(ring.auction.high is Regular)
+		ring.next_lot()
+	check(regulars_bought > 10, "they buy plenty (%d of 40 lots)" % regulars_bought)
+	check(tells > 0, "and give themselves away now and then")
+	check(ring.regulars[0].wanted < ring.regulars[0].order or ring.regulars[1].money < 600000.0, "and spend their money")
 	ring.free()

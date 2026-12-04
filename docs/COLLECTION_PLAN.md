@@ -350,7 +350,7 @@ further down are rougher and will be re-planned once we get there.
   - one-button bidding against one simple rival
   - on a plain 2D screen, reached from a temporary "Kalona Sales Barn" line on the title
     screen
-- [ ] 3. **Rival buyers:** a few made-up regulars, each with needs, money, a limit and a tell.
+- [x] 3. **Rival buyers:** a few made-up regulars, each with needs, money, a limit and a tell.
 - [ ] 4. **The notebook:** your break-even and top bid for the lot in the ring. It uses a
   fixed cost of gain until the farm exists.
 - [ ] 5. **Sale day:** a run of lots in the real order of sale, with a buy order, a budget,

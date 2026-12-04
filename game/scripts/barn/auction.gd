@@ -36,6 +36,7 @@ var high: Bidder  ## who has it
 var step := 0  ## which of STEPS he's climbing in
 var going := 0  ## asks at the smallest step nobody's taken (1: going once, 2: going twice)
 var time := 0.0  ## since the lot came in
+var took_after := 0.0  ## how long the last bid took, after its ask (seconds: a tell)
 var worth := 0.0  ## what the auctioneer reckons they're worth (the market's middle for them)
 var rng := RandomNumberGenerator.new()
 var _held := 0.0  ## how long the ask has stood
@@ -69,8 +70,13 @@ func beat() -> float:
 func take(b: Bidder) -> bool:
 	if over() or high == b:
 		return false
+	var was := high
+	took_after = _held
 	bid = ask
 	high = b
+	b.took(self)
+	if was:
+		was.outbid(b)
 	if state == State.OPENING:
 		state = State.BIDDING
 		step = 0

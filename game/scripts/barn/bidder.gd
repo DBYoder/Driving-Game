@@ -19,3 +19,13 @@ func answer(auction: Auction, rng: RandomNumberGenerator) -> float:
 	if auction.ask > most + 0.001:
 		return INF
 	return rng.randf_range(quickness.x, quickness.y) * auction.beat()
+
+
+## They took an ask (the bid's theirs now).
+func took(_auction: Auction) -> void:
+	pass
+
+
+## Somebody took the bid off them.
+func outbid(_by: Bidder) -> void:
+	pass
