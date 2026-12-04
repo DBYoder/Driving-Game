@@ -1,7 +1,8 @@
 class_name SaleRingScreen
 extends CanvasLayer
-## The sale ring, bare for now (docs/COLLECTION_PLAN.md §8, items 2–3): a lot at a time
-## through the ring against the regulars (Regular) and the rest of the crowd, and one
+## The sale ring, bare for now (docs/COLLECTION_PLAN.md §8, items 2–4): a lot at a time
+## through the ring against the regulars (Regular) and the rest of the crowd, your notebook
+## beside it (Notebook: the plan for them, your break-even and your top bid), and one
 ## button to bid. Enter / Space / A (or the BID button) nods; once they're sold it brings in
 ## the next lot. Esc / B goes back. The 3D ring and the chant come in later items.
 
@@ -22,6 +23,7 @@ var margin := 0.0  ## what they're worth, less what you paid ($)
 var result := ""  ## how the last lot went
 var _lot_no := 0
 var _worth := 0.0  ## what the lot in the ring's really worth ($/cwt or $/head)
+var plan := {}  ## your notebook's plan for the lot in the ring (Notebook.plan(), from how they look)
 var _settled := true
 var _high: Bidder  ## who had it when the tell was last read
 var _told := ""  ## the last tell
@@ -33,6 +35,9 @@ var _who: Label
 var _tell: Label
 var _seats: Label
 var _guide: Label
+var _plan_text: Label
+var _top: Label
+var _over: Label
 var _result: Label
 var _tally: Label
 var _bid: Button
@@ -56,13 +61,16 @@ func setup(seed_value := 0) -> void:
 	back.color = Color(0.07, 0.06, 0.05)
 	back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(back)
+	var both := HBoxContainer.new()
+	both.set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_MINSIZE)
+	both.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	both.grow_vertical = Control.GROW_DIRECTION_BOTH
+	both.add_theme_constant_override("separation", 30)
+	add_child(both)
 	var column := VBoxContainer.new()
-	column.set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_MINSIZE)
-	column.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	column.grow_vertical = Control.GROW_DIRECTION_BOTH
-	column.custom_minimum_size.x = 900
+	column.custom_minimum_size.x = 740
 	column.add_theme_constant_override("separation", 12)
-	add_child(column)
+	both.add_child(column)
 	column.add_child(CarSelect._label("KALONA SALES BARN  ·  THE RING", 22, Menu.GOLD))
 	_lot = _add(column, 32, Color.WHITE)
 	_looks = _add(column, 20, Menu.DIM)
@@ -79,7 +87,6 @@ func setup(seed_value := 0) -> void:
 	_chant = _add(column, 30, Color.WHITE)
 	_who = _add(column, 24, Menu.DIM)
 	_tell = _add(column, 20, Color(0.95, 0.8, 0.55))
-	_guide = _add(column, 18, Menu.DIM)
 	_bid = _button(column, "BID", 40)
 	_bid.custom_minimum_size = Vector2(280, 84)
 	_bid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -95,7 +102,32 @@ func setup(seed_value := 0) -> void:
 	_seats = _add(column, 16, Menu.DIM)
 	_tally = _add(column, 20, Menu.GOLD)
 	column.add_child(CarSelect._label("Enter / Space / A: bid, then the next lot     Esc / B: back", 14, Color(0.7, 0.72, 0.75)))
+	both.add_child(_notebook())
 	visible = false
+
+
+## The notebook, beside the ring.
+func _notebook() -> Control:
+	var panel := PanelContainer.new()
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.13, 0.11, 0.08)
+	style.set_corner_radius_all(8)
+	style.set_content_margin_all(20)
+	panel.add_theme_stylebox_override("panel", style)
+	panel.custom_minimum_size.x = 380
+	panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var notes := VBoxContainer.new()
+	notes.add_theme_constant_override("separation", 14)
+	panel.add_child(notes)
+	notes.add_child(CarSelect._label("YOUR NOTEBOOK", 20, Menu.GOLD))
+	_guide = _add(notes, 17, Menu.DIM)
+	_plan_text = _add(notes, 18, Color.WHITE)
+	_top = _add(notes, 28, Menu.GOLD)
+	_over = _add(notes, 18, Color(1.0, 0.45, 0.4))
+	for label: Label in [_guide, _plan_text]:
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		label.custom_minimum_size.x = 340
+	return panel
 
 
 func open() -> void:
@@ -123,6 +155,7 @@ func next_lot() -> void:
 	crowd.limit = _worth * rng.randf_range(0.85, 0.97)
 	bidders.append(crowd)
 	auction = Auction.new(lot, bidders, _worth, rng.randi())
+	plan = Notebook.plan(lot, market, day, lot.guess())
 	_settled = false
 	_high = null
 	_told = ""
@@ -165,16 +198,22 @@ func _settle() -> void:
 	var lot := auction.lot
 	if auction.state == Auction.State.NO_SALE:
 		result = "No sale: they go home."
+	# How it really comes out: the plan at their true quality (or, with no plan, what they're worth today).
+	var truth := Notebook.plan(lot, market, day, lot.quality)
+	var each := Notebook.profit(truth, auction.bid) if truth.ok else (lot.total(_worth) - lot.total(auction.bid)) / lot.head
+	if auction.state == Auction.State.NO_SALE:
+		pass
 	elif auction.high == you:
 		bought += 1
-		var gain := lot.total(_worth) - lot.total(auction.bid)
-		margin += gain
-		result = "Yours at %s: %s. They're worth about %s, so %s." % [_price(auction.bid), _money(lot.total(auction.bid)),
-			_price(_worth), ("you made " if gain >= 0.0 else "you gave ") + _money(absf(gain))]
+		margin += each * lot.head
+		result = "Yours at %s: %s. %s %s %s a head (%s the lot)." % [_price(auction.bid), _money(lot.total(auction.bid)),
+			"Fed out, they'll" if truth.ok else "They'll", "make about" if each >= 0.0 else "lose about", _money(absf(each)),
+			_money(absf(each * lot.head))]
 	else:
 		if auction.high is Regular:
 			(auction.high as Regular).bought(lot, auction.bid)
-		result = "%s got them at %s. They were worth about %s." % [_who_is(auction.high), _price(auction.bid), _price(_worth)]
+		result = "%s got them at %s. %s %s a head." % [_who_is(auction.high), _price(auction.bid),
+			"On your plan they'd have made" if each >= 0.0 else "On your plan they'd have lost", _money(absf(each))]
 
 
 func _refresh() -> void:
@@ -196,7 +235,17 @@ func _refresh() -> void:
 	_seats.text = "  ·  ".join(regulars.map(func(r: Regular): return "%s: %s" % [r.name, r.status(auction)]))
 	var low := market.price(lot.kind, day, 0.25, lot.weight, lot.sex, lot.holstein)
 	var high := market.price(lot.kind, day, 0.75, lot.weight, lot.sex, lot.holstein)
-	_guide.text = "This week, most cattle like these bring %s to %s" % [_price(snappedf(low, 1.0)), _price(snappedf(high, 1.0))]
+	_guide.text = "This week, most cattle like these bring %s to %s." % [_price(snappedf(low, 1.0)), _price(snappedf(high, 1.0))]
+	if plan.ok:
+		_plan_text.text = "Feed them to %s#: %d days, back through the ring about %s.\nThey'd bring about %s then, %s a head after the feed, losses and selling.\nBreak-even today: %s" % [
+			Hud._fmt(int(plan.sell_weight)), plan.days, Notebook.date(plan.sell_day), _price(plan.sell_price),
+			_money(plan.net), _price(plan.break_even)]
+		_top.text = "Your top:  %s" % _price(snappedf(plan.top, 0.25))
+		_over.text = "He's asking over your top." if not auction.over() and auction.ask > plan.top else ""
+	else:
+		_plan_text.text = plan.why
+		_top.text = ""
+		_over.text = ""
 	_bid.disabled = auction.over() or yours
 	_next.visible = auction.over()
 	_result.text = result

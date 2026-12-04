@@ -59,10 +59,10 @@ static func per_head(kind: String) -> bool:
 
 
 ## A class's price that day against its year's average (a feeder's by its weight: from a
-## calf's season up to 550# to a yearling's from 750#).
+## calf's season up to 450#, over to a yearling's from 850#).
 static func season(kind: String, day: float, weight := 550.0) -> float:
 	if kind == FEEDER:
-		return lerpf(_season("calf", day), _season("yearling", day), clampf((weight - 550.0) / 200.0, 0.0, 1.0))
+		return lerpf(_season("calf", day), _season("yearling", day), clampf((weight - 450.0) / 400.0, 0.0, 1.0))
 	return _season(kind, day)
 
 
@@ -92,16 +92,19 @@ static func _quantile(id: String, q: float) -> float:
 	return lerpf(prices[i], prices[i + 1], at - i)
 
 
-## A feeder's low and high at a weight: straight between the weight bands' middles (and
-## the end bands' outside them).
+## A feeder's low and high at a weight: what one brings a head straight between the weight
+## bands' middles (so a heavier one always brings more), and the end bands' prices outside
+## them.
 static func _feeder_range(sex: String, weight: float) -> Vector2:
 	var rows: Array = _feeders[sex]
 	if weight <= rows[0][0]:
 		return Vector2(rows[0][1], rows[0][2])
 	for i in rows.size() - 1:
-		if weight <= rows[i + 1][0]:
-			var t: float = (weight - rows[i][0]) / (rows[i + 1][0] - rows[i][0])
-			return Vector2(lerpf(rows[i][1], rows[i + 1][1], t), lerpf(rows[i][2], rows[i + 1][2], t))
+		var a: Array = rows[i]
+		var b: Array = rows[i + 1]
+		if weight <= b[0]:
+			var t: float = (weight - a[0]) / (b[0] - a[0])
+			return Vector2(lerpf(a[1] * a[0], b[1] * b[0], t), lerpf(a[2] * a[0], b[2] * b[0], t)) / weight
 	return Vector2(rows[-1][1], rows[-1][2])
 
 
@@ -141,7 +144,8 @@ static func _build() -> void:
 
 ## One sex's feeder ranges by weight: the weekly reports' bands averaged, and the bands they
 ## don't have from the special sale, brought down to a Thursday's prices by how much more
-## its bands brought than the same bands at the weekly sales.
+## its bands brought than the same bands at the weekly sales; each band at least the one
+## before's worth a head, plus MarketData.GAIN_FLOOR a pound.
 static func _feeder_rows(sex: String) -> Array:
 	var bands := {}  # band -> [low, high, reports]
 	for r: Dictionary in MarketData.REPORTS:
@@ -171,4 +175,8 @@ static func _feeder_rows(sex: String) -> Array:
 		else:
 			rows.append([band + 50.0, special[band][0] * ratio, special[band][1] * ratio])
 	rows.sort_custom(func(a, b): return a[0] < b[0])
+	for i in range(1, rows.size()):  # (heavier always brings more a head: MarketData.GAIN_FLOOR)
+		for j in [1, 2]:
+			var least: float = (rows[i - 1][j] * rows[i - 1][0] + 100.0 * MarketData.GAIN_FLOOR * (rows[i][0] - rows[i - 1][0])) / rows[i][0]
+			rows[i][j] = maxf(rows[i][j], least)
 	return rows

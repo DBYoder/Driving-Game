@@ -4,6 +4,8 @@ extends RefCounted
 
 const BREEDS := ["Angus", "Simm-Angus", "black white-face", "Hereford", "Charolais-cross", "red Angus"]
 const SEX_WORDS := {"steer": ["steer", "steers"], "heifer": ["heifer", "heifers"], "bull": ["bull", "bulls"]}
+## How they look from the seats, by quality: [up to, the words].
+const LOOKS := [[0.15, "plain: thin, a few rough ones"], [0.4, "fair"], [0.65, "good"], [0.88, "thick and even"], [1.0, "fancy"]]
 
 var number := 1  ## the lot number
 var kind := CattleMarket.FEEDER
@@ -68,15 +70,20 @@ func describe() -> String:
 
 ## How they look from the seats: what you've got to judge them by.
 func looks() -> String:
-	if quality < 0.15:
-		return "plain: thin, a few rough ones"
-	if quality < 0.4:
-		return "fair"
-	if quality < 0.65:
-		return "good"
-	if quality < 0.88:
-		return "thick and even"
-	return "fancy"
+	for band: Array in LOOKS:
+		if quality < band[0]:
+			return band[1]
+	return LOOKS[-1][1]
+
+
+## What you'd guess their quality is from how they look: the middle of what looks like that.
+func guess() -> float:
+	var low := 0.0
+	for band: Array in LOOKS:
+		if quality < band[0] or band == LOOKS[-1]:
+			return (low + band[0]) * 0.5
+		low = band[0]
+	return 0.5
 
 
 ## The whole lot's weight in hundredweight (what a $/cwt price is times).

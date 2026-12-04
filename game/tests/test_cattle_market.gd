@@ -67,6 +67,12 @@ func test_the_price_slide() -> void:
 			var heavy := market.price(CattleMarket.FEEDER, day, 0.5, 850.0, sex)
 			check(light > heavy * 1.3, "day %d, %ss: a 350# calf brings far more a pound than an 850# yearling ($%.2f, $%.2f)" % [day, sex, light, heavy])
 			check(light * 3.5 < heavy * 8.5, "but less a head")
+			for q: float in [0.0, 0.5, 1.0]:
+				var last_head := 0.0
+				for w in range(250, 1000, 10):
+					var head := market.value(CattleMarket.FEEDER, day, q, w, sex)
+					check(head > last_head, "day %d: a %d# %s brings more a head than a lighter one ($%.0f)" % [day, w, sex, head])
+					last_head = head
 
 
 func test_steers_heifers_and_bulls() -> void:

@@ -60,10 +60,16 @@ const SPECIAL := {
 	},
 }
 
+## The least a feeder's extra pounds are worth, $ a lb, from one weight band to the next. A
+## heavier feeder always brings more a head than a lighter one; the reports' heaviest bands
+## are thin (a few head, sometimes plain ones: the Thanksgiving sale's 900–1,000# steers
+## brought less a head than its 800–900#), so they're held up to this.
+const GAIN_FLOOR := 1.1
+
 ## How much less a bull calf brings than a steer, by weight: none while they're light, then
 ## the cost and setback of cutting him. (The Thanksgiving sale's bulls: 0–8% under its
 ## steers from 500#.)
-const BULL_DISCOUNT := [[400.0, 0.0], [700.0, 0.07]]
+const BULL_DISCOUNT := [[400.0, 0.0], [800.0, 0.07]]
 
 ## The seasons, January to December: each class's price that month against its year's
 ## average. These are the usual Midwest shapes, rounded: calves cheapest in the fall run
