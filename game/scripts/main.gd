@@ -12,6 +12,7 @@ extends Node3D
 ##   --garage             open the car-select screen even with other options (--practice: for a practice run)
 ##   --title              open the title screen even with other options
 ##   --menu=<id>          and open settings, records, barn (the sale ring) or pause (for screenshots)
+##   --barn-skip          and in the sale ring, skip to the first lot on your order
 ##   --damage=<0..1>      start with the car beaten up (for looking at the damage)
 ##   --orbit              circle the car with the camera (for screenshots)
 ##   --chase              start with a deputy on your tail
@@ -378,6 +379,8 @@ func _ready() -> void:
 		"barn":
 			menus.title.close()
 			menus.barn.open()
+			if args.has("barn-skip"):
+				menus.barn.skip_ahead()
 		"pause":
 			toggle_pause()
 

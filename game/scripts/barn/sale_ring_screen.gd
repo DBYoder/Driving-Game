@@ -1,13 +1,14 @@
 class_name SaleRingScreen
 extends CanvasLayer
-## A Thursday in the sale ring, bare for now (docs/COLLECTION_PLAN.md §8, items 2–5): the
-## day's lots in the real order of sale (SaleDay), against the regulars (Regular) and the
-## rest of the crowd, with your order to fill and your notebook beside the ring (Notebook:
-## the plan for each lot, your break-even and your top bid).
+## A Thursday in the sale ring (docs/COLLECTION_PLAN.md §8, items 2–6): the day's lots in
+## the real order of sale (SaleDay), walking into the ring (SaleRing, in 3D behind the
+## panels), against the regulars (Regular) and the rest of the crowd, with your order to
+## fill and your notebook beside the ring (Notebook: the plan for each lot, your break-even
+## and your top bid).
 ##
 ## Lots your order's after come through live; the rest go by fast, unless you bid. Enter /
 ## Space / A (or BID) nods; → skips ahead to the next lot your order's after; Esc / B goes
-## back. At the end of the day: how you did. The 3D ring and the chant come in later items.
+## back. At the end of the day: how you did. The chant comes in a later item.
 
 signal closed
 
@@ -35,6 +36,7 @@ var finished := false  ## the sale's over
 var result := ""  ## how the last lot went (or the day)
 var plan := {}  ## your notebook's plan for the lot in the ring (Notebook.plan(), from how they look)
 var watching := false  ## you've slowed this lot down (by bidding on it)
+var ring: SaleRing  ## the ring in 3D, behind the panels
 var _worth := 0.0  ## what the lot in the ring's really worth ($/cwt or $/head)
 var _settled := true
 var _wait := 0.0  ## since the lot sold
@@ -43,7 +45,7 @@ var _told := ""  ## the last tell
 var _when: Label
 var _lot: Label
 var _looks: Label
-var _board: Label
+var _board: Label3D  ## the ring's board
 var _chant: Label
 var _who: Label
 var _tell: Label
@@ -58,6 +60,7 @@ var _result: Label
 var _bid: Button
 var _next: Button
 var _skip: Button
+var _viewport: SubViewport
 
 
 ## `seed_value` 0: a new sale every time.
@@ -71,77 +74,113 @@ func setup(seed_value := 0) -> void:
 	else:
 		rng.randomize()
 	regulars = Regular.cast()
-	var back := ColorRect.new()
-	back.color = Color(0.07, 0.06, 0.05)
-	back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(back)
-	var both := HBoxContainer.new()
-	both.set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_MINSIZE)
-	both.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	both.grow_vertical = Control.GROW_DIRECTION_BOTH
-	both.add_theme_constant_override("separation", 30)
-	add_child(both)
+	# The ring, behind it all.
+	var view := SubViewportContainer.new()
+	view.stretch = true
+	view.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(view)
+	_viewport = SubViewport.new()
+	_viewport.own_world_3d = true
+	_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	view.add_child(_viewport)
+	ring = SaleRing.new()
+	_viewport.add_child(ring)
+	_board = ring.board
+	# Over it: the lot at the top, the chant and the bidding at the bottom, the notebook on the right.
+	var top := _panel(0.6)
+	top.position = Vector2(20, 16)
+	add_child(top)
+	var heading := VBoxContainer.new()
+	heading.custom_minimum_size.x = 780
+	heading.add_theme_constant_override("separation", 4)
+	top.add_child(heading)
+	_when = _add(heading, 18, Menu.GOLD)
+	_lot = _add(heading, 28, Color.WHITE)
+	_looks = _add(heading, 18, Menu.DIM)
+	var bottom := _panel(0.66)
+	bottom.anchor_top = 1.0
+	bottom.anchor_bottom = 1.0
+	bottom.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	bottom.offset_left = 20
+	bottom.offset_top = -16
+	bottom.offset_bottom = -16
+	add_child(bottom)
 	var column := VBoxContainer.new()
-	column.custom_minimum_size.x = 740
-	column.add_theme_constant_override("separation", 10)
-	both.add_child(column)
-	_when = _add(column, 20, Menu.GOLD)
-	_lot = _add(column, 30, Color.WHITE)
-	_looks = _add(column, 20, Menu.DIM)
-	var board := PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.0, 0.0, 0.0)
-	style.border_color = Color(0.35, 0.3, 0.2)
-	style.set_border_width_all(3)
-	style.set_content_margin_all(12)
-	board.add_theme_stylebox_override("panel", style)
-	column.add_child(board)
-	_board = CarSelect._label("", 38, Color(1.0, 0.55, 0.2))
-	board.add_child(_board)
-	_chant = _add(column, 28, Color.WHITE)
-	_who = _add(column, 22, Menu.DIM)
-	_tell = _add(column, 19, Color(0.95, 0.8, 0.55))
-	_bid = _button(column, "BID", 38)
-	_bid.custom_minimum_size = Vector2(260, 76)
-	_bid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_bid.pressed.connect(bid)
-	_result = _add(column, 20, Color.WHITE)
+	column.custom_minimum_size.x = 780
+	column.add_theme_constant_override("separation", 6)
+	bottom.add_child(column)
+	_chant = _add(column, 26, Color.WHITE)
+	_who = _add(column, 20, Menu.DIM)
+	_tell = _add(column, 18, Color(0.95, 0.8, 0.55))
+	_result = _add(column, 18, Color.WHITE)
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 40)
+	row.add_theme_constant_override("separation", 22)
 	column.add_child(row)
-	_next = _button(row, "Next lot", 22)
+	_bid = _button(row, "BID", 32)
+	_bid.custom_minimum_size = Vector2(200, 58)
+	_bid.pressed.connect(bid)
+	_next = _button(row, "Next lot", 20)
 	_next.pressed.connect(func(): new_sale() if finished else next_lot())
-	_skip = _button(row, "Skip to your next lot", 22)
+	_skip = _button(row, "Skip to your next lot", 20)
 	_skip.pressed.connect(skip_ahead)
-	_button(row, "Back", 22).pressed.connect(close)
-	_seats = _add(column, 16, Menu.DIM)
-	column.add_child(CarSelect._label("Enter / Space / A: bid     →: skip to your next lot     Esc / B: back", 14, Color(0.7, 0.72, 0.75)))
-	both.add_child(_notebook())
+	_button(row, "Back", 20).pressed.connect(close)
+	_seats = _add(column, 15, Menu.DIM)
+	add_child(_notebook())
 	visible = false
+	visibility_changed.connect(_shown)
+
+
+## Shown, the ring's drawn instead of the world behind it (which can't be seen anyway);
+## hidden (however it's hidden: Menus.close_all() too), the other way round.
+func _shown() -> void:
+	_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS if visible else SubViewport.UPDATE_DISABLED
+	if is_inside_tree():
+		_viewport.msaa_3d = get_viewport().msaa_3d
+		get_viewport().disable_3d = visible
+
+
+## A see-through panel over the ring.
+static func _panel(alpha: float) -> PanelContainer:
+	var panel := PanelContainer.new()
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.05, 0.045, 0.04, alpha)
+	style.set_corner_radius_all(8)
+	style.set_content_margin_all(14)
+	panel.add_theme_stylebox_override("panel", style)
+	return panel
 
 
 ## The notebook, beside the ring: your order, and the plan for the lot in the ring.
 func _notebook() -> Control:
 	var panel := PanelContainer.new()
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.13, 0.11, 0.08)
+	style.bg_color = Color(0.13, 0.11, 0.08, 0.92)
 	style.set_corner_radius_all(8)
-	style.set_content_margin_all(20)
+	style.set_content_margin_all(18)
 	panel.add_theme_stylebox_override("panel", style)
 	panel.custom_minimum_size.x = 380
-	panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	panel.anchor_left = 1.0
+	panel.anchor_right = 1.0
+	panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	panel.offset_left = -20
+	panel.offset_right = -20
+	panel.offset_top = 16
 	var notes := VBoxContainer.new()
-	notes.add_theme_constant_override("separation", 12)
+	notes.add_theme_constant_override("separation", 10)
 	panel.add_child(notes)
 	notes.add_child(CarSelect._label("YOUR NOTEBOOK", 20, Menu.GOLD))
-	_order = _add(notes, 17, Color.WHITE)
+	_order = _add(notes, 16, Color.WHITE)
 	notes.add_child(HSeparator.new())
-	_fit = _add(notes, 18, GREEN)
-	_guide = _add(notes, 16, Menu.DIM)
-	_plan_text = _add(notes, 17, Color.WHITE)
-	_top = _add(notes, 26, Menu.GOLD)
-	_over = _add(notes, 17, Color(1.0, 0.45, 0.4))
+	_fit = _add(notes, 17, GREEN)
+	_guide = _add(notes, 15, Menu.DIM)
+	_plan_text = _add(notes, 16, Color.WHITE)
+	_top = _add(notes, 24, Menu.GOLD)
+	_over = _add(notes, 16, Color(1.0, 0.45, 0.4))
+	notes.add_child(HSeparator.new())
+	var keys := CarSelect._label("Enter / Space / A: bid\n→: skip to your next lot\nEsc / B: back", 13, Color(0.7, 0.72, 0.75))
+	notes.add_child(keys)
 	for label: Label in [_order, _guide, _plan_text]:
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		label.custom_minimum_size.x = 340
@@ -197,6 +236,7 @@ func next_lot() -> void:
 	crowd.limit = _worth * rng.randf_range(0.85, 0.97)
 	bidders.append(crowd)
 	auction = Auction.new(lot, bidders, _worth, rng.randi())
+	ring.bring_in(lot)
 	plan = Notebook.plan(lot, market, day, lot.guess())
 	watching = false
 	_settled = false
@@ -263,7 +303,10 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
-	if not visible or auction == null or finished:
+	if not visible or auction == null:
+		return
+	ring.step(delta * (1.0 if finished or live() else 3.0))  # (the cattle hurry too, on lots going by fast)
+	if finished:
 		return
 	if not auction.over():
 		auction.tick(delta * (1.0 if live() else FAST))
@@ -280,6 +323,7 @@ func _process(delta: float) -> void:
 
 func _settle() -> void:
 	_settled = true
+	ring.send_out()
 	var lot := auction.lot
 	# How it really comes out: the plan at their true quality (or, with no plan, what they're worth today).
 	var truth := Notebook.plan(lot, market, day, lot.quality)
@@ -323,6 +367,7 @@ func _refresh() -> void:
 	_order.text = "Your order: %s.\n%d of %d bought  ·  %s of %s left\nOn your plans so far: %s" % [sale.describe_order(),
 		mini(filled, sale.order.head), sale.order.head, _money(money), _money(sale.order.budget), _signed(margin)]
 	_result.text = result
+	_result.visible = result != ""
 	_bid.disabled = finished or auction.over() or auction.high == you or not can_afford()
 	_next.visible = finished or auction.over()
 	_next.text = "New sale" if finished else "Next lot"
@@ -330,12 +375,13 @@ func _refresh() -> void:
 	if finished:
 		for label: Label in [_lot, _looks, _chant, _who, _tell, _fit, _guide, _plan_text, _top, _over]:
 			label.text = ""
+		_tell.visible = false
 		_board.text = "SALE'S OVER"
 		_seats.text = ""
 		return
 	_lot.text = "Lot %d:  %s" % [lot.number, lot.describe()]
 	_looks.text = "They look %s." % lot.looks()
-	_board.text = "HEAD %d      AVG %s#      %s" % [lot.head, Hud._fmt(int(lot.weight)),
+	_board.text = "HEAD %d     AVG %s#\n%s" % [lot.head, Hud._fmt(int(lot.weight)),
 		_price(auction.bid) if auction.high else "—"]
 	_chant.text = chant(auction)
 	var yours := auction.high == you
@@ -345,6 +391,7 @@ func _refresh() -> void:
 		_high = auction.high
 		_told = (_high as Regular).tell(auction) if _high is Regular else ""
 	_tell.text = _told
+	_tell.visible = _told != ""
 	_seats.text = "  ·  ".join(regulars.map(func(r: Regular): return "%s: %s" % [r.name, r.status(auction)]))
 	var fits := sale.fits(lot)
 	_fit.text = "Your order's after these." if fits else ("Going by fast: not on your order." if not live() else "Not on your order.")

@@ -355,7 +355,7 @@ further down are rougher and will be re-planned once we get there.
   fixed cost of gain until the farm exists.
 - [x] 5. **Sale day:** a run of lots in the real order of sale, with a buy order, a budget,
   fast-forward and a result at the end.
-- [ ] 6. **The ring in 3D:** the seats, the board, the gate, and cattle walking in.
+- [x] 6. **The ring in 3D:** the seats, the board, the gate, and cattle walking in.
 - [ ] 7. **The chant:** the caption ticker, the babble sound and the ringmen's "Yep!".
 
 **The hub**
