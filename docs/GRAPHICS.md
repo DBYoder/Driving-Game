@@ -214,8 +214,8 @@ grove, which reads as one canopy and is fine for now.
   - Traffic's cars and trucks: 0.3 and 0.2 (`TrafficModels.GLOSSY`).
 - **Night:**
   - The moon: 0.12 → 0.28.
-  - The towns' glow on the haze (`sky.gdshader` `town_glow`, aimed by `main.gd`
-    `_aim_town_glow`): a sodium-orange glow low on the horizon toward each end of the route.
+  - The towns' glow on the haze (`sky.gdshader` `town_glow`, aimed by `WorldBuilder`
+    `aim_town_glow`): a sodium-orange glow low on the horizon toward each end of the route.
     Iowa City is brightest; it fades as you drive into a town.
   - It's aimed again only every 400 m, and only at night, since the sky's reflection is
     redrawn when it changes.

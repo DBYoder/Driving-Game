@@ -237,10 +237,11 @@ game/                  Godot 4.6.3 project (GL Compatibility renderer)
                        (highway1, highway22; generated, committed)
   scripts/route/       Routes (the routes and which is on), RouteData, TerrainTiles,
                        HorizonTerrain: loading and querying the baked data
-  scripts/world/       road, street and terrain meshes and colliders, streaming, roadside
-                       signs, the start and finish intersections, power lines, the lidar
-                       buildings and trees (Scenery), hand-built landmarks, weather and
-                       black ice
+  scripts/world/       WorldBuilder (the world built around any point: the drive's car, or
+                       another scene's camera), road, street and terrain meshes and
+                       colliders, streaming, roadside signs, the start and finish
+                       intersections, power lines, the lidar buildings and trees
+                       (Scenery), hand-built landmarks, weather and black ice
   scripts/car/         raycast car physics, the three cars (CarStats), models and damage,
                        the boost, drivers, engine sound, skid marks and dust
   scripts/game/        run rules, scoring and combos, records, the conditions, the radio, sound
@@ -249,7 +250,10 @@ game/                  Godot 4.6.3 project (GL Compatibility renderer)
   scripts/traffic/     other road users and crashing into them
   scripts/cops/        speed traps, chases and their rules, the deputies' driving, the siren
   scripts/hazards/     deer
-  scripts/ui/          the HUD, results, the garage (car select), the title screen and menus
+  scripts/barn/        the Kalona Sales Barn: the cattle market, the sale day, the auction,
+                       the regulars, the notebook, the ring in 3D, the chant, the records
+  scripts/ui/          the HUD, results, the garage (car select), the Kalona hub, the title
+                       screen and menus
   scripts/autoload/    the controls and the player's settings
   shaders/             flat-shaded terrain, road and street paint, the corn canopy, the sky
   tests/               headless GDScript tests

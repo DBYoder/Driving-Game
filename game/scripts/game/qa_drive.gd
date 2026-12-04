@@ -413,11 +413,11 @@ func _finish() -> void:
 			_problems.append("car visibly inside %s for %d ticks (worst %.2f near mile %.2f)" % [
 				kind, _clips.visible_ticks[kind], _clips.worst[kind], _clips.worst_mile[kind]])
 	var main := get_parent()
-	var pop_in := {"horizon": main.streamer.nearest_pop_in.far, "road": main.streamer.nearest_pop_in.road,
-		"terrain": main.streamer.nearest_pop_in.tile, "streets": main.streamer.nearest_pop_in.street,
+	var pop_in := {"horizon": main.world.streamer.nearest_pop_in.far, "road": main.world.streamer.nearest_pop_in.road,
+		"terrain": main.world.streamer.nearest_pop_in.tile, "streets": main.world.streamer.nearest_pop_in.street,
 		"props": main.props.nearest_pop_in,
 		"corn": main.corn.nearest_pop_in, "traffic": main.traffic.nearest_pop_in,
-		"deer": main.deer.nearest_pop_in, "scenery": main.scenery.nearest_pop_in}
+		"deer": main.deer.nearest_pop_in, "scenery": main.world.scenery.nearest_pop_in}
 	print("  nearest pop-in: %s; traffic gone at %s" % [
 		", ".join(pop_in.keys().map(func(k): return "%s %s" % [k, _meters(pop_in[k])])),
 		_meters(main.traffic.nearest_pop_out)])

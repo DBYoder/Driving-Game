@@ -293,12 +293,21 @@ current one.
 ---
 
 ## 7. Architecture
-- **Item 10 splits `main.gd`** (1,089 lines), which today both builds the world and runs the
+- **Item 10 split `main.gd`** (1,103 lines, now about 900), which built the world and ran the
   drive.
-  - A new **`WorldBuilder`** takes over the world-building: the ground and streaming, fields,
-    corn, buildings, trees, power lines, livestock, sky and condition, and optional traffic.
-    It builds them around any focus point: the car, the hub's camera, the farm, or the plane.
-  - `main.gd` keeps the drive itself: the car, the run, the HUD, cops, deer and the menus.
+  - **`WorldBuilder`** (`scripts/world/world_builder.gd`) builds the world around any focus
+    point: the car, the hub's camera, the farm, or the plane. It owns:
+    - the sky, the sun and the haze
+    - the ground, the road and its streets, streamed in around the focus
+    - the fields' patchwork
+    - the buildings and the trees, the landmarks, the roadside, the lots, the junctions, the
+      crossroads, the bridges, the power lines and the night's lamps
+    - the graphics settings and the condition's look and light, the towns' glow, and the
+      world clock
+  - `main.gd` keeps the drive itself: the car, the run, the HUD, the cops, the deer and the
+    menus. It also keeps what follows the car: the corn, the props, the livestock, the
+    traffic and the weather. Those take the car today. They get a focus of their own when a
+    scene needs them (the farm's livestock, the view from Casey's).
 - **A new collection scene** boots into the hub. Each game is its own scene, entered from the
   hub and returning to it.
 - **Records and leaderboards are keyed by game.**
@@ -362,7 +371,7 @@ further down are rougher and will be re-planned once we get there.
 - [x] 8. **The collection shell:** the game starts at a hub menu with the driving game and the
   sale barn inside it, and records are kept by game.
 - [x] 9. **The daily sale** with its leaderboard (a game key on the server).
-- [ ] 10. **The world builder** split out of `main.gd`, so other scenes can show the real
+- [x] 10. **The world builder** split out of `main.gd`, so other scenes can show the real
   world. Full QA drives, since the drive's world-building moves.
 - [ ] 11. **The Kalona town bake:** ground, buildings and streets around the four-way, the
   Casey's, the barn and the airpark.
