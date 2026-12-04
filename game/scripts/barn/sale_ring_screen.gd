@@ -1,32 +1,46 @@
 class_name SaleRingScreen
 extends CanvasLayer
-## The sale ring, bare for now (docs/COLLECTION_PLAN.md §8, items 2–4): a lot at a time
-## through the ring against the regulars (Regular) and the rest of the crowd, your notebook
-## beside it (Notebook: the plan for them, your break-even and your top bid), and one
-## button to bid. Enter / Space / A (or the BID button) nods; once they're sold it brings in
-## the next lot. Esc / B goes back. The 3D ring and the chant come in later items.
+## A Thursday in the sale ring, bare for now (docs/COLLECTION_PLAN.md §8, items 2–5): the
+## day's lots in the real order of sale (SaleDay), against the regulars (Regular) and the
+## rest of the crowd, with your order to fill and your notebook beside the ring (Notebook:
+## the plan for each lot, your break-even and your top bid).
+##
+## Lots your order's after come through live; the rest go by fast, unless you bid. Enter /
+## Space / A (or BID) nods; → skips ahead to the next lot your order's after; Esc / B goes
+## back. At the end of the day: how you did. The 3D ring and the chant come in later items.
 
 signal closed
 
 const YOU := 52  ## your buyer number
 const GREEN := Color(0.45, 0.95, 0.5)
+const FAST := 10.0  ## how much faster the lots you're not after go by
+const PAUSE := 2.0  ## seconds between a lot selling and the next coming in (live; fast: a fifth of it)
 
 var market := CattleMarket.new()
-var day := 337  ## of the year: the reports' week, for now
+var sale: SaleDay
+var day := 337  ## of the year (the sale's)
+var index := -1  ## the lot in the ring, in the sale's lots
 var auction: Auction
 var you := Bidder.new()
 var regulars: Array[Regular] = []  ## in the seats all day
 var crowd := Bidder.new()  ## everybody else, as one bidder: never far over the middle of the market
 var rng := RandomNumberGenerator.new()
+var money := 0.0  ## of your order's budget, left
+var filled := 0  ## head bought that your order's after
+var head_bought := 0  ## all you've bought
 var bought := 0  ## lots you've bought
-var margin := 0.0  ## what they're worth, less what you paid ($)
-var result := ""  ## how the last lot went
-var _lot_no := 0
-var _worth := 0.0  ## what the lot in the ring's really worth ($/cwt or $/head)
+var margin := 0.0  ## what what you've bought makes on your plans ($)
+var score := 0.0  ## the day's: margin, less what your order's short
+var finished := false  ## the sale's over
+var result := ""  ## how the last lot went (or the day)
 var plan := {}  ## your notebook's plan for the lot in the ring (Notebook.plan(), from how they look)
+var watching := false  ## you've slowed this lot down (by bidding on it)
+var _worth := 0.0  ## what the lot in the ring's really worth ($/cwt or $/head)
 var _settled := true
+var _wait := 0.0  ## since the lot sold
 var _high: Bidder  ## who had it when the tell was last read
 var _told := ""  ## the last tell
+var _when: Label
 var _lot: Label
 var _looks: Label
 var _board: Label
@@ -34,14 +48,16 @@ var _chant: Label
 var _who: Label
 var _tell: Label
 var _seats: Label
+var _order: Label
+var _fit: Label
 var _guide: Label
 var _plan_text: Label
 var _top: Label
 var _over: Label
 var _result: Label
-var _tally: Label
 var _bid: Button
 var _next: Button
+var _skip: Button
 
 
 ## `seed_value` 0: a new sale every time.
@@ -55,8 +71,6 @@ func setup(seed_value := 0) -> void:
 	else:
 		rng.randomize()
 	regulars = Regular.cast()
-	for r: Regular in regulars:
-		r.start_day()
 	var back := ColorRect.new()
 	back.color = Color(0.07, 0.06, 0.05)
 	back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -69,44 +83,45 @@ func setup(seed_value := 0) -> void:
 	add_child(both)
 	var column := VBoxContainer.new()
 	column.custom_minimum_size.x = 740
-	column.add_theme_constant_override("separation", 12)
+	column.add_theme_constant_override("separation", 10)
 	both.add_child(column)
-	column.add_child(CarSelect._label("KALONA SALES BARN  ·  THE RING", 22, Menu.GOLD))
-	_lot = _add(column, 32, Color.WHITE)
+	_when = _add(column, 20, Menu.GOLD)
+	_lot = _add(column, 30, Color.WHITE)
 	_looks = _add(column, 20, Menu.DIM)
 	var board := PanelContainer.new()
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.0, 0.0, 0.0)
 	style.border_color = Color(0.35, 0.3, 0.2)
 	style.set_border_width_all(3)
-	style.set_content_margin_all(14)
+	style.set_content_margin_all(12)
 	board.add_theme_stylebox_override("panel", style)
 	column.add_child(board)
-	_board = CarSelect._label("", 40, Color(1.0, 0.55, 0.2))
+	_board = CarSelect._label("", 38, Color(1.0, 0.55, 0.2))
 	board.add_child(_board)
-	_chant = _add(column, 30, Color.WHITE)
-	_who = _add(column, 24, Menu.DIM)
-	_tell = _add(column, 20, Color(0.95, 0.8, 0.55))
-	_bid = _button(column, "BID", 40)
-	_bid.custom_minimum_size = Vector2(280, 84)
+	_chant = _add(column, 28, Color.WHITE)
+	_who = _add(column, 22, Menu.DIM)
+	_tell = _add(column, 19, Color(0.95, 0.8, 0.55))
+	_bid = _button(column, "BID", 38)
+	_bid.custom_minimum_size = Vector2(260, 76)
 	_bid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_bid.pressed.connect(bid)
-	_result = _add(column, 22, Color.WHITE)
+	_result = _add(column, 20, Color.WHITE)
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 40)
 	column.add_child(row)
-	_next = _button(row, "Next lot", 24)
-	_next.pressed.connect(next_lot)
-	_button(row, "Back", 24).pressed.connect(close)
+	_next = _button(row, "Next lot", 22)
+	_next.pressed.connect(func(): new_sale() if finished else next_lot())
+	_skip = _button(row, "Skip to your next lot", 22)
+	_skip.pressed.connect(skip_ahead)
+	_button(row, "Back", 22).pressed.connect(close)
 	_seats = _add(column, 16, Menu.DIM)
-	_tally = _add(column, 20, Menu.GOLD)
-	column.add_child(CarSelect._label("Enter / Space / A: bid, then the next lot     Esc / B: back", 14, Color(0.7, 0.72, 0.75)))
+	column.add_child(CarSelect._label("Enter / Space / A: bid     →: skip to your next lot     Esc / B: back", 14, Color(0.7, 0.72, 0.75)))
 	both.add_child(_notebook())
 	visible = false
 
 
-## The notebook, beside the ring.
+## The notebook, beside the ring: your order, and the plan for the lot in the ring.
 func _notebook() -> Control:
 	var panel := PanelContainer.new()
 	var style := StyleBoxFlat.new()
@@ -117,14 +132,17 @@ func _notebook() -> Control:
 	panel.custom_minimum_size.x = 380
 	panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var notes := VBoxContainer.new()
-	notes.add_theme_constant_override("separation", 14)
+	notes.add_theme_constant_override("separation", 12)
 	panel.add_child(notes)
 	notes.add_child(CarSelect._label("YOUR NOTEBOOK", 20, Menu.GOLD))
-	_guide = _add(notes, 17, Menu.DIM)
-	_plan_text = _add(notes, 18, Color.WHITE)
-	_top = _add(notes, 28, Menu.GOLD)
-	_over = _add(notes, 18, Color(1.0, 0.45, 0.4))
-	for label: Label in [_guide, _plan_text]:
+	_order = _add(notes, 17, Color.WHITE)
+	notes.add_child(HSeparator.new())
+	_fit = _add(notes, 18, GREEN)
+	_guide = _add(notes, 16, Menu.DIM)
+	_plan_text = _add(notes, 17, Color.WHITE)
+	_top = _add(notes, 26, Menu.GOLD)
+	_over = _add(notes, 17, Color(1.0, 0.45, 0.4))
+	for label: Label in [_order, _guide, _plan_text]:
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		label.custom_minimum_size.x = 340
 	return panel
@@ -132,8 +150,8 @@ func _notebook() -> Control:
 
 func open() -> void:
 	visible = true
-	if auction == null or auction.over():
-		next_lot()
+	if sale == null or finished:
+		new_sale()
 	_refresh()
 
 
@@ -142,10 +160,34 @@ func close() -> void:
 	closed.emit()
 
 
+## This Thursday's sale (the next one from today), and a new order to fill.
+func new_sale() -> void:
+	sale = SaleDay.make(SaleDay.thursday_from(Challenge.today()), market, rng.randi())
+	day = sale.day
+	money = sale.order.budget
+	filled = 0
+	head_bought = 0
+	bought = 0
+	margin = 0.0
+	score = 0.0
+	finished = false
+	for r: Regular in regulars:
+		r.start_day()
+	index = -1
+	next_lot()
+
+
 ## In comes the next lot: the regulars size it up, and the crowd's there for anything.
 func next_lot() -> void:
-	_lot_no += 1
-	var lot := Lot.random(rng, _lot_no)
+	if finished:
+		return
+	if auction and auction.over() and not _settled:
+		_settle()
+	index += 1
+	if index >= sale.lots.size():
+		_finish()
+		return
+	var lot := sale.lots[index]
 	_worth = market.price(lot.kind, day, lot.quality, lot.weight, lot.sex, lot.holstein)
 	var bidders: Array[Bidder] = [you]
 	for r: Regular in regulars:
@@ -156,27 +198,63 @@ func next_lot() -> void:
 	bidders.append(crowd)
 	auction = Auction.new(lot, bidders, _worth, rng.randi())
 	plan = Notebook.plan(lot, market, day, lot.guess())
+	watching = false
 	_settled = false
+	_wait = 0.0
 	_high = null
 	_told = ""
 	result = ""
 	_refresh()
 
 
-## The nod.
+## Whether the lot in the ring goes at the auctioneer's pace (or fast: one you're not after).
+func live() -> bool:
+	return auction != null and (sale.fits(auction.lot) or watching or auction.high == you)
+
+
+## Whether you could pay what he's asking for the whole lot.
+func can_afford() -> bool:
+	return auction != null and auction.lot.total(auction.ask) <= money + 0.01
+
+
+## The nod (on a lot going by fast, it slows it down too).
 func bid() -> void:
-	if auction and auction.take(you):
-		_refresh()
+	if finished or auction == null or auction.over():
+		return
+	watching = true
+	if can_afford():
+		auction.take(you)
+	_refresh()
+
+
+## Let this lot go and the ones after it till one your order's after comes in (or the
+## sale's over).
+func skip_ahead() -> void:
+	if finished:
+		return
+	while true:
+		var steps := 0
+		while not auction.over() and steps < 20000:
+			auction.tick(0.05)
+			steps += 1
+		next_lot()
+		if finished or sale.fits(auction.lot):
+			break
+	_refresh()
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible or event.is_echo():
 		return
 	if event.is_action_pressed("menu_accept"):
-		if auction and auction.over():
+		if finished:
+			new_sale()
+		elif auction and auction.over():
 			next_lot()
 		else:
 			bid()
+	elif event.is_action_pressed("menu_right"):
+		skip_ahead()
 	elif event.is_action_pressed("menu_back"):
 		close()
 	else:
@@ -185,26 +263,35 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
-	if not visible or auction == null:
+	if not visible or auction == null or finished:
 		return
-	auction.tick(delta)
-	if auction.over() and not _settled:
+	if not auction.over():
+		auction.tick(delta * (1.0 if live() else FAST))
+		if auction.over():
+			_settle()
+	elif not _settled:
 		_settle()
+	else:
+		_wait += delta
+		if _wait >= (PAUSE if live() else PAUSE * 0.2):
+			next_lot()
 	_refresh()
 
 
 func _settle() -> void:
 	_settled = true
 	var lot := auction.lot
-	if auction.state == Auction.State.NO_SALE:
-		result = "No sale: they go home."
 	# How it really comes out: the plan at their true quality (or, with no plan, what they're worth today).
 	var truth := Notebook.plan(lot, market, day, lot.quality)
 	var each := Notebook.profit(truth, auction.bid) if truth.ok else (lot.total(_worth) - lot.total(auction.bid)) / lot.head
 	if auction.state == Auction.State.NO_SALE:
-		pass
+		result = "No sale: they go home."
 	elif auction.high == you:
 		bought += 1
+		head_bought += lot.head
+		money -= lot.total(auction.bid)
+		if sale.fits(lot):
+			filled += lot.head
 		margin += each * lot.head
 		result = "Yours at %s: %s. %s %s %s a head (%s the lot)." % [_price(auction.bid), _money(lot.total(auction.bid)),
 			"Fed out, they'll" if truth.ok else "They'll", "make about" if each >= 0.0 else "lose about", _money(absf(each)),
@@ -213,13 +300,39 @@ func _settle() -> void:
 		if auction.high is Regular:
 			(auction.high as Regular).bought(lot, auction.bid)
 		result = "%s got them at %s. %s %s a head." % [_who_is(auction.high), _price(auction.bid),
-			"On your plan they'd have made" if each >= 0.0 else "On your plan they'd have lost", _money(absf(each))]
+			("Fed out, they'd have" if truth.ok else "They'd have") + (" made" if each >= 0.0 else " lost"), _money(absf(each))]
+
+
+## The sale's over: how you did.
+func _finish() -> void:
+	finished = true
+	var short := maxi(sale.order.head - filled, 0)
+	score = margin - SaleDay.SHORT * short
+	result = "That's the sale. You bought %d head, %d of the %d you came for, for %s. On your plans they'll make %s%s. Your day: %s." % [
+		head_bought, mini(filled, sale.order.head), sale.order.head, _money(sale.order.budget - money), _signed(margin),
+		", less %s for the %d head you're short" % [_money(SaleDay.SHORT * short), short] if short > 0 else "", _signed(score)]
+	_refresh()
 
 
 func _refresh() -> void:
 	if auction == null:
 		return
 	var lot := auction.lot
+	_when.text = "KALONA SALES BARN  ·  %s  ·  %s  ·  %s" % [sale.describe_date().to_upper(), sale.clock(index),
+		"SALE'S OVER" if finished else sale.segment(index).to_upper()]
+	_order.text = "Your order: %s.\n%d of %d bought  ·  %s of %s left\nOn your plans so far: %s" % [sale.describe_order(),
+		mini(filled, sale.order.head), sale.order.head, _money(money), _money(sale.order.budget), _signed(margin)]
+	_result.text = result
+	_bid.disabled = finished or auction.over() or auction.high == you or not can_afford()
+	_next.visible = finished or auction.over()
+	_next.text = "New sale" if finished else "Next lot"
+	_skip.visible = not finished
+	if finished:
+		for label: Label in [_lot, _looks, _chant, _who, _tell, _fit, _guide, _plan_text, _top, _over]:
+			label.text = ""
+		_board.text = "SALE'S OVER"
+		_seats.text = ""
+		return
 	_lot.text = "Lot %d:  %s" % [lot.number, lot.describe()]
 	_looks.text = "They look %s." % lot.looks()
 	_board.text = "HEAD %d      AVG %s#      %s" % [lot.head, Hud._fmt(int(lot.weight)),
@@ -233,6 +346,9 @@ func _refresh() -> void:
 		_told = (_high as Regular).tell(auction) if _high is Regular else ""
 	_tell.text = _told
 	_seats.text = "  ·  ".join(regulars.map(func(r: Regular): return "%s: %s" % [r.name, r.status(auction)]))
+	var fits := sale.fits(lot)
+	_fit.text = "Your order's after these." if fits else ("Going by fast: not on your order." if not live() else "Not on your order.")
+	_fit.add_theme_color_override("font_color", GREEN if fits else Menu.DIM)
 	var low := market.price(lot.kind, day, 0.25, lot.weight, lot.sex, lot.holstein)
 	var high := market.price(lot.kind, day, 0.75, lot.weight, lot.sex, lot.holstein)
 	_guide.text = "This week, most cattle like these bring %s to %s." % [_price(snappedf(low, 1.0)), _price(snappedf(high, 1.0))]
@@ -241,16 +357,17 @@ func _refresh() -> void:
 			Hud._fmt(int(plan.sell_weight)), plan.days, Notebook.date(plan.sell_day), _price(plan.sell_price),
 			_money(plan.net), _price(plan.break_even)]
 		_top.text = "Your top:  %s" % _price(snappedf(plan.top, 0.25))
-		_over.text = "He's asking over your top." if not auction.over() and auction.ask > plan.top else ""
 	else:
 		_plan_text.text = plan.why
 		_top.text = ""
+	if auction.over():
 		_over.text = ""
-	_bid.disabled = auction.over() or yours
-	_next.visible = auction.over()
-	_result.text = result
-	_tally.text = "Bought %d lot%s  ·  %s %s" % [bought, "" if bought == 1 else "s", "ahead" if margin >= 0.0 else "behind",
-		_money(absf(margin))]
+	elif not can_afford():
+		_over.text = "He's asking more than you've got left."
+	elif plan.ok and auction.ask > plan.top:
+		_over.text = "He's asking over your top."
+	else:
+		_over.text = ""
 
 
 ## What the auctioneer's saying (a caption, for now).
@@ -284,6 +401,11 @@ func _price(p: float) -> String:
 
 static func _money(dollars: float) -> String:
 	return "$" + Hud._fmt(int(round(dollars)))
+
+
+## "+$1,234" / "−$560"
+static func _signed(dollars: float) -> String:
+	return ("+" if dollars >= 0.0 else "−") + _money(absf(dollars))
 
 
 static func _add(parent: Control, size: int, color: Color) -> Label:

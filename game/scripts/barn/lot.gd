@@ -19,11 +19,16 @@ var quality := 0.5  ## where they fall in the week's range (CattleMarket), which
 
 ## A lot like the ones that come through on a Thursday.
 static func random(rng: RandomNumberGenerator, number := 1) -> Lot:
+	var roll := rng.randf()
+	return of_kind(CattleMarket.FEEDER if roll < 0.55 else (CattleMarket.FAT if roll < 0.7 else (
+		CattleMarket.COW if roll < 0.85 else (CattleMarket.BULL if roll < 0.92 else CattleMarket.BRED))), rng, number)
+
+
+## A lot of one kind (CattleMarket.KINDS), like the ones that come through on a Thursday.
+static func of_kind(kind_: String, rng: RandomNumberGenerator, number := 1) -> Lot:
 	var lot := Lot.new()
 	lot.number = number
-	var roll := rng.randf()
-	lot.kind = CattleMarket.FEEDER if roll < 0.55 else (CattleMarket.FAT if roll < 0.7 else (
-		CattleMarket.COW if roll < 0.85 else (CattleMarket.BULL if roll < 0.92 else CattleMarket.BRED)))
+	lot.kind = kind_
 	lot.breed = BREEDS[rng.randi() % BREEDS.size()]
 	# Most lots are about the middle: the average of two rolls.
 	lot.quality = clampf((rng.randf() + rng.randf()) * 0.5 + rng.randfn(0.0, 0.05), 0.0, 1.0)

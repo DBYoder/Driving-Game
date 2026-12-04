@@ -353,7 +353,7 @@ further down are rougher and will be re-planned once we get there.
 - [x] 3. **Rival buyers:** a few made-up regulars, each with needs, money, a limit and a tell.
 - [x] 4. **The notebook:** your break-even and top bid for the lot in the ring. It uses a
   fixed cost of gain until the farm exists.
-- [ ] 5. **Sale day:** a run of lots in the real order of sale, with a buy order, a budget,
+- [x] 5. **Sale day:** a run of lots in the real order of sale, with a buy order, a budget,
   fast-forward and a result at the end.
 - [ ] 6. **The ring in 3D:** the seats, the board, the gate, and cattle walking in.
 - [ ] 7. **The chant:** the caption ticker, the babble sound and the ringmen's "Yep!".

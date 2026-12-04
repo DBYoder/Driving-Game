@@ -81,7 +81,9 @@ func test_on_the_ring_screen() -> void:
 	ring.setup(8)
 	ring.open()
 	var with_plans := 0
-	for i in 12:
+	var feeders := 0
+	for i in 30:  # (the fat cattle, the bred cows, and into the feeders)
+		feeders += int(ring.auction.lot.kind == CattleMarket.FEEDER)
 		check(ring._guide.text.begins_with("This week, most cattle like these bring"), "what cattle like these bring")
 		if ring.plan.ok:
 			with_plans += 1
@@ -89,5 +91,5 @@ func test_on_the_ring_screen() -> void:
 		else:
 			check(ring._plan_text.text == ring.plan.why and ring._top.text == "", "or why there's no plan")
 		ring.next_lot()
-	check(with_plans > 4, "most lots get a plan (%d of 12)" % with_plans)
+	check(feeders > 10 and with_plans >= feeders * 0.8, "most feeders get a plan (%d of %d)" % [with_plans, feeders])
 	ring.free()

@@ -53,12 +53,15 @@ func _ready() -> void:
 		func():
 			var ring: SaleRingScreen = main.menus.barn
 			_expect(ring.visible and not main.menus.title.visible and ring.auction != null, "the sale ring opens, a lot in the ring")
+			_expect(ring.auction.lot.kind == CattleMarket.FAT, "the fat cattle first (%s)" % ring.auction.lot.describe())
+			_press("menu_right")
+			_expect(ring.sale.fits(ring.auction.lot), "→ skips to a lot on your order (lot %d)" % ring.auction.lot.number)
 			_hold(2.5),
 		func():
 			var ring: SaleRingScreen = main.menus.barn
 			_expect(ring.auction.time > 2.0, "the auctioneer's selling them (%s)" % ring.chant(ring.auction))
 			if ring.auction.over():
-				_press("menu_accept")  # (gone already: the next lot)
+				_press("menu_right")  # (gone already: the next one on your order)
 			_press("menu_accept")
 			_expect(ring.auction.high == ring.you, "Enter bids: you have it")
 			_press("menu_back"),
