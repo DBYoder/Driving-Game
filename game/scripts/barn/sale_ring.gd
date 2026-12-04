@@ -28,6 +28,10 @@ const SHOWN := 10  ## the most head of a lot in the ring at once
 const SHOWN_BIG := 6  ## of cattle over 1,000#
 const MATURE := 1300.0  ## lb: a cow the size of Livestock.cow()
 const RINGMEN := [Vector3(-6.6, 0.0, 1.6), Vector3(3.8, 0.0, -1.2)]  ## where the ringmen stand
+## Where the regulars sit (by their numbers: Regular.cast()), their heads: two on the back
+## row, two down front.
+const SEATS := {14: Vector3(-7.0, PLATFORM + SEAT + 0.75, -HALF.y - 1.2), 27: Vector3(-5.5, SEAT + 0.75, HALF.y + 1.6),
+	33: Vector3(6.0, ROW.y + SEAT + 0.75, HALF.y + 2.5), 41: Vector3(6.5, PLATFORM + SEAT + 0.75, -HALF.y - 1.2)}
 
 const DIRT := Color(0.40, 0.31, 0.23)
 const CONCRETE := Color(0.52, 0.51, 0.49)
@@ -68,11 +72,16 @@ class Beast:
 var board: Label3D  ## over the block: the head, their average weight and the bid
 var camera: Camera3D  ## your seat
 var cattle: Array[Beast] = []
+var shout: Label3D  ## a ringman's "YEP!", over his head
+var pointing := -1  ## the ringman pointing at a bidder (-1: neither)
 var gate_in: Node3D  ## the gates' leaves, on their hinges
 var gate_out: Node3D
 var open_in := 0.0  ## how far open the gates are, 0–1
 var open_out := 0.0
 var _rng := RandomNumberGenerator.new()
+var _ringmen: Array[Node3D] = []
+var _point := 0.0  ## s left of the point (and the shout)
+var _point_at := Vector3.ZERO
 static var _meshes := {}  ## breed -> its cow
 
 
@@ -126,6 +135,29 @@ func send_out() -> void:
 		i += 1
 
 
+## A ringman takes a bid: the one nearer the bidder turns to them (at `at`), points and
+## shouts `word`.
+func yep(at: Vector3, word := "YEP!") -> void:
+	pointing = 0 if RINGMEN[0].distance_to(at) <= RINGMEN[1].distance_to(at) else 1
+	_point_at = at
+	_point = 1.1
+	shout.text = word
+	shout.position = RINGMEN[pointing] + Vector3(0.0, 2.35, 0.0)
+
+
+## Where a bidder sits: you in your seat, the regulars in theirs (Online at the clerk's
+## computer, on the block), and the rest of the crowd anywhere in the seats.
+func seat(b: Bidder) -> Vector3:
+	if b.you:
+		return camera.position
+	if b is Regular and (b as Regular).style == Regular.Style.ONLINE:
+		return Vector3(BLOCK.position.x + BLOCK.size.x * 0.8, PLATFORM + 1.6, BLOCK.position.y)
+	if b is Regular and SEATS.has(b.number):
+		return SEATS[b.number]
+	var r := b.number % 3
+	return Vector3(-HALF.x + 0.6 + fposmod(b.number * 3.7, 2.0 * HALF.x - 1.2), r * ROW.y + SEAT + 0.6, _row_z(r) + 0.6)
+
+
 ## Moves the cattle and the gates on.
 func step(delta: float) -> void:
 	for b: Beast in cattle.duplicate():
@@ -157,6 +189,21 @@ func step(delta: float) -> void:
 	open_out = move_toward(open_out, 1.0 if going else 0.0, delta * 1.5)
 	gate_in.rotation.y = open_in * PI / 2.0
 	gate_out.rotation.y = -open_out * PI / 2.0
+	_point = maxf(_point - delta, 0.0)
+	if _point == 0.0:
+		pointing = -1
+	shout.visible = _point > 0.25
+	for k in _ringmen.size():
+		var man := _ringmen[k]
+		var yaw: float = man.get_meta("yaw")
+		var raise := 0.0
+		if k == pointing:
+			var to := _point_at - man.position
+			yaw = atan2(-to.x, -to.z)
+			raise = atan2(to.y - 1.4, Vector2(to.x, to.z).length()) + PI / 2.0  # (up from hanging down, to the bidder)
+		man.rotation.y = lerp_angle(man.rotation.y, yaw, minf(1.0, delta * 10.0))
+		var shoulder: Node3D = man.get_node("Shoulder")
+		shoulder.rotation.x = lerpf(shoulder.rotation.x, raise, minf(1.0, delta * 14.0))
 
 
 ## How many of the cattle are inside the ring's fence.
@@ -417,10 +464,43 @@ func _build_people() -> void:
 		var x := BLOCK.position.x + BLOCK.size.x * (0.2 + 0.3 * k)
 		person(st, Vector3(x, PLATFORM + 0.8, BLOCK.position.y - 0.25), PI, true, SHIRTS[[1, 5, 4][k]], SKINS[k], [1, 2, 0][k],
 			HATS[[3, 0, 0][k]])
-	for k in RINGMEN.size():
-		person(st, RINGMEN[k], PI + 0.3 * (1 - 2 * k), false, SHIRTS[5], SKINS[k + 1], 2, HATS[[0, 2][k]])
-		MeshKit.box(st, Vector3(0.03, 1.05, 0.03), RINGMEN[k] + Vector3(0.3, 0.52, 0.1), Color(0.4, 0.28, 0.16))  # his cane
 	_add(MeshKit.finish(st))
+	for k in RINGMEN.size():
+		_ringmen.append(_ringman(RINGMEN[k], PI + 0.3 * (1 - 2 * k), SKINS[k + 1], HATS[[0, 2][k]]))
+	shout = _text("", 72, Color(1.0, 0.9, 0.3))
+	shout.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	shout.outline_size = 12
+	shout.outline_modulate = Color(0.1, 0.05, 0.0)
+	shout.pixel_size = 0.006
+	shout.no_depth_test = true
+	add_child(shout)
+
+
+## A ringman: in a white shirt and a hat, a cane in his left hand, and his right arm on a
+## shoulder to point with. Turns on his own node.
+func _ringman(at: Vector3, yaw: float, skin: Color, hat: Color) -> Node3D:
+	var man := Node3D.new()
+	man.position = at
+	man.rotation.y = yaw
+	add_child(man)
+	var st := MeshKit.begin(true)
+	person(st, Vector3.ZERO, 0.0, false, SHIRTS[5], skin, 2, hat, false)
+	MeshKit.box(st, Vector3(0.03, 1.05, 0.03), Vector3(-0.32, 0.52, -0.1), Color(0.4, 0.28, 0.16))  # his cane
+	var body := MeshInstance3D.new()
+	body.mesh = MeshKit.finish(st)
+	man.add_child(body)
+	var shoulder := Node3D.new()
+	shoulder.name = "Shoulder"
+	shoulder.position = Vector3(0.26, 0.86 + 0.56, -0.02)
+	man.add_child(shoulder)
+	var arm := MeshKit.begin(true)
+	MeshKit.box(arm, Vector3(0.1, 0.5, 0.13), Vector3(0, -0.23, 0), SHIRTS[5].darkened(0.08))
+	MeshKit.box(arm, Vector3(0.09, 0.1, 0.1), Vector3(0, -0.52, 0), skin)
+	var arm_mesh := MeshInstance3D.new()
+	arm_mesh.mesh = MeshKit.finish(arm)
+	shoulder.add_child(arm_mesh)
+	man.set_meta("yaw", yaw)
+	return man
 
 
 func _someone(st: SurfaceTool, at: Vector3, yaw: float, seated: bool) -> void:
@@ -430,8 +510,10 @@ func _someone(st: SurfaceTool, at: Vector3, yaw: float, seated: bool) -> void:
 
 
 ## A person (facing -z at `yaw` 0) standing at `at`, or `seated` on a bench whose top is at
-## `at`: jeans and boots, a `shirt`, and a `hat` (0 none, 1 a cap, 2 a cowboy hat).
-static func person(st: SurfaceTool, at: Vector3, yaw: float, seated: bool, shirt: Color, skin: Color, hat: int, hat_color: Color) -> void:
+## `at`: jeans and boots, a `shirt`, and a `hat` (0 none, 1 a cap, 2 a cowboy hat). (A
+## ringman's right arm is his own node, to point with: `right_arm` false.)
+static func person(st: SurfaceTool, at: Vector3, yaw: float, seated: bool, shirt: Color, skin: Color, hat: int, hat_color: Color,
+		right_arm := true) -> void:
 	var b := Basis(Vector3.UP, yaw)
 	var put := func(size: Vector3, local: Vector3, color: Color) -> void:
 		MeshKit.box(st, size, at + b * local, color, yaw)
@@ -445,7 +527,7 @@ static func person(st: SurfaceTool, at: Vector3, yaw: float, seated: bool, shirt
 			put.call(Vector3(0.15, 0.82, 0.17), Vector3(side, 0.45, 0.0), JEANS)
 			put.call(Vector3(0.15, 0.08, 0.26), Vector3(side, 0.04, -0.04), BOOTS)
 	put.call(Vector3(0.42, 0.58, 0.25), Vector3(0, hip + 0.31, 0.0), shirt)
-	for side: float in [-1.0, 1.0]:
+	for side: float in ([-1.0, 1.0] if right_arm else [-1.0]):
 		put.call(Vector3(0.1, 0.5, 0.13), Vector3(side * 0.26, hip + 0.33, -0.02), shirt.darkened(0.08))
 	put.call(Vector3(0.2, 0.24, 0.22), Vector3(0, hip + 0.74, 0.0), skin)
 	put.call(Vector3(0.21, 0.17, 0.05), Vector3(0, hip + 0.77, 0.1), Color(0.2, 0.14, 0.09))  # (the back of the head)

@@ -87,6 +87,37 @@ func test_the_room() -> void:
 	ring.free()
 
 
+func test_the_ringmen_take_bids() -> void:
+	var ring := _ring()
+	var you := Bidder.new()
+	you.you = true
+	check(ring.seat(you) == ring.camera.position, "you sit in your seat")
+	var regulars := Regular.cast()
+	check(ring.seat(regulars[0]) == SaleRing.SEATS[14], "Merle on the back row")
+	var online: Regular = regulars.filter(func(r): return r.style == Regular.Style.ONLINE)[0]
+	check(ring.seat(online).z < -SaleRing.HALF.y + 0.5, "the online bids from the block")
+	var crowd := Bidder.new()
+	for n in [101, 233, 399]:
+		crowd.number = n
+		var at := ring.seat(crowd)
+		check(at.z > SaleRing.HALF.y and absf(at.x) < SaleRing.HALF.x, "the crowd in the seats (%s)" % at)
+	ring.yep(ring.seat(you))
+	_run(ring, 0.5)
+	var man: Node3D = ring._ringmen[ring.pointing]
+	var to := ring.camera.position - man.position
+	var facing := -man.global_transform.basis.z
+	check(ring.shout.visible and ring.shout.text == "YEP!", "a ringman yells \"YEP!\"")
+	check(Vector2(facing.x, facing.z).normalized().dot(Vector2(to.x, to.z).normalized()) > 0.95, "turned to you")
+	var shoulder: Node3D = man.get_node("Shoulder")
+	check(shoulder.rotation.x > 1.4, "pointing at you (%.2f)" % shoulder.rotation.x)
+	_run(ring, 2.0)
+	check(ring.pointing == -1 and not ring.shout.visible and shoulder.rotation.x < 0.2, "then he's done")
+	ring.yep(SaleRing.SEATS[14])
+	check(ring.RINGMEN[ring.pointing].distance_to(SaleRing.SEATS[14]) <= ring.RINGMEN[1 - ring.pointing].distance_to(SaleRing.SEATS[14]),
+		"the nearer ringman takes it")
+	ring.free()
+
+
 func test_behind_the_ring_screen() -> void:
 	var screen := SaleRingScreen.new()
 	(Engine.get_main_loop() as SceneTree).root.add_child(screen)
@@ -98,6 +129,19 @@ func test_behind_the_ring_screen() -> void:
 		screen._process(0.1)
 		t += 0.1
 	check(screen.ring.cattle.all(func(b): return b.leaving), "sold: they head out")
+	screen._took = null
+	screen.skip_ahead()
+	var yelled := false
+	var ticker := false
+	t = 0.0
+	while not screen.auction.over() and t < 60.0:
+		if screen.auction.state == Auction.State.BIDDING and screen.auction.high != screen.you:
+			screen.bid()
+		screen._process(0.05)
+		yelled = yelled or screen.ring.pointing >= 0
+		ticker = ticker or screen._ticker.text != ""
+		t += 0.05
+	check(yelled and ticker, "a lot on your order: the chant's on the ticker, and the ringmen yell")
 	check(screen.get_viewport().disable_3d and screen._viewport.render_target_update_mode == SubViewport.UPDATE_ALWAYS,
 		"open: the ring's drawn, not the world behind it")
 	screen.close()

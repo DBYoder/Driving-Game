@@ -356,7 +356,7 @@ further down are rougher and will be re-planned once we get there.
 - [x] 5. **Sale day:** a run of lots in the real order of sale, with a buy order, a budget,
   fast-forward and a result at the end.
 - [x] 6. **The ring in 3D:** the seats, the board, the gate, and cattle walking in.
-- [ ] 7. **The chant:** the caption ticker, the babble sound and the ringmen's "Yep!".
+- [x] 7. **The chant:** the caption ticker, the babble sound and the ringmen's "Yep!".
 
 **The hub**
 - [ ] 8. **The collection shell:** the game starts at a hub menu with the driving game and the

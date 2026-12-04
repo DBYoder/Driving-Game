@@ -37,6 +37,10 @@ var result := ""  ## how the last lot went (or the day)
 var plan := {}  ## your notebook's plan for the lot in the ring (Notebook.plan(), from how they look)
 var watching := false  ## you've slowed this lot down (by bidding on it)
 var ring: SaleRing  ## the ring in 3D, behind the panels
+var auctioneer: Chant  ## what he's saying
+var voice: BarnVoice  ## his voice
+var yeller: BarnVoice  ## the ringmen's
+var _took: Bidder  ## who'd taken the bid when the ringmen last saw
 var _worth := 0.0  ## what the lot in the ring's really worth ($/cwt or $/head)
 var _settled := true
 var _wait := 0.0  ## since the lot sold
@@ -47,6 +51,7 @@ var _lot: Label
 var _looks: Label
 var _board: Label3D  ## the ring's board
 var _chant: Label
+var _ticker: Label  ## the chant's words
 var _who: Label
 var _tell: Label
 var _seats: Label
@@ -74,6 +79,12 @@ func setup(seed_value := 0) -> void:
 	else:
 		rng.randomize()
 	regulars = Regular.cast()
+	auctioneer = Chant.new(rng.randi())
+	voice = BarnVoice.new()
+	add_child(voice)
+	yeller = BarnVoice.new()
+	yeller.pitch = 170.0
+	add_child(yeller)
 	# The ring, behind it all.
 	var view := SubViewportContainer.new()
 	view.stretch = true
@@ -110,7 +121,8 @@ func setup(seed_value := 0) -> void:
 	column.custom_minimum_size.x = 780
 	column.add_theme_constant_override("separation", 6)
 	bottom.add_child(column)
-	_chant = _add(column, 26, Color.WHITE)
+	_ticker = _add(column, 24, Color(1.0, 0.93, 0.75))
+	_chant = _add(column, 19, Color(0.85, 0.86, 0.88))
 	_who = _add(column, 20, Menu.DIM)
 	_tell = _add(column, 18, Color(0.95, 0.8, 0.55))
 	_result = _add(column, 18, Color.WHITE)
@@ -196,6 +208,8 @@ func open() -> void:
 
 func close() -> void:
 	visible = false
+	voice.hush()
+	yeller.hush()
 	closed.emit()
 
 
@@ -238,6 +252,9 @@ func next_lot() -> void:
 	auction = Auction.new(lot, bidders, _worth, rng.randi())
 	ring.bring_in(lot)
 	plan = Notebook.plan(lot, market, day, lot.guess())
+	auctioneer.reset()
+	voice.hush()
+	_took = null
 	watching = false
 	_settled = false
 	_wait = 0.0
@@ -318,7 +335,24 @@ func _process(delta: float) -> void:
 		_wait += delta
 		if _wait >= (PAUSE if live() else PAUSE * 0.2):
 			next_lot()
+	_call(delta)
 	_refresh()
+
+
+## The auctioneer chants on, and a ringman yells when somebody takes the bid (on the lots
+## that come through at his pace: the ones going by fast go by in a blur).
+func _call(delta: float) -> void:
+	if not live():
+		return
+	var word := auctioneer.step(delta, auction, you)
+	if word != "":
+		voice.say(word, Chant.word_time(word), 1.15 if word.begins_with("SOLD") else (1.04 if auctioneer.said.size() % 2 else 0.97))
+	if auction.high != _took:
+		_took = auction.high
+		if _took != null and not auction.over():
+			var online := _took is Regular and (_took as Regular).style == Regular.Style.ONLINE
+			ring.yep(ring.seat(_took), "ONLINE!" if online else "YEP!")
+			yeller.say("online" if online else "yep", 0.34 if online else 0.22)
 
 
 func _settle() -> void:
@@ -384,6 +418,8 @@ func _refresh() -> void:
 	_board.text = "HEAD %d     AVG %s#\n%s" % [lot.head, Hud._fmt(int(lot.weight)),
 		_price(auction.bid) if auction.high else "—"]
 	_chant.text = chant(auction)
+	_ticker.text = auctioneer.ticker() if live() else ""
+	_ticker.visible = _ticker.text != ""
 	var yours := auction.high == you
 	_who.text = "" if auction.high == null else ("You have it" if yours else "%s has it" % _who_is(auction.high))
 	_who.add_theme_color_override("font_color", GREEN if yours else Menu.DIM)
@@ -417,7 +453,7 @@ func _refresh() -> void:
 		_over.text = ""
 
 
-## What the auctioneer's saying (a caption, for now).
+## What the auctioneer's saying, in plain words (under the chant itself: Chant).
 func chant(a: Auction) -> String:
 	match a.state:
 		Auction.State.OPENING:

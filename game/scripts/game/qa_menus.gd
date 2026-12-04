@@ -61,6 +61,7 @@ func _ready() -> void:
 			var ring: SaleRingScreen = main.menus.barn
 			_expect(ring.auction.time > 2.0, "the auctioneer's selling them (%s)" % ring.chant(ring.auction))
 			_expect(ring.ring.cattle.size() > 0 and get_viewport().disable_3d, "in the ring in 3D, the lot coming in (%d of them in)" % ring.ring.in_ring())
+			_expect(ring._ticker.text != "", "the auctioneer's chant on the ticker (%s)" % ring._ticker.text)
 			if ring.auction.over():
 				_press("menu_right")  # (gone already: the next one on your order)
 			_press("menu_accept")
