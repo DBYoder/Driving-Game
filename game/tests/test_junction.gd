@@ -57,13 +57,19 @@ func test_it_meets_the_road_exactly() -> void:
 func test_highway_22_has_one_highway_1() -> void:
 	# The NTD draws IA 1 as two roads through the junction; the junction's own IA 1 replaces both.
 	var shrunk := Geometry2D.offset_polygon(hw22._junction_outline, -0.5)[0] as PackedVector2Array
+	# (Only points in its box are asked: from a point far off, the polygon test's ray can graze
+	# one of its corners and count once too often.)
+	var box := Rect2(shrunk[0], Vector2.ZERO)
+	for v in shrunk:
+		box = box.expand(v)
 	var on := 0
 	var ends: Array[float] = []
 	for st: Dictionary in hw22.streets:
 		var flat: PackedFloat32Array = st.points
 		var n := flat.size() / 5
 		for i in n:
-			on += int(Geometry2D.is_point_in_polygon(Vector2(flat[i * 5], flat[i * 5 + 4]), shrunk))
+			var q := Vector2(flat[i * 5], flat[i * 5 + 4])
+			on += int(box.has_point(q) and Geometry2D.is_point_in_polygon(q, shrunk))
 		if st.name == "1st St":
 			for i: int in [0, n - 1]:
 				var p := Vector2(flat[i * 5], flat[i * 5 + 4])

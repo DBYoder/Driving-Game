@@ -101,6 +101,12 @@ def main() -> None:
     index = shapely.STRtree([footprint(b) for b in buildings])
     seeds = [b for b in buildings if (b["kind"] == "store" or b["length"] * b["width"] >= BIG_M2)
              and towns.contains(shapely.Point(b["x"], b["z"]))]
+    kept = []
+    if config.town_only(sys.argv):  # the town square's alone (bake_town.py)
+        seeds = [b for b in seeds if config.in_town_box(b["x"], b["z"])]
+        kept = [l for l in json.loads((out_dir / "lots.json").read_text())["lots"]
+                if not config.in_town_box(*np.reshape(l["outline"], (-1, 2)).T).any()]
+        print(f"the town square: {len(seeds)} buildings to trace lots round, {len(kept)} lots outside it kept")
     imagery = Aerial.for_quads(config.AERIAL_QUADS)
     # Stores next to each other share their lots: grouped, a block of town at a time.
     groups: dict[tuple[int, int], list[dict]] = {}
@@ -125,7 +131,7 @@ def main() -> None:
     (out_dir / "lots.json").write_text(json.dumps({
         "source": "2015 USGS US Topo aerial photos (NAIP), tools/bake_lots.py",
         "note": "outline: x, z, ... (game meters, counterclockwise or not); color: the photo's, 0-255",
-        "lots": final,
+        "lots": kept + final,
     }, separators=(",", ":")))
     clear_trees(final, out_dir)
     print(f"lots: {len(final)} round {len(seeds)} buildings, {sum(shapely.Polygon(np.reshape(l['outline'], (-1, 2))).area for l in final) / 10000:.1f} ha")

@@ -314,6 +314,8 @@ python tools/bake_lidar.py --tidy   # just the tidying: trees out of buildings, 
 python tools/bake_aerial.py    # roof colors from the 2015 aerial photos (after bake_lidar; ~140 MB of maps once)
 python tools/bake_driveways.py # farm lanes traced on the photos (after bake_aerial; again after bake_streets)
 python tools/bake_lots.py      # parking lots round the stores in town, off the photos (after bake_lidar)
+python tools/bake_town.py --route=highway22  # Kalona's 3 km square in full: its ground (then places,
+                               # streets, then lidar, aerial, driveways and lots each with --town, then --yards)
 python tools/preview_route.py  # writes the route-map and profile PNGs to eyeball the result
 python tools/bake_route.py --route=highway22   # (and the same for the others): Kalona to Wellman
 python -m pytest tools/tests

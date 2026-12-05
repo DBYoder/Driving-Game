@@ -19,6 +19,13 @@ And it lays out the Kalona 4-way stop where both runs start (junction.py), write
 junction.json, and cuts the streets back to its edge (on Highway 22 that's IA 1 too, which
 the NTD has as two roads through the junction).
 
+A route with a town square (config.py "town", bake_town.py) has every street in it too,
+however far from the road, and its own highway carried on through it where the route
+doesn't run (on Highway 22: E Ave, IA 22 east of where the route starts).
+
+The driveways already traced (bake_driveways.py, "driveway": true) are carried over as they
+are; bake_driveways.py folds them into terrain_dist.bin, and traces them again.
+
 Left out: freeways and their ramps (US 218 passes under IA 1 on a bridge the terrain
 doesn't have), short turn lanes alongside IA 1, and parking lots, alleys, trails and paths.
 """
@@ -46,6 +53,7 @@ SPACING_M = 3.0         # point spacing along a street
 JOIN_FULL_M = 12.0      # at IA 1's height out to here (over the ditch)...
 JOIN_BLEND_M = 30.0     # ...and back down on the ground by here
 JOIN_RAISE_M = 0.03     # a hair above IA 1 where they meet
+OWN_GAP_M = 15.0        # the route's own highway, in the town square: only this far off the route
 
 # Per kind: half width (m), height above the ground (paved a bit higher, so it wins where
 # a paved and a gravel road overlap), and where the corn starts (m from the middle).
@@ -145,6 +153,10 @@ def main():
     to_game = lambda c: np.column_stack([c[:, 0] - o["easting"], o["northing"] - c[:, 1]])
     ia1 = shapely.LineString(route_xz)
     near = ia1.buffer(STREET_REACH_M)
+    town = shapely.box(*config.town_box_game()) if config.town_box_game() else None
+    if town is not None:
+        near = near.union(town)
+    off_route = ia1.buffer(OWN_GAP_M, cap_style="flat")
     on_ia1 = ia1.buffer(IA1_EDGE_M, cap_style="flat")
     towns = shapely.union_all([shapely.Polygon(np.reshape(t["outline"], (-1, 2))) for t in places.get("towns", [])])
     ground = Ground(route)
@@ -167,10 +179,13 @@ def main():
     project_roads(roads)
     pieces: dict[tuple[str, str], list] = {}
     for r in roads:
-        if config.ROUTE_STATE in r.state_routes or config.UNDERPASS_US in r.us_routes:
+        own = config.ROUTE_STATE in r.state_routes  # the route's own highway: only in town, off the route
+        if (own and town is None) or config.UNDERPASS_US in r.us_routes:
             continue
         for ln in r.lines:
             g = shapely.LineString(to_game(ln)).intersection(near)
+            if own:
+                g = g.intersection(town).difference(off_route)
             if g.is_empty:
                 continue
             for part, in_town in ((g.intersection(towns), True), (g.difference(towns), False)):
@@ -220,10 +235,12 @@ def main():
                     "points": [round(float(v), 2) for row in np.column_stack([xz[:, 0], h, xz[:, 1]]).tolist()
                                for v in row],
                 })
+    old = config.OUT_DIR / "streets.json"
+    driveways = [s for s in json.loads(old.read_text())["streets"] if s.get("driveway")] if old.exists() else []
     (config.OUT_DIR / "streets.json").write_text(json.dumps({
         "source": "USGS National Transportation Dataset (public domain)",
         "note": "points: x, left edge y, middle y, right edge y, z per point (game meters)",
-        "streets": streets,
+        "streets": streets + driveways,
     }, separators=(",", ":")))
 
     # "Meters from the road" now counts the streets too, each with its own verge.

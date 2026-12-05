@@ -44,7 +44,7 @@ lean-tos at the barn's spot fits a sale barn's pens.
 **One shared frame for the town:** I'll bake a **Kalona town area**: ground, lidar
 buildings and streets for about 3 km × 3 km around the four-way, in the Highway 22 frame.
 That covers the Casey's, the barn and the airpark with room to spare, and **neither driving
-route changes**. The Highway 1 corridor joins that frame with a fixed offset (its origin is
+route's road changes**. The Highway 1 corridor joins that frame with a fixed offset (its origin is
 6,247 m east and 12,799 m north of Highway 22's), which the duster's larger map uses later.
 
 ---
@@ -308,6 +308,18 @@ current one.
     menus. It also keeps what follows the car: the corn, the props, the livestock, the
     traffic and the weather. Those take the car today. They get a focus of their own when a
     scene needs them (the farm's livestock, the view from Casey's).
+- **Item 11 baked Kalona in full** (`tools/bake_town.py`, config.py's `"town"` on Highway 22):
+  a 3 km square round the four-way, with its ground, streets, buildings and trees all the way
+  across, not just the 1 km either side of the road the drive needs.
+  - It adds to the Highway 22 data in place: 36 more ground tiles, every street in the square
+    (E Ave carries on east past where the drive starts, to the Casey's and on out of town),
+    and 396 more buildings and 9,355 trees from the lidar (less the radio mast it read as a
+    77 m tree: none taller than 55 m now).
+  - Outside the square nothing changed, building for building, tree for tree, street for
+    street; the road, the start and the finish are as they were. The bakes that read the
+    2015 photos (roof colors, farm lanes, parking lots) take `--town` to redo the square
+    alone, since a fresh copy of the photos reads a hair differently.
+  - The airpark sits just west of the square, already inside the corridor.
 - **A new collection scene** boots into the hub. Each game is its own scene, entered from the
   hub and returning to it.
 - **Records and leaderboards are keyed by game.**
@@ -373,7 +385,7 @@ further down are rougher and will be re-planned once we get there.
 - [x] 9. **The daily sale** with its leaderboard (a game key on the server).
 - [x] 10. **The world builder** split out of `main.gd`, so other scenes can show the real
   world. Full QA drives, since the drive's world-building moves.
-- [ ] 11. **The Kalona town bake:** ground, buildings and streets around the four-way, the
+- [x] 11. **The Kalona town bake:** ground, buildings and streets around the four-way, the
   Casey's, the barn and the airpark.
 - [ ] 12. **Casey's outside**, at 601 E Ave.
 - [ ] 13. **Casey's inside**, with the counter view, the menu camera and the board. The hub

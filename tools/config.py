@@ -35,6 +35,9 @@ UTM_CRS = "EPSG:26915"  # NAD83 / UTM 15N, meters
 #   nhd_hu8        the watersheds (USGS NHD) its creeks are in
 #   aerial_quads   the USGS 7.5' quads (US Topo maps) its corridor is on, for the aerial photos
 #   start/finish_label          for the preview map
+#   town           optional: a town's square (game x/z center, half its side) baked in full
+#                  as well as the corridor: the ground, the streets, the buildings and trees
+#                  (tools/bake_town.py), for the scenes set in it (docs/COLLECTION_PLAN.md §2)
 ROUTES = {
     # IA 1 from the 4-way stop at IA 22 in Kalona to the first stop light in Iowa City,
     # at Mormon Trek Blvd (past the US 218 interchange).
@@ -83,6 +86,8 @@ ROUTES = {
         "aerial_quads": ["Kalona", "Wellman", "Amish"],
         "start_label": "Kalona (IA 1)",
         "finish_label": "Wellman (8th Ave)",
+        # Kalona, 3 km square round the 4-way: the Casey's, the sale barn and the airpark.
+        "town": {"name": "Kalona", "center": (5121.0, -1093.0), "half_m": 1500.0},
         "out_dir": "game/data/routes/highway22",
         "preview_dir": "docs/route-preview/highway22",
     },
@@ -104,6 +109,7 @@ NHD_HU8: list[str] = []
 AERIAL_QUADS: list[str] = []
 START_LABEL = FINISH_LABEL = ""
 OUT_DIR = PREVIEW_DIR = ROOT
+TOWN: dict | None = None
 
 
 def use(route_id: str) -> None:
@@ -111,7 +117,7 @@ def use(route_id: str) -> None:
     global ROUTE_ID, ROUTE_NAME, ROUTE_STATE, START_STATE, FINISH_ROADS, UNDERPASS_US, SEARCH_FROM, SEARCH_TO, SEARCH_VIA
     global ROAD_BBOX, ORIGIN, START_STOP_LINE_M, FINISH_STOP_LINE_M, PRE_ROLL_M, RUN_OUT_M
     global START_NO_PASSING_M, FINISH_NO_PASSING_M, NHD_HU8, START_LABEL, FINISH_LABEL, OUT_DIR, PREVIEW_DIR
-    global AERIAL_QUADS
+    global AERIAL_QUADS, TOWN
     r = ROUTES[route_id]
     ROUTE_ID, ROUTE_NAME = route_id, r["name"]
     ROUTE_STATE, START_STATE = r["route_state"], r["start_state"]
@@ -125,6 +131,45 @@ def use(route_id: str) -> None:
     AERIAL_QUADS = list(r.get("aerial_quads", []))
     START_LABEL, FINISH_LABEL = r["start_label"], r["finish_label"]
     OUT_DIR, PREVIEW_DIR = ROOT / r["out_dir"], ROOT / r["preview_dir"]
+    TOWN = r.get("town")
+
+
+def town_box_game() -> tuple[float, float, float, float] | None:
+    """The route's town square in game x/z (x0, z0, x1, z1), or None if it has none."""
+    if not TOWN:
+        return None
+    (cx, cz), h = TOWN["center"], TOWN["half_m"]
+    return (cx - h, cz - h, cx + h, cz + h)
+
+
+def in_town_box(x, z):
+    """True where game x/z is in the route's town square (arrays welcome); False with none."""
+    import numpy as np
+    box = town_box_game()
+    if box is None:
+        return np.zeros(np.shape(x), dtype=bool)
+    x0, z0, x1, z1 = box
+    return (np.asarray(x) >= x0) & (np.asarray(x) <= x1) & (np.asarray(z) >= z0) & (np.asarray(z) <= z1)
+
+
+def town_only(argv) -> bool:
+    """--town: a photo-based bake (roof colors, farm lanes, lots) redone in the town square
+    alone (bake_town.py), keeping what's baked outside it as it is."""
+    if "--town" not in argv:
+        return False
+    if town_box_game() is None:
+        raise SystemExit(f"{ROUTE_ID} has no town (config.py)")
+    return True
+
+
+def town_box_utm() -> tuple[float, float, float, float] | None:
+    """The same square in UTM (west, south, east, north)."""
+    box = town_box_game()
+    if box is None:
+        return None
+    x0, z0, x1, z1 = box
+    e0, n0, _ = ORIGIN
+    return (e0 + x0, n0 - z1, e0 + x1, n0 - z0)
 
 
 def use_args(argv: list[str]) -> str:
