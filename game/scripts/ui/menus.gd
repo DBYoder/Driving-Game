@@ -32,6 +32,7 @@ var barn_menu: Menu  ## the sale barn: a sale day of your own, or the daily sale
 var barn_daily: Menu  ## the daily sale: what it is today, and today's ten best
 var farm_menu: Menu  ## your farm's week: the pens, their rations, off to the sale or on to next Thursday
 var sell_menu: Menu  ## what your pens send to the sale, and your floor
+var report_menu: Menu  ## the weekly market report
 var farm: Farm  ## your farm, while the game's running (the career save is item 22)
 var market := CattleMarket.new()  ## (the farm's prices)
 var barn: SaleRingScreen  ## the sale barn's ring
@@ -114,7 +115,8 @@ func setup(path: String) -> void:
 	daily.closed.connect(func(): _close(daily))
 
 	barn_menu = _menu("KALONA SALES BARN", "Thursdays from 9: fat cattle, bred cows, feeders, then market cows", "left", 56, 6)
-	for b: Array in [["sale", "Sale day"], ["daily", "Daily sale"], ["farm", "Your farm"], ["hub", "Back to Kalona"]]:
+	for b: Array in [["sale", "Sale day"], ["daily", "Daily sale"], ["farm", "Your farm"], ["report", "Market report"],
+			["hub", "Back to Kalona"]]:
 		barn_menu.add_button(b[0], b[1])
 	barn_menu.set_footer("▲ ▼ choose     Enter / A: OK     Esc / B: back")
 	barn_menu.chosen.connect(_on_barn)
@@ -144,7 +146,8 @@ func setup(path: String) -> void:
 		else:
 			barn_menu.open(_line(barn_menu, "daily" if barn.daily != "" else "sale")))
 
-	farm_menu = _menu("YOUR FARM", "", "center", 40, 6)
+	farm_menu = _menu("YOUR FARM", "", "center", 34, 6)
+	farm_menu.set_row_size(22)
 	for i in Farm.PENS:
 		farm_menu.add_option("pen%d" % i, "Pen %d" % (i + 1), "")
 	farm_menu.add_button("sell", "Cattle to sell")
@@ -159,7 +162,15 @@ func setup(path: String) -> void:
 	farm_menu.chosen.connect(_on_farm)
 	farm_menu.closed.connect(func(): _on_farm("back"))
 
-	sell_menu = _menu("TO THE SALE", "", "center", 40, 6)
+	report_menu = _menu("MARKET REPORT", "", "center", 30, 6)
+	report_menu.set_row_size(22)
+	report_menu.set_backdrop(0.94)
+	report_menu.add_button("back", "Back")
+	report_menu.chosen.connect(func(_id): _close_report())
+	report_menu.closed.connect(_close_report)
+
+	sell_menu = _menu("TO THE SALE", "", "center", 34, 6)
+	sell_menu.set_row_size(22)
 	for i in Farm.PENS:
 		sell_menu.add_option("pen%d" % i, "Pen %d" % (i + 1), "")
 	sell_menu.add_option("floor", "Your floor", "")
@@ -208,6 +219,9 @@ func _on_barn(id: String) -> void:
 		"farm":
 			barn_menu.close()
 			open_farm()
+		"report":
+			barn_menu.close()
+			open_report()
 		"hub":
 			barn_menu.close()
 			hub.open(_line(hub, "barn"))
@@ -215,10 +229,72 @@ func _on_barn(id: String) -> void:
 
 ## Your farm's week (a farm started the first time, on this Thursday).
 func open_farm(at := 0) -> void:
-	if farm == null:
-		farm = Farm.start(SaleDay.thursday_from(Challenge.today()), market, randi() % 1000000 + 1)
+	_start_farm()
 	_refresh_farm()
 	farm_menu.open(at)
+
+
+func _start_farm() -> void:
+	if farm == null:
+		farm = Farm.start(SaleDay.thursday_from(Challenge.today()), market, randi() % 1000000 + 1)
+
+
+## The latest market report, in your farm's part of the world (its sales, its weeks).
+func open_report() -> void:
+	_start_farm()
+	var report := farm.market_report(market)
+	report_menu.set_subtitle("%s  ·  Receipts: %s head" % [Challenge.describe_date(report.date), Hud._fmt(report.receipts)])
+	report_menu.set_body(report_card(report))
+	report_menu.open()
+
+
+func _close_report() -> void:
+	report_menu.close()
+	barn_menu.open(_line(barn_menu, "report"))
+
+
+## The report as the barn lays it out: the fat cattle, cows, bulls and bred cows down the left,
+## the feeders down the right, and the early consignments under them.
+static func report_card(report: MarketReport) -> Control:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 8)
+	var columns := HBoxContainer.new()
+	columns.add_theme_constant_override("separation", 48)
+	columns.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_child(columns)
+	for sections: Array in [["Fat cattle", "Holstein steers", "Market cows", "Bulls", "Bred cows & pairs"],
+			["Feeder steers & bulls", "Feeder heifers"]]:
+		var column := VBoxContainer.new()
+		column.add_theme_constant_override("separation", 1)
+		columns.add_child(column)
+		for section: String in sections:
+			if not report.rows.has(section):
+				continue
+			column.add_child(CarSelect._label(section.to_upper(), 14, Menu.GOLD))
+			var grid := GridContainer.new()
+			grid.columns = 2
+			grid.add_theme_constant_override("h_separation", 18)
+			grid.add_theme_constant_override("v_separation", 0)
+			for row: Array in report.rows[section]:
+				for text: String in report.row_text(section, row):
+					var label := CarSelect._label(text, 15, Color.WHITE)
+					label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+					grid.add_child(label)
+			var center := CenterContainer.new()
+			center.add_child(grid)
+			column.add_child(center)
+		if sections[0] == "Feeder steers & bulls":
+			for top: String in report.tops:
+				var label := CarSelect._label(top, 14, Menu.DIM)
+				label.custom_minimum_size.y = 0
+				column.add_child(label)
+	if not report.early.is_empty():
+		box.add_child(CarSelect._label("EARLY CONSIGNMENTS FOR %s" % Challenge.describe_date(report.next_date).to_upper(), 14, Menu.GOLD))
+		var early := CarSelect._label("  ·  ".join(report.early), 14, Color.WHITE)
+		early.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		early.custom_minimum_size.x = 760
+		box.add_child(early)
+	return box
 
 
 ## Your farm: to the sale (once a week), on to next Thursday, or back to the barn's menu.
@@ -339,28 +415,29 @@ static func sell_card(farm_: Farm, market_: CattleMarket) -> Control:
 ## The pens (what's in them, how they're doing, what they're worth) and the week's news.
 static func farm_card(farm_: Farm, market_: CattleMarket) -> Control:
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 6)
+	box.add_theme_constant_override("separation", 2)
 	var grid := GridContainer.new()
-	grid.columns = 6
+	grid.columns = 7
 	grid.add_theme_constant_override("h_separation", 22)
-	grid.add_theme_constant_override("v_separation", 2)
-	var rows: Array = [["", "Avg", "Gain a day", "Flesh", "Worth today", "Into them"]]
+	grid.add_theme_constant_override("v_separation", 0)
+	var rows: Array = [["", "Avg", "Gain a day", "Cost a lb", "Flesh", "Worth today", "Into them"]]
 	for pen: Pen in farm_.pens:
 		if pen.cattle.is_empty():
 			continue
 		rows.append([pen.name, "%s#" % Hud._fmt(int(pen.weight())), Farm._lb(pen.last_gain) if pen.last_gain != 0.0 else "—",
-			"%.1f" % pen.flesh(), SaleRingScreen._money(pen.worth(market_, farm_.day)), SaleRingScreen._money(pen.into())])
+			"$%.2f" % pen.cost_of_gain() if pen.cost_of_gain() > 0.0 else "—", "%.1f" % pen.flesh(),
+			SaleRingScreen._money(pen.worth(market_, farm_.day)), SaleRingScreen._money(pen.into())])
 	for r in rows.size():
 		for text: String in rows[r]:
-			var label := CarSelect._label(text, 15 if r == 0 else 17, Menu.GOLD if r == 0 else Color.WHITE)
+			var label := CarSelect._label(text, 14 if r == 0 else 16, Menu.GOLD if r == 0 else Color.WHITE)
 			label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 			grid.add_child(label)
 	var center := CenterContainer.new()
 	center.add_child(grid)
 	if rows.size() > 1:
 		box.add_child(center)
-	for note: String in farm_.notes:
-		var label := CarSelect._label(note, 15, Menu.DIM)
+	for note: String in farm_.notes.slice(0, 5):  # (the most that fit: the overdraft, then the pens' news, first)
+		var label := CarSelect._label(note, 14, Menu.DIM)
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		label.custom_minimum_size.x = 720
 		box.add_child(label)
@@ -369,11 +446,12 @@ static func farm_card(farm_: Farm, market_: CattleMarket) -> Control:
 
 func any_open() -> bool:
 	return hub.visible or title.visible or pause.visible or settings.visible or records.visible or leaderboard.visible \
-		or daily.visible or barn_menu.visible or barn_daily.visible or barn.visible or farm_menu.visible or sell_menu.visible
+		or daily.visible or barn_menu.visible or barn_daily.visible or barn.visible or farm_menu.visible or sell_menu.visible \
+		or report_menu.visible
 
 
 func close_all() -> void:
-	for m: Menu in [hub, title, pause, settings, records, leaderboard, daily, barn_menu, barn_daily, farm_menu, sell_menu]:
+	for m: Menu in [hub, title, pause, settings, records, leaderboard, daily, barn_menu, barn_daily, farm_menu, sell_menu, report_menu]:
 		m.close()
 	barn.visible = false
 

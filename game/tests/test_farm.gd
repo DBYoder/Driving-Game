@@ -94,7 +94,8 @@ func test_a_week() -> void:
 		"they gained %.2f lb a day" % pen.last_gain)
 	check_near(farm.cash, cash - pen.last_cost, 0.01, "and the feed's paid for (%.0f)" % pen.last_cost)
 	check(pen.cost_of_gain() > 0.7 and pen.cost_of_gain() < 1.2, "$%.2f a lb" % pen.cost_of_gain())
-	check(farm.notes[0].begins_with("Pen 1, 32 Angus steers on Hay & corn"), farm.notes[0])
+	check(not farm.notes.any(func(n: String): return n.begins_with("Pen 1")), "a pen doing well's no news: %s" % [farm.notes])
+	check(Farm.shift("2026-12-31", 7) == "2027-01-07", "a week on, into the new year")
 	check(farm.notes.any(func(n: String): return n.contains("A cold week")), "a cold week in December: %s" % [farm.notes])
 	var on_grower := pen.last_gain
 	pen.ration = "hay"

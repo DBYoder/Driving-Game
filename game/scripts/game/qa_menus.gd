@@ -5,7 +5,8 @@ extends Node
 ## The Kalona hub (in the Casey's, its camera turning to each line's thing; on a route without
 ## it, its car drives itself, on runs that don't count) → the sale barn → its
 ## ring (a bid) → the daily sale's card and its ring → your farm (a ration, a week's feeding,
-## a pen to sell, sorted, with a floor; its sale, your lot through the ring) → the records,
+## a pen to sell, sorted, with a floor; its sale, your lot through the ring) → the market
+## report → the records,
 ## by game → the driving
 ## game's title screen → Settings (High
 ## graphics) → Records → Practice from mile 4 (gas, horn, a deputy on your tail) → pause →
@@ -155,6 +156,18 @@ func _ready() -> void:
 			_press("menu_back"),
 		func():
 			_expect(main.menus.barn_menu.visible and main.menus.barn_menu.selected_id() == "farm", "Esc: the barn's menu, on Your farm")
+			_press("menu_down")
+			_expect(main.menus.barn_menu.selected_id() == "report", "▼ to Market report")
+			_press("menu_accept"),
+		func():
+			var report: MarketReport = main.menus.farm.report
+			_expect(main.menus.report_menu.visible and report != null and report.date == Farm.shift(main.menus.farm.date, -7)
+				and report.receipts > 0, "the market report: last Thursday's (this one's isn't over: %s head)" % (report.receipts if report else 0))
+			_expect(_texts(main.menus.report_menu).has("FEEDER STEERS & BULLS") and not report.early.is_empty(),
+				"its feeders by weight, and next week's early consignments")
+			_press("menu_back"),
+		func():
+			_expect(main.menus.barn_menu.visible and main.menus.barn_menu.selected_id() == "report", "Esc: the barn's menu, on Market report")
 			_press("menu_back"),
 		func():
 			_expect(main.menus.hub.visible and main.menus.hub.selected_id() == "barn", "Esc again: the hub, on the sale barn")

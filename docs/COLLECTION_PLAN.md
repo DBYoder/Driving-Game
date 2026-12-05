@@ -401,6 +401,28 @@ current one.
   - **Fixed along the way:** since item 9, the order buyer (Merle) and the backgrounder
     (Jolene) had never been given their orders, so they never bid. Now they start each sale
     with them.
+- **Item 16 is the weekly market report** (`MarketReport`; **Market report** on the barn's
+  menu).
+  - **It's laid out like the barn's:**
+    - the receipts
+    - fat cattle, Holsteins, market cows and bulls in rows by price, with the head in each
+    - bred cows and pairs a head
+    - feeder steers & bulls and feeder heifers by 100 lb weight band
+    - the top steers and heifers
+    - the next Thursday's early consignments (its six biggest lots)
+  - **It reports your farm's part of the world.** Before this Thursday's sale, it's last
+    Thursday's. Once the sale's over, it's this one's, as it went if you were there.
+  - **A sale you weren't at is worked out lot by lot:** the regulars and the crowd bid it
+    just as the ring would with you sitting on your hands. A test checks the two agree lot
+    for lot. A whole sale takes well under a second.
+  - **The Casey's board** still shows the daily sale's bill. It'll carry the report once the
+    farm is saved (item 22) and outlasts a session.
+  - **Fixed along the way:**
+    - With four full pens, the farm screen ran off the top and bottom. Its lines are smaller
+      now, and the week's notes are just the news: a pen barely gaining, losing weight or
+      getting fleshy, the bill, an overdraft. How each pen's doing (with its cost a lb) is
+      in the table.
+    - Money below zero reads −$4,667, not $-4,667.
 - **A new collection scene** boots into the hub. Each game is its own scene, entered from the
   hub and returning to it.
 - **Records and leaderboards are keyed by game.**
@@ -475,7 +497,7 @@ further down are rougher and will be re-planned once we get there.
 **The farm** (each item adds one system to a weekly turn)
 - [x] 14. Your pens and cattle, growth on a ration, and the weekly turn between sales
 - [x] 15. Selling your own: sorting into lots, a floor, no-sale
-- [ ] 16. The weekly market report in the barn's layout, with the early consignments
+- [x] 16. The weekly market report in the barn's layout, with the early consignments
 - [ ] 17. Grass and pastures
 - [ ] 18. Hay, and the 11 AM hay sale
 - [ ] 19. Health

@@ -38,7 +38,7 @@ var auction: Auction
 var you := Bidder.new()
 var regulars: Array[Regular] = []  ## in the seats all day
 var crowd := Bidder.new()  ## everybody else, as one bidder: never far over the middle of the market
-var rng := RandomNumberGenerator.new()  ## the lot in the ring's (seeded for each lot)
+var rng := RandomNumberGenerator.new()  ## (the auctioneer's)
 var _picker := RandomNumberGenerator.new()  ## picks your own sales
 var _seed := 0  ## the sale's
 var _pending := {}  ## the daily sale on its way to the leaderboard
@@ -54,6 +54,7 @@ var head_sold := 0  ## of your own (your farm's)
 var sold_net := 0.0  ## what they brought you, after the commission and the checkoff
 var sold_margin := 0.0  ## and that over what was in them
 var passed := 0  ## lots of yours that didn't sell
+var prices := []  ## what each lot brought (0: not through yet, or no sale): the market report's
 var score := 0.0  ## the day's: margin, less what your order's short
 var finished := false  ## the sale's over
 var result := ""  ## how the last lot went (or the day)
@@ -261,8 +262,8 @@ func close() -> void:
 ## sale again.
 func new_sale() -> void:
 	if farm:
-		_seed = Challenge._fnv("farm %d %s" % [farm.seed_value, farm.date])
-		sale = SaleDay.make(farm.date, market, _seed)
+		_seed = farm.sale_seed(farm.date)
+		sale = farm.sale_on(farm.date, market)
 		var mix := RandomNumberGenerator.new()
 		mix.seed = _seed + 1
 		sale.consign(farm.consign(market), mix)
@@ -270,6 +271,8 @@ func new_sale() -> void:
 		_seed = daily_seed(daily) if daily != "" else int(_picker.randi())
 		sale = daily_sale(daily, market) if daily != "" else SaleDay.make(SaleDay.thursday_from(Challenge.today()), market, _seed)
 	day = sale.day
+	prices.resize(sale.lots.size())
+	prices.fill(0.0)
 	money = farm.cash if farm else sale.order.budget
 	spent = 0.0
 	filled = 0
@@ -303,22 +306,13 @@ func next_lot() -> void:
 	if index >= sale.lots.size():
 		_finish()
 		return
-	# (Seeded lot by lot, and regular by regular: how far each will go on this lot doesn't hang
-	# on what happened to the lots before, only on what they've still to buy.)
-	rng.seed = lot_seed(_seed, index)
 	var lot := sale.lots[index]
-	_worth = market.price(lot.kind, day, lot.quality, lot.weight, lot.sex, lot.holstein)
-	crowd.number = 100 + rng.randi() % 300
-	crowd.limit = _worth * rng.randf_range(0.85, 0.97)
-	var auction_seed := rng.randi()
+	var sized := size_up(sale, index, market, _seed, regulars, crowd)
+	_worth = sized[0]
 	var bidders: Array[Bidder] = [you]
-	var mind := RandomNumberGenerator.new()
-	for r: Regular in regulars:
-		mind.seed = lot_seed(_seed + r.number, index)
-		r.appraise(lot, market, day, mind)
-		bidders.append(r)
+	bidders.append_array(regulars)
 	bidders.append(crowd)
-	auction = Auction.new(lot, bidders, _worth, auction_seed)
+	auction = Auction.new(lot, bidders, _worth, sized[1])
 	auction.floor = lot.floor
 	ring.bring_in(lot)
 	plan = {"ok": false, "why": ""} if lot.mine() else Notebook.plan(lot, market, day, lot.guess(), _rations())
@@ -333,6 +327,26 @@ func next_lot() -> void:
 	_told = ""
 	result = ""
 	_refresh()
+
+
+## Lot `i` of `sale` (seeded `sale_seed`) comes in: what it's worth, the crowd's there for it
+## (a number and a limit), and each of the `regulars` sizes it up. Returns [what it's worth,
+## the auction's seed]. (Seeded lot by lot, and regular by regular: how far each will go on a
+## lot doesn't hang on what happened to the lots before, only on what they've still to buy.)
+static func size_up(sale_: SaleDay, i: int, market_: CattleMarket, sale_seed: int, regulars_: Array[Regular],
+		crowd_: Bidder) -> Array:
+	var lot := sale_.lots[i]
+	var dice := RandomNumberGenerator.new()
+	dice.seed = lot_seed(sale_seed, i)
+	var worth := market_.price(lot.kind, sale_.day, lot.quality, lot.weight, lot.sex, lot.holstein)
+	crowd_.number = 100 + dice.randi() % 300
+	crowd_.limit = worth * dice.randf_range(0.85, 0.97)
+	var auction_seed := dice.randi()
+	var mind := RandomNumberGenerator.new()
+	for r: Regular in regulars_:
+		mind.seed = lot_seed(sale_seed + r.number, i)
+		r.appraise(lot, market_, sale_.day, mind)
+	return [worth, auction_seed]
 
 
 ## The rations your plans are on: your farm's, or (buying for an order) none: a feedlot's.
@@ -458,6 +472,8 @@ func _settle() -> void:
 	_settled = true
 	ring.send_out()
 	var lot := auction.lot
+	if auction.state == Auction.State.SOLD:
+		prices[index] = auction.bid
 	if lot.mine():
 		_settle_yours(lot)
 		return
@@ -514,8 +530,9 @@ func _settle_yours(lot: Lot) -> void:
 ## The sale's over: how you did.
 func _finish() -> void:
 	finished = true
-	if farm:  # (your farm's: no score, just what's in the pens now)
+	if farm:  # (your farm's: no score, just what's in the pens now, and the week's report)
 		farm.sale_over()
+		farm.report = MarketReport.of(sale, prices)
 		var said: Array[String] = ["That's the sale."]
 		if head_bought > 0:
 			said.append("You bought %d head for %s. On your plans they'll make %s." % [head_bought, _money(spent), _signed(margin)])
@@ -731,8 +748,9 @@ static func price_text(p: float, kind: String) -> String:
 	return "$%.2f" % p
 
 
+## "$1,234" / "−$560"
 static func _money(dollars: float) -> String:
-	return "$" + Hud._fmt(int(round(dollars)))
+	return ("−$" if dollars <= -0.5 else "$") + Hud._fmt(absi(int(round(dollars))))
 
 
 ## "+$1,234" / "−$560"

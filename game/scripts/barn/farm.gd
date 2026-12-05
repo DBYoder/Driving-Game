@@ -26,6 +26,7 @@ var pens: Array[Pen] = []
 var to_sale := true  ## this Thursday's sale's still to go to
 var notes: Array[String] = []  ## what happened the week just fed
 var floor_share := 0.0  ## your floor (FLOORS)
+var report: MarketReport  ## the latest made (market_report())
 var seed_value := 0
 var rng := RandomNumberGenerator.new()
 
@@ -100,6 +101,33 @@ func buy(lot: Lot, price: float) -> int:
 	return lot.head
 
 
+## The Thursday sale on `when` in your farm's part of the world (its lots are the same
+## whenever you look), without your own consigned.
+func sale_on(when: String, market: CattleMarket) -> SaleDay:
+	return SaleDay.make(when, market, sale_seed(when))
+
+
+func sale_seed(when: String) -> int:
+	return Challenge._fnv("farm %d %s" % [seed_value, when])
+
+
+## The latest market report: this Thursday's, once its sale's over (as it went, if you were
+## there: the ring keeps it in `report`), else last Thursday's; with the next sale's early
+## consignments.
+func market_report(market: CattleMarket) -> MarketReport:
+	var last := date if not to_sale else shift(date, -7)
+	if report == null or report.date != last:
+		var sale := sale_on(last, market)
+		report = MarketReport.of(sale, MarketReport.sold(sale, market, sale_seed(last)))
+	report.set_early(sale_on(date if to_sale else shift(date, 7), market))
+	return report
+
+
+## The date `days` on from `when`.
+static func shift(when: String, days: int) -> String:
+	return Time.get_date_string_from_unix_time(Time.get_unix_time_from_datetime_string(when + "T12:00:00") + days * 86400)
+
+
 ## "None: they'll sell" / "95% of what they're worth"
 static func floor_name(share: float) -> String:
 	if share <= 0.0:
@@ -137,17 +165,21 @@ func consign(market: CattleMarket) -> Array[Lot]:
 	return lots
 
 
-## `cattle` sorted into lots: each kind apart, and steers apart from heifers; `by_weight`,
-## each of those split again, the lighter half (the bottoms) from the heavier (the tops).
+## `cattle` sorted into lots: each kind apart, and steers apart from heifers (in the order of
+## sale, steers first); `by_weight`, each of those split again, the lighter half (the
+## bottoms) from the heavier (the tops).
 static func sort_out(cattle: Array, by_weight: bool) -> Array:
 	var groups := {}
 	for a: Bovine in cattle:
-		var key := a.kind + (" " + a.sex if a.kind == CattleMarket.FEEDER or a.kind == CattleMarket.FAT else "")
+		var sexed := a.kind == CattleMarket.FEEDER or a.kind == CattleMarket.FAT
+		var key := CattleMarket.KINDS.find(a.kind) * 10 + (CattleMarket.SEXES.find(a.sex) if sexed else 0)
 		if not groups.has(key):
 			groups[key] = []
 		groups[key].append(a)
+	var keys := groups.keys()
+	keys.sort()
 	var out := []
-	for key: String in groups:
+	for key: int in keys:
 		var group: Array = groups[key]
 		group.sort_custom(func(x: Bovine, y: Bovine): return x.weight < y.weight)
 		if by_weight and group.size() >= 2:
@@ -194,26 +226,24 @@ func week() -> void:
 		bill += _feed(pen, day)
 		if pen.cattle.is_empty():
 			continue
-		var line := "%s, %s on %s: %s a day" % [pen.name, pen.describe(), Growth.RATIONS[pen.ration].name, _lb(pen.last_gain)]
+		# (Just the news: how each pen's doing is on the farm screen.)
+		var on := String(Growth.RATIONS[pen.ration].name).to_lower()
 		if pen.last_gain <= 0.0:
-			line += ", losing weight."
+			notes.append("%s's losing weight on %s (%s a day)." % [pen.name, on, _lb(pen.last_gain)])
 		elif pen.last_gain < ALERT_GAIN:
-			line += ", barely gaining ($%.2f a lb)." % pen.cost_of_gain()
-		else:
-			line += " at $%.2f a lb." % pen.cost_of_gain()
+			notes.append("%s's barely gaining on %s (%s a day, at $%.2f a lb)." % [pen.name, on, _lb(pen.last_gain), pen.cost_of_gain()])
 		if pen.flesh() > Growth.FLESHY:
-			line += " Getting fleshy (%.1f): feeder buyers will dock them." % pen.flesh()
-		notes.append(line)
+			notes.append("%s's getting fleshy (%.1f): feeder buyers will dock them." % [pen.name, pen.flesh()])
 	for d in 7:
 		cold += Growth.temperature(day + d) / 7.0
 	cash -= bill
-	set_date(Time.get_date_string_from_unix_time(Time.get_unix_time_from_datetime_string(date + "T12:00:00") + 7 * 86400))
+	set_date(shift(date, 7))
 	to_sale = true
 	if bill > 0.0:
 		notes.append("The feed and yardage: %s.%s" % [SaleRingScreen._money(bill),
 			" A cold week (%d°F on average): upkeep's up." % roundi(cold) if cold < Growth.COLD else ""])
 	if cash < 0.0:
-		notes.append("You're overdrawn.")
+		notes.push_front("You're overdrawn.")
 
 
 ## A week of `pen` on its ration from `from_day`: its gain and cost kept, the cost returned.

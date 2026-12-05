@@ -17,7 +17,7 @@ extends Node3D
 ##   --menu=<id>          and open settings, records, hub (the Kalona games), barn (the sale ring), barn-daily
 ##                        (the daily sale's card), farm (your farm's week), farm-sale (its sale), farm-sell
 ##                        (pen 1 to the sale, sorted, at a floor), farm-selling (and in the ring, on its
-##                        first lot) or pause
+##                        first lot), report (the market report) or pause
 ##                        (screenshots)
 ##   --barn-skip          and in the sale ring, skip to the first lot on your order
 ##   --hub-line=<id>      and on the hub, open on that line (driving, barn, duster, records, settings, quit)
@@ -361,6 +361,10 @@ func _ready() -> void:
 		"barn-daily":
 			menus.close_all()
 			menus.open_barn_daily(menus.barn_menu)
+		"report":
+			open_title(true)
+			menus.close_all()
+			menus.open_report()
 		"farm", "farm-sale", "farm-sell", "farm-selling":
 			open_title(true)  # (the hub's view behind it)
 			menus.close_all()
