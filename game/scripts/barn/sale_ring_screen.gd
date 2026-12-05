@@ -747,6 +747,8 @@ func _price(p: float) -> String:
 
 
 static func price_text(p: float, kind: String) -> String:
+	if kind == CattleMarket.HAY:
+		return "$%d a bale" % roundi(p)
 	if CattleMarket.per_head(kind):
 		return "$%s a head" % Hud._fmt(int(round(p)))
 	return "$%.2f" % p

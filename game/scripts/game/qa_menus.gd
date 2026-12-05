@@ -124,6 +124,34 @@ func _ready() -> void:
 		func():
 			var farm: Farm = main.menus.farm
 			_expect(main.menus.farm_menu.visible and main.menus.farm_menu.selected_id() == "move", "Esc: back to the farm")
+			_press("menu_down")
+			_expect(main.menus.farm_menu.selected_id() == "hay", "▼ to %s" % main.menus.farm_menu.items[2].text)
+			_press("menu_accept"),
+		func():
+			var hay: Menu = main.menus.hay_menu
+			_expect(hay.visible and hay.items[0].text == "Nothing to cut yet" and _texts(hay).has("In your barn"),
+				"the hay: what's in the barn, and nothing to cut in December")
+			_press("menu_down")
+			_press("menu_accept"),
+		func():
+			var screen: HaySaleScreen = main.menus.hay_sale
+			_expect(screen.visible and screen.index == 0, "the 11 AM hay sale, lot 1: %s" % screen.auction.lot.describe())
+			_cash = main.menus.farm.cash
+			_press("menu_accept")
+			_expect(screen.auction.high == screen.you or screen.auction.over() or not screen.can_afford(), "Enter: you bid (%s)" % screen._chant.text)
+			_press("menu_right"),
+		func():
+			var screen: HaySaleScreen = main.menus.hay_sale
+			var yours := screen.result.begins_with("Yours: ")
+			_expect(screen.index == 1 and (yours == (main.menus.farm.cash < _cash)), "→: lot 1 let go: %s" % screen.result)
+			_press("menu_back"),
+		func():
+			var hay: Menu = main.menus.hay_menu
+			_expect(hay.visible and hay.selected_id() == "sale", "Esc: back to the hay")
+			_press("menu_back"),
+		func():
+			var farm: Farm = main.menus.farm
+			_expect(main.menus.farm_menu.visible and main.menus.farm_menu.selected_id() == "hay", "Esc: back to the farm")
 			_date = farm.date
 			_press("menu_down", 3)
 			_expect(main.menus.farm_menu.selected_id() == "week", "▼ to Feed to next Thursday")

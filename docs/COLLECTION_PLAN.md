@@ -443,6 +443,32 @@ current one.
     long it'll last them, and what the move would do. **Cattle to sell** takes cattle off
     grass too.
   - **The notebook** plans on grass as well while it's growing and a pasture has room.
+- **Item 18 is hay and the 11 AM hay sale** (`Hay`, `HayField`, `HaySale`, `HaySaleScreen`;
+  **Hay** on the farm's screen).
+  - **The rations eat hay out of your barn.** Grass hay's all hay, hay & corn about half,
+    corn & distillers an eighth. Each stack is fed in turn, and what it's worth to them goes
+    with its kind and grade: good alfalfa-grass puts on more than average grass hay, and
+    cornstalks a lot less. Your own hay costs what you paid for it or what it cost to make;
+    out of hay, it's bought in at the week's price plus $15 a bale delivered.
+  - **Hay prices come from the Dec 3 report's hay sale** ($45–140 a bale for alfalfa, $45–105
+    for grass hay, $30–70 for cornstalks), cheapest at haying and dearest by March.
+  - **Your hay ground:** 30 rented acres of alfalfa-grass ($180 an acre a year) that grows
+    like the pastures, only more. You cut it when you choose, from about late May: young
+    it's good hay but less of it, and past its bloom it's coarser. Three cuttings at their
+    best make about 200 bales a year. Mowing and raking are $28 an acre and baling $14 a
+    bale, hired.
+  - **The week's forecast** gives the chance that rain catches hay that's down: about 30%
+    in June, 20% in July. Rain costs an eighth of the bales and drops it a grade or so. The
+    weather itself (item 20) will replace the forecast's dice.
+  - **The 11 AM hay sale** has 6 to 16 lots of large rounds (more after the haying, fewer by
+    spring), sold by the bale with the same auction as the cattle. You bid against two hay
+    buyers and the crowd, and what you buy goes into your barn. It's a panel over the barn
+    for now, not a ring of its own.
+  - **The notes** say when you're out of hay or running low, and when the hay ground's ready
+    or getting past its best. They come first on the farm's screen, which now shows four
+    notes.
+  - **Still to come:** selling your own hay at the sale, and a short hay year pushing
+    feeder prices down (with the weather, item 20).
 - **A new collection scene** boots into the hub. Each game is its own scene, entered from the
   hub and returning to it.
 - **Records and leaderboards are keyed by game.**
@@ -519,7 +545,7 @@ further down are rougher and will be re-planned once we get there.
 - [x] 15. Selling your own: sorting into lots, a floor, no-sale
 - [x] 16. The weekly market report in the barn's layout, with the early consignments
 - [x] 17. Grass and pastures
-- [ ] 18. Hay, and the 11 AM hay sale
+- [x] 18. Hay, and the 11 AM hay sale
 - [ ] 19. Health
 - [ ] 20. Weather and the seasons
 - [ ] 21. Money: the loan, the banker, the fees

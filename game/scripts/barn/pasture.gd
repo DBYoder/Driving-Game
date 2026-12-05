@@ -44,9 +44,14 @@ func room() -> int:
 ## lb an acre it grows a day (`day` of the year): the months' rates, straight between their
 ## middles, as healthy as it is.
 func growth(day: float) -> float:
+	return rate(day) * condition
+
+
+## lb an acre healthy grass grows a day (`day` of the year).
+static func rate(day: float) -> float:
 	var m := fposmod((day - 15.0) / (365.0 / 12.0), 12.0)
 	var i := int(m)
-	return lerpf(GROWTH[i], GROWTH[(i + 1) % 12], m - i) * condition
+	return lerpf(GROWTH[i], GROWTH[(i + 1) % 12], m - i)
 
 
 ## Whether it's growing (`day` of the year).

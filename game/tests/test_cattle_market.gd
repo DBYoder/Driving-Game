@@ -90,9 +90,10 @@ func test_steers_heifers_and_bulls() -> void:
 func test_the_seasons() -> void:
 	for id: String in MarketData.SEASONS:
 		var mean := 0.0
+		var band := 0.15 if id == "hay" else 0.08  # (hay swings further: cheap at haying, dear by spring)
 		for day in range(1, 366):
 			var s := CattleMarket._season(id, day)
-			check(s > 0.92 and s < 1.08, "%s: day %d within 8%% of the year's average" % [id, day])
+			check(s > 1.0 - band and s < 1.0 + band, "%s: day %d within %d%% of the year's average" % [id, day, roundi(band * 100.0)])
 			mean += s / 365.0
 		check_near(mean, 1.0, 0.003, "%s averages out over the year" % id)
 	var calf := func(day: int) -> float: return market.price(CattleMarket.FEEDER, day, 0.5, 450.0)

@@ -18,6 +18,7 @@ signal quit
 
 const VERSION := "v0.9.15"
 const SELL_ROWS := 5  ## lots the sell screen lists (the most that fit)
+const HAY_ROWS := 5  ## stacks the hay screen lists
 const SETTINGS := [["preset", "Graphics"], ["render_scale", "Resolution"], ["scenery", "Scenery"],
 	["shadows", "Shadows"], ["fullscreen", "Display"], ["master_volume", "Volume"], ["effects_volume", "Car and effects"],
 	["radio_volume", "Radio"], ["rumble", "Controller rumble"], ["shake", "Camera shake"], ["ghost", "Ghost car"], ["touch_controls", "Touch controls"]]
@@ -34,6 +35,8 @@ var barn_daily: Menu  ## the daily sale: what it is today, and today's ten best
 var farm_menu: Menu  ## your farm's week: the pens and pastures, off to the sale or on to next Thursday
 var rations_menu: Menu  ## what each pen's fed
 var move_menu: Menu  ## cattle from a pen out to grass, and back
+var hay_menu: Menu  ## the hay in your barn, the hay ground, and off to the hay sale
+var hay_sale: HaySaleScreen  ## Thursday's 11 AM hay sale
 var sell_menu: Menu  ## what your pens and pastures send to the sale, and your floor
 var report_menu: Menu  ## the weekly market report
 var farm: Farm  ## your farm, while the game's running (the career save is item 22)
@@ -152,8 +155,9 @@ func setup(path: String) -> void:
 
 	farm_menu = _menu("YOUR FARM", "", "center", 34, 6)
 	farm_menu.set_row_size(22)
-	for b: Array in [["rations", "Rations"], ["move", "Move cattle"], ["sell", "Cattle to sell"], ["sale", "Go to the sale"],
-			["week", "Feed to next Thursday"], ["back", "Back"]]:
+	farm_menu.set_row_size(20)
+	for b: Array in [["rations", "Rations"], ["move", "Move cattle"], ["hay", "Hay"], ["sell", "Cattle to sell"],
+			["sale", "Go to the sale"], ["week", "Feed to next Thursday"], ["back", "Back"]]:
 		farm_menu.add_button(b[0], b[1])
 	farm_menu.set_footer("▲ ▼ choose     Enter / A: OK     Esc / B: back")
 	farm_menu.chosen.connect(_on_farm)
@@ -182,6 +186,20 @@ func setup(path: String) -> void:
 	move_menu.adjusted.connect(_on_move_pick)
 	move_menu.chosen.connect(_on_move)
 	move_menu.closed.connect(func(): _back_to_farm(move_menu, "move"))
+
+	hay_menu = _menu("HAY", "", "center", 34, 6)
+	hay_menu.set_row_size(22)
+	hay_menu.add_button("cut", "Cut the hay ground")
+	hay_menu.add_button("sale", "Go to the hay sale (11 AM)")
+	hay_menu.add_button("done", "Done")
+	hay_menu.set_footer("▲ ▼ choose     Enter / A: OK     Esc / B: back")
+	hay_menu.chosen.connect(_on_hay)
+	hay_menu.closed.connect(func(): _back_to_farm(hay_menu, "hay"))
+
+	hay_sale = HaySaleScreen.new()
+	add_child(hay_sale)
+	hay_sale.setup()
+	hay_sale.closed.connect(func(): open_hay(_line(hay_menu, "sale")))
 
 	report_menu = _menu("MARKET REPORT", "", "center", 30, 6)
 	report_menu.set_row_size(22)
@@ -331,6 +349,9 @@ func _on_farm(id: String) -> void:
 			_move = _first_move()
 			_refresh_move()
 			move_menu.open()
+		"hay":
+			farm_menu.close()
+			open_hay()
 		"sell":
 			farm_menu.close()
 			_refresh_sell()
@@ -353,9 +374,55 @@ func _refresh_farm() -> void:
 	farm_menu.set_subtitle("%s  ·  %s in the bank  ·  %d head, room for %d in the pens" % [Challenge.describe_date(farm.date),
 		SaleRingScreen._money(farm.cash), farm.head(), farm.room()])
 	var selling := farm.selling()
+	farm_menu.set_text("hay", ("Hay: %d bales" % Hay.count(farm.bales()) if not farm.hay.is_empty() else "Hay: none, buying it in")
+		+ (", ready to cut" if farm.hay_field.can_cut(farm.day) else ""))
 	farm_menu.set_text("sell", "Cattle to sell: %d head" % selling if selling > 0 else "Cattle to sell: none")
 	farm_menu.set_text("sale", "Go to the sale" if farm.to_sale else "Sale's over till next Thursday")
 	farm_menu.set_body(farm_card(farm, market))
+
+
+## The hay in your barn and the hay ground.
+func open_hay(at := 0) -> void:
+	_refresh_hay()
+	hay_menu.open(at)
+
+
+## Cut the hay ground, or off to the hay sale.
+func _on_hay(id: String) -> void:
+	match id:
+		"cut":
+			var cash := farm.cash
+			var h := farm.cut_hay()
+			_refresh_hay()
+			if h:
+				hay_menu.set_subtitle("Cut: %s, for %s.%s" % [h.describe(), SaleRingScreen._money(cash - farm.cash),
+					" Rain caught it down." if h.rained else ""])
+			else:
+				hay_menu.set_subtitle(_cut_text())
+		"sale":
+			if farm.hay_to_sale:
+				hay_menu.close()
+				hay_sale.open(farm)
+			else:
+				hay_menu.set_subtitle("The hay sale's over till next Thursday.")
+		"done":
+			_back_to_farm(hay_menu, "hay")
+
+
+func _refresh_hay() -> void:
+	hay_menu.set_subtitle("%s  ·  This week's forecast: %s" % [Challenge.describe_date(farm.date), HayField.describe_forecast(farm.rain_chance)])
+	hay_menu.set_text("cut", "Cut the hay ground: about %d bales" % farm.hay_field.bales_now() if farm.hay_field.can_cut(farm.day)
+		else "Nothing to cut yet")
+	hay_menu.set_text("sale", "Go to the hay sale (11 AM)" if farm.hay_to_sale else "Hay sale's over till next Thursday")
+	hay_menu.set_body(hay_card(farm))
+
+
+## Why there's nothing to cut.
+func _cut_text() -> String:
+	if not Pasture.growing(farm.day):
+		return "The hay ground's not growing: nothing to cut till the spring."
+	return "Not enough to cut yet: %s lb an acre standing, and it's worth it from %s." % [
+		Hud._fmt(int(snappedf(farm.hay_field.standing, 50.0))), Hud._fmt(int(HayField.READY))]
 
 
 ## From a screen of the farm's back to it, on its line.
@@ -559,7 +626,7 @@ static func farm_card(farm_: Farm, market_: CattleMarket) -> Control:
 	var line := CarSelect._label("Grass:  " + "     ".join(grass), 15, Color.WHITE)
 	line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(line)
-	for note: String in farm_.notes.slice(0, 5):  # (the most that fit: the overdraft, then the pens' news, first)
+	for note: String in farm_.notes.slice(0, 4):  # (the most that fit: the overdraft, then the pens' news, first)
 		var label := CarSelect._label(note, 14, Menu.DIM)
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		label.custom_minimum_size.x = 720
@@ -597,11 +664,65 @@ static func rations_card(farm_: Farm) -> Control:
 		box.add_child(center)
 	var notes := "Grass hay holds them, and takes flesh off. Hay & corn grows a calf without fleshing it: for feeders going " \
 		+ "back through the ring. Corn & distillers puts on the most, and flesh with it: for finishing (feeder buyers dock a " \
-		+ "fleshy calf). A lb a day a head, as they are now; on grass, the move screen."
+		+ "fleshy calf). A lb a day a head as they are now, on average hay bought in; on grass, the move screen."
 	var label := CarSelect._label(notes, 15, Menu.DIM)
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.custom_minimum_size.x = 720
 	box.add_child(label)
+	return box
+
+
+## The hay in your barn (each stack: what it is, how many bales, what it feeds like, what it
+## cost and what it'd bring), how long it lasts, and the hay ground.
+static func hay_card(farm_: Farm) -> Control:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 6)
+	var grid := GridContainer.new()
+	grid.columns = 5
+	grid.add_theme_constant_override("h_separation", 26)
+	grid.add_theme_constant_override("v_separation", 0)
+	var rows: Array = [["In your barn", "Bales", "Feeds like", "Cost a bale", "Worth today"]]
+	for h: Hay in farm_.hay.slice(0, HAY_ROWS):
+		rows.append([h.describe_kind(), str(Hay.count(h.bales)), "%d%%" % roundi(h.feed_value() * 100.0),
+			"$%d" % roundi(h.cost), "$%d" % roundi(CattleMarket.hay_price(h.kind, farm_.day, h.quality))])
+	for r in rows.size():
+		for text: String in rows[r]:
+			var label := CarSelect._label(text, 14 if r == 0 else 16, Menu.GOLD if r == 0 else Color.WHITE)
+			label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			grid.add_child(label)
+	var center := CenterContainer.new()
+	center.add_child(grid)
+	if rows.size() > 1:
+		box.add_child(center)
+	var lines: Array[String] = []
+	if farm_.hay.size() > HAY_ROWS:
+		lines.append("and %d more stacks" % (farm_.hay.size() - HAY_ROWS))
+	var week := farm_.hay_a_week()
+	if farm_.hay.is_empty():
+		lines.append("No hay in the barn: it's bought in for the pens at %s delivered." % SaleRingScreen.price_text(farm_.hay_in_price(), CattleMarket.HAY))
+	elif week > 0.0:
+		lines.append("The pens go through about %s bales a week: %s." % ["%.1f" % week if week < 10.0 else str(roundi(week)),
+			"it lasts " + Pasture.weeks_text(farm_.hay_weeks()).trim_prefix("about ")])
+	var field := farm_.hay_field
+	var ground := "%s, %d acres (rented): %s lb an acre standing" % [field.name, roundi(field.acres), Hud._fmt(int(snappedf(field.standing, 50.0)))]
+	if field.can_cut(farm_.day):
+		ground += "; cut now, about %d bales, %s" % [field.bales_now(), Hay.grade(field.quality_now())]
+	elif Pasture.growing(farm_.day):
+		ground += ", growing %d lb a day" % roundi(Pasture.rate(farm_.day) * HayField.YIELD)
+	else:
+		ground += ", not growing"
+	lines.append(ground + (" (%d cut this year)." % field.cuttings if field.cuttings > 0 else "."))
+	for text: String in lines:
+		var label := CarSelect._label(text, 16, Color.WHITE)
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		label.custom_minimum_size.x = 760
+		box.add_child(label)
+	var notes := CarSelect._label(("Cut it young and it's good hay, but less of it; past its bloom (%s lb an acre) it's coarser. Rain on " \
+		+ "hay that's down takes the best of it. Mowing and raking's $%d an acre, baling $%d a bale. Out of hay, the pens get it bought in, " \
+		+ "delivered.") % [Hud._fmt(int(HayField.PRIME)), roundi(HayField.MOW), roundi(HayField.BALING)], 15, Menu.DIM)
+	notes.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	notes.custom_minimum_size.x = 760
+	box.add_child(notes)
 	return box
 
 
@@ -659,13 +780,15 @@ static func move_card(farm_: Farm, from: Pen, to: Pen) -> Control:
 func any_open() -> bool:
 	return hub.visible or title.visible or pause.visible or settings.visible or records.visible or leaderboard.visible \
 		or daily.visible or barn_menu.visible or barn_daily.visible or barn.visible or farm_menu.visible or sell_menu.visible \
-		or report_menu.visible or rations_menu.visible or move_menu.visible
+		or report_menu.visible or rations_menu.visible or move_menu.visible or hay_menu.visible or hay_sale.visible
 
 
 func close_all() -> void:
-	for m: Menu in [hub, title, pause, settings, records, leaderboard, daily, barn_menu, barn_daily, farm_menu, sell_menu, report_menu, rations_menu, move_menu]:
+	for m: Menu in [hub, title, pause, settings, records, leaderboard, daily, barn_menu, barn_daily, farm_menu, sell_menu, report_menu, rations_menu, move_menu,
+			hay_menu]:
 		m.close()
 	barn.visible = false
+	hay_sale.visible = false
 
 
 func open_settings(from: Menu) -> void:

@@ -18,6 +18,8 @@ const FEEDER := "feeder"  ## calves and yearlings, off to grass or a feedlot
 const BULL := "bull"  ## market bulls
 const COW := "cow"  ## market (cull) cows
 const KINDS := [FAT, BRED, FEEDER, BULL, COW]  ## (in the order they sell)
+const HAY := "hay"  ## the 11 AM hay sale's round bales (not cattle: a lot's head is its bales), $ a bale
+const HAY_REPORT_DAY := 337  ## (Dec 3: MarketData.HAY's)
 const SEXES := ["steer", "heifer", "bull"]  ## (a feeder's)
 
 ## The whole market against late 2026 (when the reports are from), for the cattle cycle
@@ -54,8 +56,17 @@ func value(kind: String, day: float, quality: float, weight: float, sex := "stee
 	return p if per_head(kind) else p * weight / 100.0
 
 
+## Sold by the head (or the bale), not by the hundredweight.
 static func per_head(kind: String) -> bool:
-	return kind == BRED
+	return kind == BRED or kind == HAY
+
+
+## $ a large round bale of `kind` of hay (MarketData.HAY: "alfalfa", "grass", "stalks") at
+## `quality` (0 to 1 across the week's range) on `day` of the year (the report's December
+## prices, moved along the hay's season).
+static func hay_price(kind: String, day: float, quality: float) -> float:
+	var span: Array = MarketData.HAY[kind]
+	return lerpf(span[0], span[1], clampf(quality, 0.0, 1.0)) * _season("hay", day) / _season("hay", HAY_REPORT_DAY)
 
 
 ## A class's price that day against its year's average (a feeder's by its weight: from a

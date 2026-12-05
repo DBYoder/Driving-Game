@@ -27,6 +27,7 @@ var from := ""  ## (yours) the pen they're out of: "Pen 1"...
 var cut := ""  ## ...and, sorted, which half: "tops" (the heavier), "bottoms"
 var floor := 0.0  ## (yours) no sale under this, $/cwt (or a head); 0: none
 var spread := 0.0  ## (yours) their weights' span, as a share of the average
+var hay: Hay  ## a hay lot's (kind CattleMarket.HAY, `head` its bales): what hay it is
 
 
 ## A lot like the ones that come through on a Thursday.
@@ -121,6 +122,9 @@ func into() -> float:
 
 ## "12 Angus steers, 560#" / "1 Hereford cow, 1,340#" / "3 bred cows, 1,210#"
 func describe() -> String:
+	if kind == CattleMarket.HAY:
+		var text := hay.describe()
+		return text.substr(0, 1).to_upper() + text.substr(1)
 	var what := ""
 	match kind:
 		CattleMarket.FEEDER:

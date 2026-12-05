@@ -26,6 +26,7 @@ const STEPS := {
 	CattleMarket.COW: [2.0, 1.0, 0.5],
 	CattleMarket.BULL: [2.0, 1.0, 0.5],
 	CattleMarket.BRED: [100.0, 50.0, 25.0],
+	CattleMarket.HAY: [5.0, 2.0, 1.0],
 }
 
 var lot: Lot
@@ -134,6 +135,8 @@ func _set_ask(price: float) -> void:
 			_answers[b] = t
 
 
-## Prices go in the smallest step: a quarter a hundred, or $5 a head.
+## Prices go in the smallest step: a quarter a hundred, $5 a head, or a dollar a bale.
 func _snap(price: float) -> float:
+	if lot.kind == CattleMarket.HAY:
+		return snappedf(price, 1.0)
 	return snappedf(price, 5.0 if CattleMarket.per_head(lot.kind) else 0.25)

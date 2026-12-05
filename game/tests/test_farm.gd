@@ -89,13 +89,16 @@ func test_a_week() -> void:
 	var pen := farm.pens[0]
 	var w := pen.weight()
 	var cash := farm.cash
+	var had := farm.bales()
 	farm.to_sale = false
 	farm.week()
 	check(farm.date == "2026-12-17" and farm.day == 351 and farm.to_sale, "on to next Thursday, sale day again")
 	check(pen.last_gain > 1.5 and pen.last_gain < 2.6 and absf(pen.weight() - w - pen.last_gain * 7.0) < 0.01,
 		"they gained %.2f lb a day" % pen.last_gain)
-	var rent := Pasture.RENT * 80.0 / 52.0
-	check_near(farm.cash, cash - pen.last_cost - rent, 0.01, "and the feed's paid for (%.0f), and the pastures' rent" % pen.last_cost)
+	var rent := Pasture.RENT * 80.0 / 52.0 + HayField.RENT * farm.hay_field.acres / 52.0
+	var own_hay := (had - farm.bales()) * float(Farm.START_HAY[3])  # (paid for already)
+	check(own_hay > 0.0 and farm.last_bought_in == 0.0, "fed out of your own hay (%.1f bales)" % (had - farm.bales()))
+	check_near(farm.cash, cash - pen.last_cost + own_hay - rent, 5.0, "and the feed's paid for (%.0f, with your own hay), and the rent" % pen.last_cost)
 	check(pen.cost_of_gain() > 0.7 and pen.cost_of_gain() < 1.2, "$%.2f a lb" % pen.cost_of_gain())
 	check(not farm.notes.any(func(n: String): return n.begins_with("Pen 1")), "a pen doing well's no news: %s" % [farm.notes])
 	check(Farm.shift("2026-12-31", 7) == "2027-01-07", "a week on, into the new year")

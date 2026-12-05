@@ -78,7 +78,8 @@ func test_the_rent() -> void:
 	farm.pens[0].cattle.clear()
 	var cash := farm.cash
 	farm.week()
-	check_near(farm.cash, cash - Pasture.RENT * 80.0 / 52.0, 0.01, "the pastures' rent, with nothing on them")
+	check_near(farm.cash, cash - Pasture.RENT * 80.0 / 52.0 - HayField.RENT * farm.hay_field.acres / 52.0, 0.01,
+		"the pastures' and the hay ground's rent, with nothing on them")
 	check(farm.notes.any(func(n: String): return n.begins_with("The feed, their keep and the rent")), "%s" % [farm.notes])
 
 

@@ -1,0 +1,243 @@
+class_name HaySaleScreen
+extends CanvasLayer
+## The 11 AM hay sale (docs/COLLECTION_PLAN.md §4.3, item 18), for your farm: the lots come
+## through one by one, the auctioneer sells each by the bale (Auction, the same as the cattle),
+## and you bid on what your barn needs. What you buy goes in it (Farm.buy_hay()). It's a
+## smaller ring than the cattle's: just the panel, over the barn.
+
+signal closed
+
+const PAUSE := 1.6  ## seconds between a lot selling and the next coming in
+const NUMBER := 52  ## your buyer number (the same as in the cattle ring)
+
+var farm: Farm
+var sale: HaySale
+var index := -1  ## the lot in the ring
+var auction: Auction
+var you := Bidder.new()
+var finished := false
+var result := ""  ## how the last lot went (or the day)
+var bales_bought := 0
+var spent := 0.0
+var _settled := true
+var _wait := 0.0
+var _when: Label
+var _lot: Label
+var _worth: Label
+var _chant: Label
+var _who: Label
+var _result: Label
+var _yours: Label
+var _bid: Button
+
+
+func setup() -> void:
+	layer = 7  # over the menus
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	you.you = true
+	you.number = NUMBER
+	var shade := ColorRect.new()
+	shade.color = Color(0.0, 0.0, 0.0, 0.55)
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(shade)
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(center)
+	var panel := SaleRingScreen._panel(0.9)
+	center.add_child(panel)
+	var column := VBoxContainer.new()
+	column.custom_minimum_size.x = 860
+	column.add_theme_constant_override("separation", 10)
+	panel.add_child(column)
+	var title := CarSelect._label("HAY SALE  ·  11 AM", 30, Menu.GOLD)
+	column.add_child(title)
+	_when = SaleRingScreen._add(column, 17, Menu.DIM)
+	_lot = SaleRingScreen._add(column, 26, Color.WHITE)
+	_worth = SaleRingScreen._add(column, 17, Menu.DIM)
+	_chant = SaleRingScreen._add(column, 24, Color(1.0, 0.93, 0.75))
+	_who = SaleRingScreen._add(column, 20, Menu.DIM)
+	_result = SaleRingScreen._add(column, 18, Color.WHITE)
+	_yours = SaleRingScreen._add(column, 16, Menu.DIM)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 22)
+	column.add_child(row)
+	_bid = SaleRingScreen._button(row, "BID", 30)
+	_bid.custom_minimum_size = Vector2(180, 54)
+	_bid.pressed.connect(bid)
+	SaleRingScreen._button(row, "Let it go", 20).pressed.connect(let_go)
+	SaleRingScreen._button(row, "Back", 20).pressed.connect(close)
+	column.add_child(CarSelect._label("Enter / Space / A: bid     →: let this lot go     Esc / B: back", 13, Color(0.7, 0.72, 0.75)))
+	for label: Label in [_when, _lot, _worth, _chant, _who, _result, _yours]:
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label.custom_minimum_size.x = 820
+	visible = false
+
+
+## This Thursday's hay sale, for `farm_`: the one that's on carries on (if it's still that
+## Thursday).
+func open(farm_: Farm) -> void:
+	if sale == null or farm_ != farm or sale.date != farm_.date:
+		farm = farm_
+		sale = farm.hay_sale_on(farm.date)
+		index = -1
+		finished = false
+		result = ""
+		bales_bought = 0
+		spent = 0.0
+		next_lot()
+	visible = true
+	_refresh()
+
+
+func close() -> void:
+	visible = false
+	closed.emit()
+
+
+func next_lot() -> void:
+	if finished:
+		return
+	index += 1
+	if index >= sale.lots.size():
+		_finish()
+		return
+	var bidders := sale.bidders(index)
+	bidders.append(you)
+	auction = Auction.new(sale.lots[index], bidders, sale.worth(index), sale.auction_seed(index))
+	_settled = false
+	_wait = 0.0
+
+
+## Whether you can pay for the lot at what he's asking.
+func can_afford() -> bool:
+	return farm.cash >= auction.ask * auction.lot.head
+
+
+func bid() -> void:
+	if finished or auction == null or auction.over():
+		return
+	if can_afford():
+		auction.take(you)
+	_refresh()
+
+
+## Let this lot go: it sells (or doesn't) without you, and the next comes in.
+func let_go() -> void:
+	if finished:
+		return
+	var steps := 0
+	while not auction.over() and steps < 20000:
+		auction.tick(0.05)
+		steps += 1
+	_settle()
+	next_lot()
+	_refresh()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not visible or event.is_echo():
+		return
+	if event.is_action_pressed("menu_accept"):
+		if finished:
+			close()
+		elif auction.over():
+			next_lot()
+		else:
+			bid()
+	elif event.is_action_pressed("menu_right"):
+		let_go()
+	elif event.is_action_pressed("menu_back"):
+		close()
+	else:
+		return
+	get_viewport().set_input_as_handled()
+
+
+func _process(delta: float) -> void:
+	if not visible or finished or auction == null:
+		return
+	if not auction.over():
+		auction.tick(delta)
+	elif not _settled:
+		_settle()
+	else:
+		_wait += delta
+		if _wait >= PAUSE:
+			next_lot()
+	_refresh()
+
+
+func _settle() -> void:
+	if _settled:
+		return
+	_settled = true
+	var lot := auction.lot
+	if auction.state == Auction.State.SOLD and auction.high == you:
+		farm.buy_hay(lot, auction.bid)
+		bales_bought += lot.head
+		spent += auction.bid * lot.head
+		result = "Yours: %d bales at %s (%s)." % [lot.head, _price(auction.bid), SaleRingScreen._money(auction.bid * lot.head)]
+	elif auction.state == Auction.State.SOLD:
+		result = "Sold to buyer %d at %s." % [auction.high.number, _price(auction.bid)]
+	else:
+		result = "No sale on lot %d." % lot.number
+
+
+func _finish() -> void:
+	finished = true
+	farm.hay_to_sale = false
+	result = "That's the hay sale. You bought %d bales for %s." % [bales_bought, SaleRingScreen._money(spent)] if bales_bought > 0 \
+		else "That's the hay sale. You didn't buy any."
+
+
+func _refresh() -> void:
+	if sale == null:
+		return
+	_when.text = "%s  ·  %s" % [Challenge.describe_date(sale.date), "%d lots" % sale.lots.size() if finished
+		else "Lot %d of %d" % [index + 1, sale.lots.size()]]
+	_result.text = result
+	_yours.text = "In your barn: %d bales, %s at what you're feeding.  %s in the bank." % [Hay.count(farm.bales()),
+		Pasture.weeks_text(farm.hay_weeks()).replace("it grows more than they eat", "none being fed"), SaleRingScreen._money(farm.cash)]
+	_bid.disabled = finished or auction.over() or auction.high == you or not can_afford()
+	if finished:
+		_lot.text = "The hay's all sold."
+		_worth.text = ""
+		_chant.text = ""
+		_who.text = "Enter: back to your hay"
+		return
+	var lot := auction.lot
+	_lot.text = "%d. %s" % [lot.number, lot.describe()]
+	_worth.text = "Worth about %s this week. It feeds %d%% as well as average grass hay, which is %s bought in and delivered." % [
+		_price(sale.worth(index)), roundi(lot.hay.feed_value() * 100.0), _price(farm.hay_in_price())]
+	_chant.text = call_text(auction)
+	if auction.high == you and not auction.over():
+		_who.text = "You've got it at %s: %s for the %d bales." % [_price(auction.bid), SaleRingScreen._money(auction.bid * lot.head), lot.head]
+	elif auction.high and not auction.over():
+		_who.text = "Buyer %d has it." % auction.high.number
+	elif not auction.over() and not can_afford():
+		_who.text = "More than you've got in the bank."
+	else:
+		_who.text = ""
+
+
+## What the auctioneer's saying, in short.
+func call_text(a: Auction) -> String:
+	match a.state:
+		Auction.State.OPENING:
+			return "Who'll start 'em at %s?" % _price(a.ask)
+		Auction.State.SOLD:
+			return "SOLD!  %s, %s" % [_price(a.bid), "to you, buyer %d" % NUMBER if a.high == you else "buyer %d" % a.high.number]
+		Auction.State.NO_SALE:
+			return "No sale. Pull 'em out."
+	match a.going:
+		1:
+			return "%s... going once..." % _price(a.bid)
+		2:
+			return "%s... going twice..." % _price(a.bid)
+	return "%s bid, now %s, will ya give %s?" % [_price(a.bid), _price(a.ask), _price(a.ask)]
+
+
+func _price(p: float) -> String:
+	return SaleRingScreen.price_text(p, CattleMarket.HAY)

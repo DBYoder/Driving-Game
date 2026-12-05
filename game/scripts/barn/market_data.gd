@@ -60,6 +60,10 @@ const SPECIAL := {
 	},
 }
 
+## The 11 AM hay sale's large round bales, $ a bale, from the same Dec 3 report: [low, high]
+## by kind. (Alfalfa's alfalfa-grass mixed hay; grass, grass hay; stalks, cornstalk bales.)
+const HAY := {"alfalfa": [45.0, 140.0], "grass": [45.0, 105.0], "stalks": [30.0, 70.0]}
+
 ## The least a feeder's extra pounds are worth, $ a lb, from one weight band to the next. A
 ## heavier feeder always brings more a head than a lighter one; the reports' heaviest bands
 ## are thin (a few head, sometimes plain ones: the Thanksgiving sale's 900–1,000# steers
@@ -83,4 +87,5 @@ const SEASONS := {
 	"cow": [0.97, 0.99, 1.02, 1.04, 1.06, 1.05, 1.03, 1.01, 0.99, 0.96, 0.94, 0.94],
 	"bull": [0.98, 0.99, 1.01, 1.03, 1.04, 1.04, 1.02, 1.01, 0.99, 0.97, 0.96, 0.96],
 	"bred": [1.02, 1.03, 1.02, 1.0, 0.98, 0.97, 0.97, 0.98, 1.0, 1.01, 1.02, 1.02],
+	"hay": [1.05, 1.09, 1.12, 1.1, 1.02, 0.94, 0.9, 0.9, 0.93, 0.96, 0.99, 1.02],  ## cheapest at haying, dearest late winter
 }

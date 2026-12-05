@@ -11,7 +11,12 @@ extends RefCounted
 ##
 ## The grass (item 17): two rented pastures (Pasture) besides the pens, which grow by the
 ## season. What you buy comes home to a pen (a drylot); you move cattle out to grass and back.
-## The hay, health, the weather, the loan and the save come item by item (§8).
+##
+## The hay (item 18): the pens' rations eat hay from your barn (Hay: the first stack first),
+## and what it's worth to them goes with what hay it is; out of it, it's bought in at the
+## week's price, delivered. You make it off your hay ground (HayField), cutting when you
+## choose, against the week's forecast; or buy it at Thursday's 11 AM hay sale (HaySale).
+## Health, the weather, the loan and the save come item by item (§8).
 
 const PENS := 4  ## drylot pens (`pens` has these first, then the pastures)
 const PASTURES := [["North pasture", 40.0], ["Creek pasture", 40.0]]  ## [name, acres], rented
@@ -24,6 +29,9 @@ const SELL := ["", "one", "sorted"]  ## how a pen goes to the sale: kept home, a
 const SELL_NAMES := {"": "Keep them", "one": "Sell as they are", "sorted": "Sell, sorted"}
 const FLOORS := [0.0, 0.9, 0.95, 1.0]  ## your floor: a share of what they're worth that week (0: none)
 const NO_SALE_FEE := 5.0  ## $ a head the barn charges on a lot that doesn't sell
+const START_HAY := [30, "grass", 0.55, 60.0]  ## the hay in the barn to start: [bales, kind, quality, $ a bale]
+const DELIVERY := 15.0  ## $ a bale over the week's price, hay bought in and delivered
+const HAY_LOW := 3.0  ## weeks of hay left: under this, it's news
 
 var date := ""  ## this Thursday ("2026-12-10")
 var day := 344  ## of the year
@@ -33,6 +41,11 @@ var to_sale := true  ## this Thursday's sale's still to go to
 var notes: Array[String] = []  ## what happened the week just fed
 var floor_share := 0.0  ## your floor (FLOORS)
 var report: MarketReport  ## the latest made (market_report())
+var hay: Array[Hay] = []  ## the stacks in your barn, fed in order
+var hay_field := HayField.new()
+var rain_chance := 0.2  ## this week's forecast: the chance rain catches hay that's down
+var hay_to_sale := true  ## this Thursday's hay sale's still to go to
+var last_bought_in := 0.0  ## bales of hay bought in, the week just fed
 var seed_value := 0
 var rng := RandomNumberGenerator.new()
 
@@ -60,7 +73,10 @@ static func start(when: String, market: CattleMarket, seed_ := 1) -> Farm:
 	lot.quality = 0.55
 	var price := market.price(CattleMarket.FEEDER, farm.day - 7, lot.quality, lot.weight, lot.sex)
 	farm.buy(lot, snappedf(price, 0.25))
+	farm.hay.append(Hay.of(START_HAY[1], START_HAY[0], START_HAY[2], START_HAY[3]))
+	farm.hay[0].made = true
 	farm.cash -= farm._feed(farm.pens[0], farm.day - 7)  # (a week on feed already)
+	farm.rain_chance = HayField.forecast(farm.day, farm.rng)
 	farm.notes = ["You've %d head of %s#-ish %s calves, bought last Thursday, on %s in %s." % [lot.head,
 		Hud._fmt(int(lot.weight)), lot.breed, Growth.RATIONS[farm.pens[0].ration].name, farm.pens[0].name]]
 	return farm
@@ -151,6 +167,89 @@ func market_report(market: CattleMarket) -> MarketReport:
 		report = MarketReport.of(sale, MarketReport.sold(sale, market, sale_seed(last)))
 	report.set_early(sale_on(date if to_sale else shift(date, 7), market))
 	return report
+
+
+## Bales of hay in the barn.
+func bales() -> float:
+	var n := 0.0
+	for h: Hay in hay:
+		n += h.bales
+	return n
+
+
+## Bales of hay the pens go through in a week, on their rations as they are now.
+func hay_a_week() -> float:
+	var lb := 0.0
+	for pen: Pen in drylots():
+		for a: Bovine in pen.cattle:
+			lb += Growth.eats(a.weight, pen.ration) * Growth.hay_share(pen.ration) * 7.0
+	return Hay.bales_for(lb)
+
+
+## Weeks the hay in the barn lasts at that (INF: none's being fed).
+func hay_weeks() -> float:
+	var rate := hay_a_week()
+	return bales() / rate if rate > 0.0 else INF
+
+
+## $ a bale hay costs bought in this week: average grass hay at the week's price, delivered.
+func hay_in_price() -> float:
+	return CattleMarket.hay_price("grass", day, 0.5) + DELIVERY
+
+
+## Bales of hay out of the barn for `lb` of it (dry matter, eaten), the first stack first:
+## [lb of it that was yours, the feed value of it all (what's short is bought in: average
+## grass hay), $ a lb of it all (yours at what it cost you, what's bought in at this week's
+## price, delivered)]. What's short is counted in `last_bought_in`.
+func draw_hay(lb: float) -> Array:
+	var want := Hay.bales_for(lb)
+	var got := 0.0
+	var value := 0.0
+	var dollars := 0.0
+	while want - got > 0.0001 and not hay.is_empty():
+		var h := hay[0]
+		var take := minf(h.bales, want - got)
+		h.bales -= take
+		got += take
+		value += take * h.feed_value()
+		dollars += take * h.cost
+		if h.bales <= 0.0001:
+			hay.pop_front()
+	var short := want - got
+	last_bought_in += short
+	value += short * 1.0
+	dollars += short * hay_in_price()
+	if want <= 0.0:
+		return [0.0, 1.0, Growth.HAY_IN]
+	return [lb * got / want, value / want, dollars / want / (Hay.BALE * (1.0 - Hay.WASTE))]
+
+
+## Cut the hay ground (if it's ready): the rain catches it at the week's forecast. The hay's
+## into the barn and the custom work's paid for. Returns it (null: nothing to cut).
+func cut_hay() -> Hay:
+	if not hay_field.can_cut(day):
+		return null
+	var h := hay_field.cut(rng.randf() < rain_chance)
+	if h == null:
+		return null
+	cash -= h.cost * h.bales
+	hay.append(h)
+	return h
+
+
+## Hay you bought at the hay sale: `lot` (its `hay`) at `price` a bale, paid for and into the
+## barn.
+func buy_hay(lot: Lot, price: float) -> void:
+	cash -= price * lot.head
+	var h := Hay.of(lot.hay.kind, lot.head, lot.hay.quality, price)
+	h.cutting = lot.hay.cutting
+	h.rained = lot.hay.rained
+	hay.append(h)
+
+
+## The 11 AM hay sale on `when`, in your farm's part of the world.
+func hay_sale_on(when: String) -> HaySale:
+	return HaySale.make(when, Challenge._fnv("farm hay %d %s" % [seed_value, when]))
 
 
 ## The date `days` on from `when`.
@@ -252,6 +351,8 @@ func week() -> void:
 	notes = []
 	var bill := 0.0
 	var cold := 0.0
+	last_bought_in = 0.0
+	var had := bales()
 	for pen: Pen in pens:
 		bill += _feed(pen, day)
 		if pen is Pasture:
@@ -274,9 +375,26 @@ func week() -> void:
 			notes.append("%s's getting fleshy (%.1f): feeder buyers will dock them." % [pen.name, pen.flesh()])
 	for d in 7:
 		cold += Growth.temperature(day + d) / 7.0
+	var ready := hay_field.can_cut(day)
+	bill += hay_field.grow(day)
 	cash -= bill
 	set_date(shift(date, 7))
 	to_sale = true
+	hay_to_sale = true
+	rain_chance = HayField.forecast(day, rng)
+	var hay_news: Array[String] = []  # (first: the pens' news can wait)
+	if last_bought_in > 0.01:
+		hay_news.append("Out of hay: %d bales bought in, at %s delivered." % [Hay.count(last_bought_in),
+			SaleRingScreen.price_text(hay_in_price(), CattleMarket.HAY)])
+	elif had > 0.0 and hay_weeks() < HAY_LOW:
+		hay_news.append("Hay's getting low: %d bales, %s at what you're feeding." % [Hay.count(bales()),
+			Pasture.weeks_text(hay_weeks())])
+	if hay_field.can_cut(day) and not ready:
+		hay_news.append("The hay ground's ready to cut: about %d bales standing." % hay_field.bales_now())
+	elif hay_field.can_cut(day) and hay_field.standing > HayField.PRIME + 1000.0:
+		hay_news.append("The hay ground's getting past its best: cut it soon.")
+	for i in hay_news.size():
+		notes.insert(i, hay_news[i])
 	if bill > 0.0:
 		notes.append("The feed, their keep and the rent: %s.%s" % [SaleRingScreen._money(bill),
 			" A cold week (%d°F on average): upkeep's up." % roundi(cold) if cold < Growth.COLD else ""])
@@ -291,14 +409,21 @@ func _feed(pen: Pen, from_day: int) -> float:
 		return (pen as Pasture).graze(from_day)
 	var gained := 0.0
 	var cost := 0.0
+	var lb := 0.0
+	for a: Bovine in pen.cattle:
+		lb += Growth.eats(a.weight, pen.ration) * Growth.hay_share(pen.ration) * 7.0
+	var drawn := draw_hay(lb) if lb > 0.0 else [0.0, 1.0, Growth.HAY_IN]
+	var eaten := 0.0  # (lb of hay, as they ate it)
 	for a: Bovine in pen.cattle:
 		for d in 7:
-			var r := a.feed(pen.ration, from_day + d)
+			eaten += Growth.eats(a.weight, pen.ration) * Growth.hay_share(pen.ration)
+			var r := a.feed(pen.ration, from_day + d, 1.0, drawn[1], drawn[2])
 			gained += r[0]
 			cost += r[1]
 	pen.last_gain = gained / (7.0 * pen.cattle.size()) if not pen.cattle.is_empty() else 0.0
 	pen.last_cost = cost
-	return cost
+	# (The hay of your own was paid for when it was bought or made: what's in them, not the bill.)
+	return cost - (eaten * drawn[2] * drawn[0] / lb if lb > 0.0 else 0.0)
 
 
 ## What all your cattle would bring this week, and what's in them.
