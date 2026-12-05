@@ -2,13 +2,15 @@ class_name QaMenus
 extends Node
 ## A scripted walk through the menus, pressing buttons the way a player would:
 ##   HighwayOne --headless --fixed-fps 60 -- --qa-menus
-## The Kalona hub (its car drives itself, on runs that don't count) → the sale barn → its
+## The Kalona hub (in the Casey's, its camera turning to each line's thing; on a route without
+## it, its car drives itself, on runs that don't count) → the sale barn → its
 ## ring (a bid) → the daily sale's card and its ring → the records, by game → the driving
 ## game's title screen → Settings (High
 ## graphics) → Records → Practice from mile 4 (gas, horn, a deputy on your tail) → pause →
 ## Change car (the chase stays behind) → back to the title → Drive a real run from Kalona →
 ## pause → quit to the title → the daily challenge (a day's that's on this route): its car,
-## condition and seed, the same traps again on a restart → quit to the title. Checks each
+## condition and seed, the same traps again on a restart → quit to the title → Back to
+## Kalona. Checks each
 ## screen shows up and does what it should; prints a report and exits 0/1.
 
 var main: Node
@@ -26,10 +28,19 @@ func _ready() -> void:
 		func(): _expect(main.menus.hub.visible and not main.menus.title.visible, "the Kalona hub is up at the start"),
 		func(): _hold(3.0),
 		func():
-			_expect(main.car.forward_speed() > 5.0, "the hub's car drives itself (%.0f mph)" % (main.car.forward_speed() * Hud.MPH))
-			_expect(main.tracker.running() and not main.tracker.counts(), "on a run that doesn't count (no records, nothing posted)")
+			if main.world.landmarks.caseys.is_empty():  # (a route without the Casey's: the hub's over the title's car)
+				_expect(main.car.forward_speed() > 5.0, "the hub's car drives itself (%.0f mph)" % (main.car.forward_speed() * Hud.MPH))
+				_expect(main.tracker.running() and not main.tracker.counts(), "on a run that doesn't count (no records, nothing posted)")
+			else:
+				var cam: Camera3D = main.store.camera
+				_expect(cam.current and main.world.focus.distance_to(cam.global_position) < 1.0,
+					"the hub's in the Casey's, the world built round its camera")
+				_expect(main.store._bill.text.begins_with("KALONA SALES BARN") and main.store._scores.text.begins_with("TOP SCORES"),
+					"the board has the sale bill and the scores")
 			_press("menu_down")
 			_expect(main.menus.hub.selected_id() == "barn", "▼ to the Kalona Sales Barn")
+			if not main.world.landmarks.caseys.is_empty():
+				_expect(main.store._to == CaseysInside.POSES.barn, "the camera turns to the sale bill")
 			_press("menu_accept"),
 		func():
 			_expect(main.menus.barn_menu.visible and main.menus.barn_menu.selected_id() == "sale", "the sale barn's menu, on Sale day")
@@ -194,6 +205,15 @@ func _ready() -> void:
 		func():
 			_expect(main.menus.title.visible and main.challenge == null and not main.hud.challenge, "quit to the title: the challenge is over")
 			_expect(main.car.stats.id == main.garage.current_car(), "and the garage's car is back")
+			for i in main.menus.title.items.size():
+				if main.menus.title.selected_id() != "hub":
+					_press("menu_down")
+			_expect(main.menus.title.selected_id() == "hub", "▼ to Back to Kalona")
+			_press("menu_accept"),
+		func():
+			_expect(main.menus.hub.visible and not main.menus.title.visible, "Back to Kalona: the hub again")
+			if not main.world.landmarks.caseys.is_empty():
+				_expect(main.store.camera.current and main.car.driver == null, "in the Casey's, the title's car parked")
 			_finish(),
 	]
 

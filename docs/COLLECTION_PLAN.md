@@ -330,6 +330,30 @@ current one.
     trees on the lot make way, as for the other landmarks.
   - The name is one constant for now (`CaseysLandmark.NAME`). The strings file comes with
     the hub in item 13, which uses the names on its menu.
+- **Item 13 moved the hub into the Casey's** (`scripts/world/caseys_inside.gd`, built in the
+  store's own space from the landmark's floor, `Landmarks.caseys`).
+  - Inside: the counter with the pizza and donut cases, the register and the lottery case,
+    the kitchen and its menu board; the coffee and fountain wall; the lit cooler doors; the
+    snack aisles; the map rack by the door; and the community board west of it. The store's
+    outside walls face out only, so you see E Ave, the pumps and the houses through the
+    glass, in the world's weather and time of day. The inside is lit the same day and night.
+  - The hub's menu is on the left as before. Each line turns the camera to its thing: the map
+    rack and the pumps (the driving game), the sale bill (this Thursday's early
+    consignments, from the daily sale), the "Ag pilot wanted" flyer, the top scores in the
+    board's corner (the best run on each route and the best sale day), and the counter.
+  - The hub stays in the main scene rather than a scene of its own: the game starts on Highway
+    22, the town's world, unless a dev option says otherwise. Highways 1 & 22 goes to the
+    driving title on the route last picked in the garage (reloading for it if it's another
+    world), and Back to Kalona reloads on Highway 22 if needed. Tests stay on their route; on
+    one without the Casey's the hub is over the title's car as before.
+  - The store's floor now sits on the highest ground under it, sampled every meter. Its
+    corners alone missed a hump in the middle, where the lot's concrete came up through the
+    floor.
+  - Left for later: the door chime, the cooler hum and the fountain; traffic and buggies on E
+    Ave past the window (the traffic follows the parked car, 840 m west); and fading into a
+    game.
+  - No strings file: the names are in two places (the landmark's sign and the hub's lines).
+    It comes when a third place needs them.
 - **A new collection scene** boots into the hub. Each game is its own scene, entered from the
   hub and returning to it.
 - **Records and leaderboards are keyed by game.**
@@ -398,7 +422,7 @@ further down are rougher and will be re-planned once we get there.
 - [x] 11. **The Kalona town bake:** ground, buildings and streets around the four-way, the
   Casey's, the barn and the airpark.
 - [x] 12. **Casey's outside**, at 601 E Ave.
-- [ ] 13. **Casey's inside**, with the counter view, the menu camera and the board. The hub
+- [x] 13. **Casey's inside**, with the counter view, the menu camera and the board. The hub
   moves in here.
 
 **The farm** (each item adds one system to a weekly turn)

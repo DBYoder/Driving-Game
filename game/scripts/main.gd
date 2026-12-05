@@ -12,9 +12,12 @@ extends Node3D
 ##   --car=<id>           windstar, tercel or legend (skips the car-select screen)
 ##   --garage             open the car-select screen even with other options (--practice: for a practice run)
 ##   --title              open the driving game's title screen (not the Kalona hub) even with other options
+##                        (the hub's in the Casey's on Highway 22: the game starts on that route unless
+##                        --route says otherwise, and goes to the garage's route for the driving game)
 ##   --menu=<id>          and open settings, records, hub (the Kalona games), barn (the sale ring), barn-daily
 ##                        (the daily sale's card) or pause (screenshots)
 ##   --barn-skip          and in the sale ring, skip to the first lot on your order
+##   --hub-line=<id>      and on the hub, open on that line (driving, barn, duster, records, settings, quit)
 ##   --damage=<0..1>      start with the car beaten up (for looking at the damage)
 ##   --orbit              circle the car with the camera (for screenshots)
 ##   --chase              start with a deputy on your tail
@@ -98,6 +101,9 @@ var _driver: Object
 var _demo: Autopilot  ## drives the title screen's car
 var _still := false  ## --still: pictures that come out the same every time
 var _demo_wait := 0.0
+var store: CaseysInside  ## the hub's view, from behind the Casey's counter (on a route with the Casey's)
+var _in_store := false
+var _condition_arg := ""  ## --condition's, kept over the garage's pick when the title or hub opens
 var _practice := false  ## the garage was opened for a practice run
 var _pending_run := {}  ## the run on its way to the leaderboard
 var _default_spawn := 0.0  ## where a run starts (just behind the Kalona line, or --station)
@@ -106,9 +112,10 @@ var _spawn_station := 0.0
 var _lost_time := 0.0
 var _seed := 0  ## where the speed traps and deer are this run (fixed in tests, random otherwise)
 var challenge: Challenge  ## the daily challenge being driven, or null
-## Set when the garage switched routes and the game reloaded for it: open the garage
-## again ("garage" or "practice") on the new route, which takes over from --route; or
-## "challenge": start the daily challenge (on _challenge_day) that's on this route.
+## Set when the game reloaded on another route: open the garage again ("garage" or
+## "practice") on the new route, which takes over from --route; "challenge": start the daily
+## challenge (on _challenge_day) that's on this route; "hub": the hub, in the Casey's; "title":
+## the driving game's title screen.
 static var _reopen := ""
 static var _challenge_day := ""
 
@@ -122,6 +129,8 @@ func _ready() -> void:
 		or shooting
 	if _reopen.is_empty():
 		var picked := Routes.DEFAULT if testing_args else Routes.saved(RunTracker.SAVE_PATH)
+		if not testing_args and _boots_to_hub(args):
+			picked = hub_route(picked)
 		Routes.current = String(args.get("route", picked))
 	if not Routes.current in Routes.IDS:
 		push_error("unknown route %s" % Routes.current)
@@ -283,6 +292,8 @@ func _ready() -> void:
 		restart())
 	menus.garage.connect(func(): open_garage(_practice))
 	menus.to_title.connect(open_title)
+	menus.to_driving.connect(_to_driving)
+	menus.to_hub.connect(_to_hub)
 	menus.quit.connect(func(): get_tree().quit())
 	_demo = Autopilot.new()
 	_demo.traffic = traffic
@@ -292,6 +303,7 @@ func _ready() -> void:
 	if not condition_id in Condition.IDS:
 		push_error("unknown condition %s" % condition_id)
 		condition_id = "summer"
+	_condition_arg = condition_id if args.has("condition") else ""
 	apply_condition(Condition.preset(condition_id))
 	# Dev and screenshot setups, now the condition's set (traffic mix, deer).
 	if args.has("traffic-near"):
@@ -312,6 +324,9 @@ func _ready() -> void:
 	if _reopen == "challenge":
 		_reopen = ""
 		start_challenge(_challenge_day)
+	elif _reopen == "hub" or _reopen == "title":
+		open_title(_reopen == "hub")
+		_reopen = ""
 	elif not _reopen.is_empty():
 		var practice_run := _reopen == "practice"
 		_reopen = ""
@@ -330,8 +345,11 @@ func _ready() -> void:
 		"records":
 			menus.open_records(menus.title)
 		"hub":
-			menus.close_all()
-			menus.hub.open()
+			open_title(true)
+			if args.has("hub-line"):
+				menus.hub.open(Menus._line(menus.hub, String(args["hub-line"])))
+				if store != null:
+					store.frame(menus.hub.selected_id(), true)
 		"barn":
 			menus.close_all()
 			menus.barn.open()
@@ -395,9 +413,9 @@ func _pick_driver(args: Dictionary) -> DriftDriver:
 
 
 func _physics_process(delta: float) -> void:
-	world.focus = car.global_position
+	world.focus = store.camera.global_position if _in_store else car.global_position
 	# The title screen's car: off again from Kalona if it wrecks or gets to the finish.
-	if (menus.title.visible or menus.hub.visible) and (tracker.over() or car.driver == null):
+	if (menus.title.visible or (menus.hub.visible and not _in_store)) and (tracker.over() or car.driver == null):
 		_demo_wait += delta
 		if _demo_wait > 3.0:
 			_start_demo()
@@ -517,10 +535,13 @@ func resume() -> void:
 
 ## The title screen: the car you drove last cruising up the road on its own in the
 ## conditions you drove in, the camera circling it, the menu beside it (`hub`: the Kalona
-## games' menu, where the game starts; otherwise the driving game's).
+## games' menu, where the game starts; otherwise the driving game's). The hub's in the
+## Casey's, on a route that has it (_enter_store); on one that doesn't (Highway 1 in the
+## tests), it's over the car like the title.
 func open_title(hub := false) -> void:
 	get_tree().paused = false
 	menus.close_all()
+	_leave_store()
 	garage.visible = false
 	hud.visible = false
 	_practice = false
@@ -528,17 +549,87 @@ func open_title(hub := false) -> void:
 	hud.practice = false
 	_end_challenge()
 	_spawn_station = _default_spawn
-	var c := garage.current_condition()
+	var c := garage.current_condition() if _condition_arg == "" else _condition_arg
 	if condition == null or condition.id != c:
 		apply_condition(Condition.preset(c))
 	var stats := CarStats.preset(garage.current_car())
 	stats.body_color = stats.paints[clampi(garage.paint_index, 0, stats.paints.size() - 1)][1]
 	car.change(stats)
 	run.car_changed()
+	if hub and _enter_store():
+		menus.hub.open()
+		radio.start()
+		return
 	_start_demo()
 	camera.showroom = true
 	(menus.hub if hub else menus.title).open()
 	radio.start()
+
+
+## The route the hub's on: `saved` if its world has the Casey's, else Highway 22.
+static func hub_route(saved: String) -> String:
+	return saved if Routes.dir(saved) == Routes.dir("highway22") else "highway22"
+
+
+## Whether the game starts at the hub (see _ready's options).
+static func _boots_to_hub(args: Dictionary) -> bool:
+	for opt: String in ["title", "garage", "challenge", "car", "autopilot", "benchmark", "screenshot", "gallery", "smoke-test"]:
+		if args.has(opt):
+			return false
+	return true
+
+
+## Into the Casey's for the hub: its camera behind the counter, the world built round it,
+## the board brought up to date, the title's car parked. False on a route without it.
+func _enter_store() -> bool:
+	if world.landmarks.caseys.is_empty():
+		return false
+	if store == null:
+		store = CaseysInside.new()
+		add_child(store)
+		store.setup(world.landmarks.caseys)
+		menus.hub.moved.connect(func(id: String): store.frame(id))
+	store.refresh(menus.records_path)
+	store.visible = true
+	store.frame(menus.hub.selected_id(), true)
+	store.camera.make_current()
+	world.night_lamps.camera = store.camera
+	world.warm_up(store.camera.global_position)
+	car.driver = null
+	_in_store = true
+	return true
+
+
+func _leave_store() -> void:
+	if not _in_store:
+		return
+	_in_store = false
+	store.visible = false
+	camera.make_current()
+	world.night_lamps.camera = camera
+
+
+## The hub's Highways 1 & 22: the driving game's title, on the route last picked in the
+## garage (the game reloads for it if that's not this one; tests stay on theirs).
+func _to_driving() -> void:
+	var saved := Routes.saved(RunTracker.SAVE_PATH)
+	if not _testing and menus.records_path != "" and saved != Routes.current and saved in Routes.IDS:
+		menus.hub.set_subtitle("Loading %s..." % String(Routes.info(saved).title).capitalize())
+		menus.hub.open(menus.hub.selected)
+		_reload_for(saved, "title")
+		return
+	open_title()
+
+
+## The driving title's Back to Kalona: the hub, in the Casey's (the game reloads on Highway
+## 22 for it if this route hasn't the Casey's; tests stay on theirs).
+func _to_hub() -> void:
+	if not _testing and menus.records_path != "" and world.landmarks.caseys.is_empty():
+		menus.title.set_subtitle("Loading Kalona...")
+		menus.title.open(menus.title.selected)
+		_reload_for(hub_route(Routes.current), "hub")
+		return
+	open_title(true)
 
 
 func _start_demo() -> void:
@@ -584,6 +675,7 @@ func _beat_up(amount: float) -> void:
 func open_garage(practice := false, on_route := false) -> void:
 	get_tree().paused = false
 	menus.close_all()
+	_leave_store()
 	_practice = practice
 	_end_challenge()
 	tracker.demo = false
@@ -609,6 +701,7 @@ func start_challenge(day: String) -> void:
 		return
 	get_tree().paused = false
 	menus.close_all()
+	_leave_store()
 	garage.visible = false
 	_practice = false
 	tracker.practice = false

@@ -69,6 +69,9 @@ var _body: StaticBody3D
 ## Its lamps (world positions) by kind (NightLamps.KINDS): the main streets' lights, the
 ## parking lots', Wellman's globes. Each kind's halos are one draw call (Glow).
 var lamps := {"street": PackedVector3Array(), "lot": PackedVector3Array(), "globe": PackedVector3Array()}
+## The Casey's, on a route that has it (CaseysLandmark): {floor: its floor's Transform3D (x east,
+## z out its front), width, depth}, for the hub's view from inside (CaseysInside). Empty if not.
+var caseys := {}
 
 
 func setup(r: RouteData) -> void:

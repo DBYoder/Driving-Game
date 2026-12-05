@@ -12,6 +12,8 @@ signal resume
 signal restart
 signal garage
 signal to_title
+signal to_driving  ## the hub's Highways 1 & 22: main opens the driving title (on the garage's route)
+signal to_hub  ## the driving title's Back to Kalona: main opens the hub (in the Casey's)
 signal quit
 
 const VERSION := "v0.9.15"
@@ -19,7 +21,7 @@ const SETTINGS := [["preset", "Graphics"], ["render_scale", "Resolution"], ["sce
 	["shadows", "Shadows"], ["fullscreen", "Display"], ["master_volume", "Volume"], ["effects_volume", "Car and effects"],
 	["radio_volume", "Radio"], ["rumble", "Controller rumble"], ["shake", "Camera shake"], ["ghost", "Ghost car"], ["touch_controls", "Touch controls"]]
 
-var hub: Menu  ## where the game starts: pick a game (docs/COLLECTION_PLAN.md §8, item 8; in Casey's, later)
+var hub: Menu  ## where the game starts: pick a game (in the Casey's: main's CaseysInside)
 var title: Menu  ## the driving game's
 var pause: Menu
 var settings: Menu
@@ -49,6 +51,7 @@ func setup(path: String) -> void:
 		if not (web and b[0] == "quit"):
 			hub.add_button(b[0], b[1])
 	hub.set_footer("▲ ▼ choose     Enter / A: OK          %s" % VERSION)
+	hub.set_backdrop(0.94)  # the board's papers stay behind it in the Casey's
 	hub.chosen.connect(_on_hub)
 	hub.closed.connect(func(): hub.open(hub.items.size() - 1))  # Esc: over to Quit (or Settings, on the web)
 
@@ -144,7 +147,10 @@ func _on_hub(id: String) -> void:
 	match id:
 		"driving":
 			hub.close()
-			title.open()
+			if to_driving.get_connections().is_empty():  # (no main: the tests)
+				title.open()
+			else:
+				to_driving.emit()
 		"barn":
 			hub.close()
 			barn_menu.open()
@@ -363,7 +369,10 @@ func _on_title(id: String) -> void:
 		"hub":
 			title.close()
 			hub.set_subtitle("Games from a small Iowa town")
-			hub.open(_line(hub, "driving"))
+			if to_hub.get_connections().is_empty():
+				hub.open(_line(hub, "driving"))
+			else:
+				to_hub.emit()
 
 
 func _on_pause(id: String) -> void:

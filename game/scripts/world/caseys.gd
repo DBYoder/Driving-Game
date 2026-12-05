@@ -41,6 +41,8 @@ const ISLAND_LENGTH := 10.0
 const STALL := 3.0  ## the parking along the store's front
 const STALL_DEPTH := 5.5
 const WALK := 3.2  ## the store's front walk, out from its wall
+const GLASS_FROM := [7.2, 4.6]  ## the front's plate glass starts this far west and east of the door's middle
+## (west of the door, the wall between: the community board's inside it, CaseysInside)
 
 var lm: Landmarks
 var _font: FontVariation
@@ -59,12 +61,13 @@ func build(l: Dictionary) -> void:
 	var w := float(l.width)
 	var d := float(l.depth)
 	var g := lm._group(Vector3(float(l.x), 0.0, float(l.z)), Rect2(-w / 2.0, -d / 2.0, w, d + WALK))
-	# The floor's level with the highest ground under the store and its walk, so the walk's
-	# a step up from the lot all along.
+	# The floor's level with the highest ground under the store and its walk (sampled every
+	# meter: there's a hump in the middle), so the walk's a step up from the lot all along and
+	# the lot's concrete stays under the floor inside.
 	var top := -INF
-	for corner: Vector2 in [Vector2(-w / 2.0, -d / 2.0), Vector2(w / 2.0, -d / 2.0), Vector2(w / 2.0, d / 2.0 + WALK),
-			Vector2(-w / 2.0, d / 2.0 + WALK)]:
-		top = maxf(top, lm._ground_y(g, corner))
+	for i in ceili(w) + 1:
+		for j in ceili(d + WALK) + 1:
+			top = maxf(top, lm._ground_y(g, Vector2(minf(-w / 2.0 + i, w / 2.0), minf(-d / 2.0 + j, d / 2.0 + WALK))))
 	g.at.y += top
 	g.base -= top
 	var local := func(x: float, z: float) -> Vector2: return Vector2(x - float(l.x), z - float(l.z))
@@ -85,6 +88,7 @@ func build(l: Dictionary) -> void:
 	for at: Array in l.lights:
 		lm._lot_light(st, g, local.call(float(at[0]), float(at[1])))
 	lm._finish(g)
+	lm.caseys = {"floor": Transform3D(g.basis, g.at), "width": w, "depth": d}
 
 
 ## The store, centered on the origin, `w` across and `d` deep, its front at z = d / 2.
@@ -92,8 +96,9 @@ func _store(st: SurfaceTool, g: Dictionary, w: float, d: float) -> void:
 	var base: float = g.base
 	var front := d / 2.0
 	lm._solid(g, Vector3(0.0, (base + ROOF) / 2.0, 0.0), Vector3(w / 2.0, (ROOF - base) / 2.0, d / 2.0))
-	lm._box(st, g, Vector3(-w / 2.0 - 0.06, base, -front - 0.06), Vector3(w / 2.0 + 0.06, 0.95, front + 0.06), STONE, false)
-	lm._box(st, g, Vector3(-w / 2.0, 0.95, -front), Vector3(w / 2.0, WALL, front), STUCCO, false)
+	# The walls' outsides only (nothing over or under them: you're inside, CaseysInside).
+	_walls(st, Rect2(-w / 2.0 - 0.06, -front - 0.06, w + 0.12, d + 0.12), base, 0.95, STONE)
+	_walls(st, Rect2(-w / 2.0, -front, w, d), 0.95, WALL, STUCCO)
 	_mansard(st, w, d)
 	MeshKit.box(st, Vector3(w - 1.6, 0.06, d - 1.6), Vector3(0.0, ROOF - 0.035, 0.0), Landmarks.MEMBRANE)
 	for x: float in [-6.0, 5.0]:  # the rooftop units
@@ -114,7 +119,7 @@ func _store(st: SurfaceTool, g: Dictionary, w: float, d: float) -> void:
 		_stripe(st, g, Vector2(x, front + WALK + 0.2), Vector2(x, front + WALK + STALL_DEPTH))
 	# The plate glass both sides of the door, under black awnings.
 	for side: float in [-1.0, 1.0]:
-		var x0 := side * 4.6
+		var x0 := side * float(GLASS_FROM[int(side > 0.0)])
 		var x1 := side * (w / 2.0 - 0.9)
 		_glass(st, Vector3(minf(x0, x1), 0.95, front), Vector3(maxf(x0, x1), 2.75, front), 1.6)
 		_awning(st, minf(x0, x1) - 0.2, maxf(x0, x1) + 0.2, front, 3.15, 1.1)
@@ -128,6 +133,17 @@ func _store(st: SurfaceTool, g: Dictionary, w: float, d: float) -> void:
 		_quilt(st, Vector3(side * (w / 2.0 - 0.45), 2.0, front + 0.01), Vector3.BACK, 0.7)
 	# The dumpster's enclosure out back, by the east end.
 	lm._box(st, g, Vector3(w / 2.0 + 1.2, base, -front + 0.4), Vector3(w / 2.0 + 4.8, 1.9, -front + 4.2), FENCE)
+
+
+## Four walls round `area` (x/z) from y0 to y1, their faces out.
+func _walls(st: SurfaceTool, area: Rect2, y0: float, y1: float, color: Color) -> void:
+	var c := [Vector2(area.position.x, area.position.y), Vector2(area.end.x, area.position.y), area.end,
+		Vector2(area.position.x, area.end.y)]
+	for i in 4:
+		var a: Vector2 = c[i]
+		var b: Vector2 = c[(i + 1) % 4]
+		var n := Vector3(b.y - a.y, 0.0, a.x - b.x).normalized()  # (out: the corners go round clockwise from above)
+		MeshKit.quad(st, Vector3(a.x, y0, a.y), Vector3(b.x, y0, b.y), Vector3(b.x, y1, b.y), Vector3(a.x, y1, a.y), n, color)
 
 
 ## The red standing-seam mansard round the roof: its foot sticks out past the walls, its top
@@ -167,8 +183,25 @@ func _entrance(st: SurfaceTool, g: Dictionary, front: float) -> void:
 	var half := 4.0
 	var out := front + 1.2
 	var back := front - 2.0
-	lm._box(st, g, Vector3(-half - 0.06, base, back), Vector3(half + 0.06, 0.95, out + 0.06), STONE, false)
-	lm._box(st, g, Vector3(-half, 0.95, back), Vector3(half, ENTRY, out), STUCCO)
+	var door := 1.7
+	lm._solid(g, Vector3(0.0, (base + ENTRY) / 2.0, (front + out) / 2.0), Vector3(half, (ENTRY - base) / 2.0, (out - front) / 2.0))
+	# Over the roof, a box; under it, only the faces you see from outside, so from inside the
+	# store (CaseysInside) you see out through the doors.
+	var low := ROOF - 0.2
+	lm._box(st, g, Vector3(-half, low, back), Vector3(half, ENTRY, out), STUCCO, false)
+	for side: float in [-1.0, 1.0]:
+		var n := Vector3(side, 0, 0)
+		for layer: Array in [[half, 0.95, low, out, STUCCO], [half + 0.06, base, 0.95, out + 0.06, STONE]]:
+			var x: float = side * float(layer[0])
+			MeshKit.quad(st, Vector3(x, layer[1], front), Vector3(x, layer[1], layer[3]), Vector3(x, layer[2], layer[3]),
+				Vector3(x, layer[2], front), n, layer[4])
+			var x0: float = side * door
+			MeshKit.quad(st, Vector3(x0, layer[1], layer[3]), Vector3(x, layer[1], layer[3]), Vector3(x, layer[2], layer[3]),
+				Vector3(x0, layer[2], layer[3]), Vector3.BACK, layer[4])
+		MeshKit.quad(st, Vector3(side * door, 0.95, out + 0.06), Vector3(side * (half + 0.06), 0.95, out + 0.06),
+			Vector3(side * (half + 0.06), 0.95, out), Vector3(side * door, 0.95, out), Vector3.UP, STONE)
+	MeshKit.quad(st, Vector3(-door, 3.5, out), Vector3(door, 3.5, out), Vector3(door, low, out), Vector3(-door, low, out),
+		Vector3.BACK, STUCCO)
 	# The curved roof: a shallow arc across, 0.9 m higher in the middle, overhanging a little.
 	var reach := half + 0.25
 	var rise := 0.9
