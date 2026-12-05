@@ -1,0 +1,479 @@
+class_name Farm
+extends RefCounted
+## Your farm outside Kalona (docs/COLLECTION_PLAN.md §4.4), week by week: the pens and the
+## cattle in them, each pen on its ration, and the bank. Every Thursday is sale day: what
+## you buy goes in the pens, and the week between is the feeding.
+##
+## The pens (item 14) and selling your own (item 15): a pen marked to sell goes through
+## Thursday's ring as lots, steers and heifers apart and, sorted, the heavier half apart
+## from the lighter; buyers pay more for an even lot. Your floor is a share of what they're
+## worth that week: if the bidding stops under it, they come home, at the barn's fee.
+##
+## The grass (item 17): two rented pastures (Pasture) besides the pens, which grow by the
+## season. What you buy comes home to a pen (a drylot); you move cattle out to grass and back.
+##
+## The hay (item 18): the pens' rations eat hay from your barn (Hay: the first stack first),
+## and what it's worth to them goes with what hay it is; out of it, it's bought in at the
+## week's price, delivered. You make it off your hay ground (HayField), cutting when you
+## choose, against the week's forecast; or buy it at Thursday's 11 AM hay sale (HaySale).
+##
+## Health (item 19): what you buy can come down with shipping fever in its first weeks home,
+## the more so for the cheap, risky calves (Health); you can process them (vaccinate and
+## deworm) as they come home. The sick are treated, some die and some turn poor doers; the
+## seasons bring pinkeye and foot rot. The weather, the loan and the save come item by item (§8).
+
+const PENS := 4  ## drylot pens (`pens` has these first, then the pastures)
+const PASTURES := [["North pasture", 40.0], ["Creek pasture", 40.0]]  ## [name, acres], rented
+const START_GRASS := 1400.0  ## lb an acre standing on them in December (the fall's regrowth, weathering)
+const PLACES := 6  ## pens and pastures
+const CASH := 150000.0  ## $ to start with
+const START := [32, 560.0, "steer", "Angus"]  ## the calves you start with, bought the Thursday before
+const ALERT_GAIN := 1.0  ## lb a day: under this, a pen's barely gaining
+const SELL := ["", "one", "sorted"]  ## how a pen goes to the sale: kept home, as they are, sorted by weight
+const SELL_NAMES := {"": "Keep them", "one": "Sell as they are", "sorted": "Sell, sorted"}
+const FLOORS := [0.0, 0.9, 0.95, 1.0]  ## your floor: a share of what they're worth that week (0: none)
+const NO_SALE_FEE := 5.0  ## $ a head the barn charges on a lot that doesn't sell
+const START_HAY := [30, "grass", 0.55, 60.0]  ## the hay in the barn to start: [bales, kind, quality, $ a bale]
+const DELIVERY := 15.0  ## $ a bale over the week's price, hay bought in and delivered
+const HAY_LOW := 3.0  ## weeks of hay left: under this, it's news
+
+var date := ""  ## this Thursday ("2026-12-10")
+var day := 344  ## of the year
+var cash := CASH
+var pens: Array[Pen] = []  ## the drylot pens, then the pastures
+var to_sale := true  ## this Thursday's sale's still to go to
+var notes: Array[String] = []  ## what happened the week just fed
+var floor_share := 0.0  ## your floor (FLOORS)
+var report: MarketReport  ## the latest made (market_report())
+var hay: Array[Hay] = []  ## the stacks in your barn, fed in order
+var hay_field := HayField.new()
+var rain_chance := 0.2  ## this week's forecast: the chance rain catches hay that's down
+var hay_to_sale := true  ## this Thursday's hay sale's still to go to
+var last_bought_in := 0.0  ## bales of hay bought in, the week just fed
+var process := true  ## vaccinate and deworm what you buy, as it comes home (Health.PROCESS a head)
+var died := 0  ## head you've lost
+var seed_value := 0
+var rng := RandomNumberGenerator.new()
+
+
+## A farm starting on Thursday `when` (SaleDay.thursday_from()), with four pens, two
+## pastures and a pen of calves already on feed.
+static func start(when: String, market: CattleMarket, seed_ := 1) -> Farm:
+	var farm := Farm.new()
+	farm.seed_value = seed_
+	farm.rng.seed = seed_
+	farm.set_date(when)
+	for i in PENS:
+		var pen := Pen.new()
+		pen.name = "Pen %d" % (i + 1)
+		farm.pens.append(pen)
+	for p: Array in PASTURES:
+		var pasture := Pasture.new(p[0], p[1])
+		pasture.grass = START_GRASS
+		farm.pens.append(pasture)
+	var lot := Lot.new()
+	lot.head = START[0]
+	lot.weight = START[1]
+	lot.sex = START[2]
+	lot.breed = START[3]
+	lot.quality = 0.55
+	lot.vacc = 1
+	var price := market.price(CattleMarket.FEEDER, farm.day - 7, lot.quality, lot.weight, lot.sex) * lot.care_price()
+	farm.buy(lot, snappedf(price, 0.25))
+	farm.hay.append(Hay.of(START_HAY[1], START_HAY[0], START_HAY[2], START_HAY[3]))
+	farm.hay[0].made = true
+	farm.cash -= farm._feed(farm.pens[0], farm.day - 7)  # (a week on feed already)
+	farm.rain_chance = HayField.forecast(farm.day, farm.rng)
+	farm.notes = ["You've %d head of %s#-ish %s calves, bought last Thursday, on %s in %s." % [lot.head,
+		Hud._fmt(int(lot.weight)), lot.breed, Growth.RATIONS[farm.pens[0].ration].name, farm.pens[0].name]]
+	return farm
+
+
+func set_date(when: String) -> void:
+	date = when
+	day = CattleMarket.day_of_year(when)
+
+
+func head() -> int:
+	var n := 0
+	for pen: Pen in pens:
+		n += pen.cattle.size()
+	return n
+
+
+## Room in the pens for cattle you buy (they come home to a drylot pen, not out to grass).
+func room() -> int:
+	var n := 0
+	for pen: Pen in drylots():
+		n += pen.room()
+	return n
+
+
+func drylots() -> Array[Pen]:
+	return pens.filter(func(p: Pen): return not p is Pasture)
+
+
+func pastures() -> Array[Pen]:
+	return pens.filter(func(p: Pen): return p is Pasture)
+
+
+## `from`'s cattle to `to`, as many as there's room for. Returns how many went.
+func move(from: Pen, to: Pen) -> int:
+	var n := mini(from.cattle.size(), to.room())
+	if from == to or n <= 0:
+		return 0
+	from.cattle.sort_custom(func(a: Bovine, b: Bovine): return a.weight > b.weight)  # (the heavier first: they'd go in the gate first)
+	for i in n:
+		to.cattle.append(from.cattle.pop_front())
+	return n
+
+
+## `lot` bought at `price` ($/cwt, or a head): paid for, and into the pens: an empty one if
+## there is one (a lot's kept to itself: cattle off different farms mixed get sick), else
+## the one with the most room if they all fit, else spread over the pens with room. Returns
+## the head put in (none, without room for them all).
+func buy(lot: Lot, price: float) -> int:
+	if lot.head > room():
+		return 0
+	var into: Array[Pen] = []
+	var best: Pen = null
+	for pen: Pen in drylots():
+		if pen.room() >= lot.head and (best == null or pen.room() > best.room()):
+			best = pen
+	if best:
+		into = [best]
+	else:
+		into = drylots().filter(func(p: Pen): return p.room() > 0)
+	var left := lot.head
+	for pen: Pen in into:
+		while left > 0 and pen.room() > 0:
+			var a := Bovine.from_lot(lot, price, rng)
+			pen.cattle.append(a)
+			cash -= a.paid
+			if process:
+				a.fed += Health.PROCESS
+				cash -= Health.PROCESS
+				a.sick_risk *= Health.PROCESSED[clampi(a.vacc, 0, 2)]
+				a.vacc = mini(a.vacc + 1, 2)
+			left -= 1
+	return lot.head
+
+
+## The Thursday sale on `when` in your farm's part of the world (its lots are the same
+## whenever you look), without your own consigned.
+func sale_on(when: String, market: CattleMarket) -> SaleDay:
+	return SaleDay.make(when, market, sale_seed(when))
+
+
+func sale_seed(when: String) -> int:
+	return Challenge._fnv("farm %d %s" % [seed_value, when])
+
+
+## The latest market report: this Thursday's, once its sale's over (as it went, if you were
+## there: the ring keeps it in `report`), else last Thursday's; with the next sale's early
+## consignments.
+func market_report(market: CattleMarket) -> MarketReport:
+	var last := date if not to_sale else shift(date, -7)
+	if report == null or report.date != last:
+		var sale := sale_on(last, market)
+		report = MarketReport.of(sale, MarketReport.sold(sale, market, sale_seed(last)))
+	report.set_early(sale_on(date if to_sale else shift(date, 7), market))
+	return report
+
+
+## Bales of hay in the barn.
+func bales() -> float:
+	var n := 0.0
+	for h: Hay in hay:
+		n += h.bales
+	return n
+
+
+## Bales of hay the pens go through in a week, on their rations as they are now.
+func hay_a_week() -> float:
+	var lb := 0.0
+	for pen: Pen in drylots():
+		for a: Bovine in pen.cattle:
+			lb += Growth.eats(a.weight, pen.ration) * Growth.hay_share(pen.ration) * 7.0
+	return Hay.bales_for(lb)
+
+
+## Weeks the hay in the barn lasts at that (INF: none's being fed).
+func hay_weeks() -> float:
+	var rate := hay_a_week()
+	return bales() / rate if rate > 0.0 else INF
+
+
+## $ a bale hay costs bought in this week: average grass hay at the week's price, delivered.
+func hay_in_price() -> float:
+	return CattleMarket.hay_price("grass", day, 0.5) + DELIVERY
+
+
+## Bales of hay out of the barn for `lb` of it (dry matter, eaten), the first stack first:
+## [lb of it that was yours, the feed value of it all (what's short is bought in: average
+## grass hay), $ a lb of it all (yours at what it cost you, what's bought in at this week's
+## price, delivered)]. What's short is counted in `last_bought_in`.
+func draw_hay(lb: float) -> Array:
+	var want := Hay.bales_for(lb)
+	var got := 0.0
+	var value := 0.0
+	var dollars := 0.0
+	while want - got > 0.0001 and not hay.is_empty():
+		var h := hay[0]
+		var take := minf(h.bales, want - got)
+		h.bales -= take
+		got += take
+		value += take * h.feed_value()
+		dollars += take * h.cost
+		if h.bales <= 0.0001:
+			hay.pop_front()
+	var short := want - got
+	last_bought_in += short
+	value += short * 1.0
+	dollars += short * hay_in_price()
+	if want <= 0.0:
+		return [0.0, 1.0, Growth.HAY_IN]
+	return [lb * got / want, value / want, dollars / want / (Hay.BALE * (1.0 - Hay.WASTE))]
+
+
+## Cut the hay ground (if it's ready): the rain catches it at the week's forecast. The hay's
+## into the barn and the custom work's paid for. Returns it (null: nothing to cut).
+func cut_hay() -> Hay:
+	if not hay_field.can_cut(day):
+		return null
+	var h := hay_field.cut(rng.randf() < rain_chance)
+	if h == null:
+		return null
+	cash -= h.cost * h.bales
+	hay.append(h)
+	return h
+
+
+## Hay you bought at the hay sale: `lot` (its `hay`) at `price` a bale, paid for and into the
+## barn.
+func buy_hay(lot: Lot, price: float) -> void:
+	cash -= price * lot.head
+	var h := Hay.of(lot.hay.kind, lot.head, lot.hay.quality, price)
+	h.cutting = lot.hay.cutting
+	h.rained = lot.hay.rained
+	hay.append(h)
+
+
+## The 11 AM hay sale on `when`, in your farm's part of the world.
+func hay_sale_on(when: String) -> HaySale:
+	return HaySale.make(when, Challenge._fnv("farm hay %d %s" % [seed_value, when]))
+
+
+## The date `days` on from `when`.
+static func shift(when: String, days: int) -> String:
+	return Time.get_date_string_from_unix_time(Time.get_unix_time_from_datetime_string(when + "T12:00:00") + days * 86400)
+
+
+## "None: they'll sell" / "95% of what they're worth"
+static func floor_name(share: float) -> String:
+	if share <= 0.0:
+		return "None: they'll sell"
+	return "What they're worth" if share >= 1.0 else "%d%% of what they're worth" % roundi(share * 100.0)
+
+
+## Head marked to sell at the next sale.
+func selling() -> int:
+	var n := 0
+	for pen: Pen in pens:
+		if pen.sell != "":
+			n += pen.cattle.size()
+	return n
+
+
+## The lots the pens marked to sell make at Thursday's sale (`market`'s prices: their floors).
+func consign(market: CattleMarket) -> Array[Lot]:
+	var lots: Array[Lot] = []
+	for pen: Pen in pens:
+		if pen.sell == "" or pen.cattle.is_empty():
+			continue
+		var groups := sort_out(pen.cattle, pen.sell == "sorted")
+		for i in groups.size():
+			var lot := Lot.of_cattle(groups[i])
+			lot.from = pen.name
+			if pen.sell == "sorted" and i + 1 < groups.size() and groups[i + 1][0].kind == lot.kind and groups[i + 1][0].sex == lot.sex:
+				lot.cut = "bottoms"
+			elif pen.sell == "sorted" and i > 0 and groups[i - 1][0].kind == lot.kind and groups[i - 1][0].sex == lot.sex:
+				lot.cut = "tops"
+			if floor_share > 0.0:
+				var worth := market.price(lot.kind, day, lot.quality, lot.weight, lot.sex, lot.holstein)
+				lot.floor = snappedf(floor_share * worth, 5.0 if CattleMarket.per_head(lot.kind) else 0.25)
+			lots.append(lot)
+	return lots
+
+
+## `cattle` sorted into lots: each kind apart, and steers apart from heifers (in the order of
+## sale, steers first); `by_weight`, each of those split again, the lighter half (the
+## bottoms) from the heavier (the tops).
+static func sort_out(cattle: Array, by_weight: bool) -> Array:
+	var groups := {}
+	for a: Bovine in cattle:
+		var sexed := a.kind == CattleMarket.FEEDER or a.kind == CattleMarket.FAT
+		var key := CattleMarket.KINDS.find(a.kind) * 10 + (CattleMarket.SEXES.find(a.sex) if sexed else 0)
+		if not groups.has(key):
+			groups[key] = []
+		groups[key].append(a)
+	var keys := groups.keys()
+	keys.sort()
+	var out := []
+	for key: int in keys:
+		var group: Array = groups[key]
+		group.sort_custom(func(x: Bovine, y: Bovine): return x.weight < y.weight)
+		if by_weight and group.size() >= 2:
+			var half := floori(group.size() / 2.0)
+			out.append(group.slice(0, half))
+			out.append(group.slice(half))
+		else:
+			out.append(group)
+	return out
+
+
+## Your `lot` sold at `price`: out of the pens, and what it brought, less the barn's commission
+## and the checkoff, in the bank. Returns that.
+func sold(lot: Lot, price: float) -> float:
+	var net := lot.total(price) * (1.0 - Notebook.COMMISSION) - Notebook.CHECKOFF * lot.head
+	for pen: Pen in pens:
+		for a: Bovine in lot.cattle:
+			pen.cattle.erase(a)
+	cash += net
+	return net
+
+
+## Your `lot` didn't sell: home again, at the barn's fee (returned).
+func no_sale(lot: Lot) -> float:
+	var fee := NO_SALE_FEE * lot.head
+	cash -= fee
+	return fee
+
+
+## The sale's over: what was marked to sell has sold, or come home.
+func sale_over() -> void:
+	to_sale = false
+	for pen: Pen in pens:
+		pen.sell = ""
+
+
+## The week to next Thursday: each pen fed on its ration, day by day, and the pastures
+## grazed (and growing); the feed bill and the rent paid. What happened goes in `notes`.
+func week() -> void:
+	notes = []
+	var bill := 0.0
+	var cold := 0.0
+	last_bought_in = 0.0
+	var had := bales()
+	for pen: Pen in pens:
+		var health := Health.week(pen, day, rng)
+		bill += health.vet
+		died += health.died
+		notes.append_array(health_news(pen, health))
+		bill += _feed(pen, day)
+		if pen is Pasture:
+			var p := pen as Pasture
+			var left := p.weeks_left(day + 7)
+			if left < 2.0:
+				notes.append("%s's running short: %s of grass left for them." % [p.name,
+					"less than a week" if left < 1.0 else "about a week"])
+			if p.hurt:
+				notes.append("%s's overgrazed: it'll grow less next year, till it's rested." % p.name)
+		if pen.cattle.is_empty():
+			continue
+		# (Just the news: how each pen's doing is on the farm screen.)
+		var on := String(Growth.RATIONS[pen.ration].name).to_lower()
+		if pen.last_gain <= 0.0:
+			notes.append("%s's losing weight on %s (%s a day)." % [pen.name, on, _lb(pen.last_gain)])
+		elif pen.last_gain < ALERT_GAIN:
+			notes.append("%s's barely gaining on %s (%s a day, at $%.2f a lb)." % [pen.name, on, _lb(pen.last_gain), pen.cost_of_gain()])
+		if pen.flesh() > Growth.FLESHY:
+			notes.append("%s's getting fleshy (%.1f): feeder buyers will dock them." % [pen.name, pen.flesh()])
+	for d in 7:
+		cold += Growth.temperature(day + d) / 7.0
+	var ready := hay_field.can_cut(day)
+	bill += hay_field.grow(day)
+	cash -= bill
+	set_date(shift(date, 7))
+	to_sale = true
+	hay_to_sale = true
+	rain_chance = HayField.forecast(day, rng)
+	var hay_news: Array[String] = []  # (first: the pens' news can wait)
+	if last_bought_in > 0.01:
+		hay_news.append("Out of hay: %d bales bought in, at %s delivered." % [Hay.count(last_bought_in),
+			SaleRingScreen.price_text(hay_in_price(), CattleMarket.HAY)])
+	elif had > 0.0 and hay_weeks() < HAY_LOW:
+		hay_news.append("Hay's getting low: %d bales, %s at what you're feeding." % [Hay.count(bales()),
+			Pasture.weeks_text(hay_weeks())])
+	if hay_field.can_cut(day) and not ready:
+		hay_news.append("The hay ground's ready to cut: about %d bales standing." % hay_field.bales_now())
+	elif hay_field.can_cut(day) and hay_field.standing > HayField.PRIME + 1000.0:
+		hay_news.append("The hay ground's getting past its best: cut it soon.")
+	for i in hay_news.size():
+		notes.insert(i, hay_news[i])
+	if bill > 0.0:
+		notes.append("The feed, their keep and the rent: %s.%s" % [SaleRingScreen._money(bill),
+			" A cold week (%d°F on average): upkeep's up." % roundi(cold) if cold < Growth.COLD else ""])
+	if cash < 0.0:
+		notes.push_front("You're overdrawn.")
+
+
+## What the week's `health` (Health.week()) in `pen` comes to, as news.
+static func health_news(pen: Pen, health: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	if health.sick > 0:
+		var line := "Shipping fever in %s: %d pulled and treated (%s)." % [pen.name, health.sick, SaleRingScreen._money(health.sick * Health.VET)]
+		if health.died > 0:
+			line += " %s died." % ("One" if health.died == 1 else str(health.died))
+		if health.poor > 0:
+			line += " %s never got over it: %s." % ["One" if health.poor == 1 else str(health.poor), "a poor doer" if health.poor == 1 else "poor doers"]
+		out.append(line)
+	elif health.died > 0:
+		out.append("%s died in %s." % ["One" if health.died == 1 else "%d head" % health.died, pen.name])
+	for ail: String in health.ailments:
+		out.append("%s in %s: %d treated." % [ail.substr(0, 1).to_upper() + ail.substr(1), pen.name, health.ailments[ail]])
+	return out
+
+
+## A week of `pen` on its ration from `from_day` (a pasture: grazed): its gain and cost
+## kept, the cost returned.
+func _feed(pen: Pen, from_day: int) -> float:
+	if pen is Pasture:
+		return (pen as Pasture).graze(from_day)
+	var gained := 0.0
+	var cost := 0.0
+	var lb := 0.0
+	for a: Bovine in pen.cattle:
+		lb += Growth.eats(a.weight, pen.ration) * Growth.hay_share(pen.ration) * 7.0
+	var drawn := draw_hay(lb) if lb > 0.0 else [0.0, 1.0, Growth.HAY_IN]
+	var eaten := 0.0  # (lb of hay, as they ate it)
+	for a: Bovine in pen.cattle:
+		for d in 7:
+			eaten += Growth.eats(a.weight, pen.ration) * Growth.hay_share(pen.ration)
+			var r := a.feed(pen.ration, from_day + d, 1.0, drawn[1], drawn[2])
+			gained += r[0]
+			cost += r[1]
+	pen.last_gain = gained / (7.0 * pen.cattle.size()) if not pen.cattle.is_empty() else 0.0
+	pen.last_cost = cost
+	# (The hay of your own was paid for when it was bought or made: what's in them, not the bill.)
+	return cost - (eaten * drawn[2] * drawn[0] / lb if lb > 0.0 else 0.0)
+
+
+## What all your cattle would bring this week, and what's in them.
+func worth(market: CattleMarket) -> float:
+	var total := 0.0
+	for pen: Pen in pens:
+		total += pen.worth(market, day)
+	return total
+
+
+func into() -> float:
+	var total := 0.0
+	for pen: Pen in pens:
+		total += pen.into()
+	return total
+
+
+## "2.6 lb" / "−0.3 lb"
+static func _lb(pounds: float) -> String:
+	return ("%.1f lb" % pounds).replace("-", "−")

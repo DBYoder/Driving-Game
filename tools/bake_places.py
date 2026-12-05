@@ -132,6 +132,8 @@ def main():
     creeks = []
     streams = []
     near_road = route.buffer(config.CORRIDOR_HALF_WIDTH_M)
+    if config.town_box_utm():  # and the town baked in full (bake_town.py)
+        near_road = near_road.union(shapely.box(*config.town_box_utm()))
     for hu in config.NHD_HU8:
         gpkg = cached_gpkg(NHD_URL.format(hu), "nhd")
         meta, _, geoms, fields = pyogrio.raw.read(gpkg, layer="NHDFlowline", bbox=(lon0, lat0, lon1, lat1),
@@ -152,7 +154,6 @@ def main():
     govt = cached_gpkg(GOVT_URL, "govt")
     cities = []
     towns = []
-    near = route.buffer(config.CORRIDOR_HALF_WIDTH_M)
     meta, _, geoms, fields = pyogrio.raw.read(govt, layer="GU_IncorporatedPlace", bbox=(lon0, lat0, lon1, lat1),
                                               columns=["PLACE_NAME", "POPULATION"])
     for wkb, name, pop in zip(geoms, fields[0], fields[1]):
@@ -160,7 +161,7 @@ def main():
         for s, entering in city_limits(route, area):
             cities.append({"station": round(float(s), 1), "name": str(name), "population": int(pop or 0),
                            "entering": entering})
-        part = area.intersection(near).simplify(4.0)
+        part = area.intersection(near_road).simplify(4.0)
         for poly in getattr(part, "geoms", [part]):
             if poly.geom_type == "Polygon" and poly.area > 1000.0:
                 ring = np.asarray(poly.exterior.coords)[:-1]

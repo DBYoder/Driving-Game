@@ -158,3 +158,43 @@ def test_a_board_from_before_the_challenge_gets_its_column(tmp_path):
     assert store.top("highway1")["times"][0]["name"] == "Old"
     store.add({**run(), "challenge": "2026-10-31"})
     assert store.top("highway1", "2026-10-31")["times"][0]["name"] == "Dave"
+    sale, _ = server.check_run(sale_run(name="Barn"))
+    store.add(sale)
+    assert [e["name"] for e in store.scores("barn-daily")] == ["Barn"], "and the games' column, the old runs the drive's"
+    assert [e["name"] for e in store.top("highway1")["points"]] == ["Dave", "Old"]
+
+
+def sale_run(**over):
+    body = {"game": "barn-daily", "name": "Dave", "score": 3366, "challenge": time.strftime("%Y-%m-%d", time.gmtime()),
+            "version": "v1.0"}
+    body.update(over)
+    return body
+
+
+def test_the_daily_sale_has_a_board_of_its_own(client):
+    client.post("/api/runs", json=run(name="Driver", points=99999))
+    for name, score in [("Good", 4200), ("Bad", -1800), ("Fair", 950)]:
+        r = client.post("/api/runs", json=sale_run(name=name, score=score))
+        assert r.status_code == 200, r.text
+    r = client.post("/api/runs", json=sale_run(name="Best", score=5100)).json()
+    assert r["rank"] == 1 and r["ever_rank"] == 1 and r["game"] == "barn-daily"
+    day = sale_run()["challenge"]
+    board = client.get("/api/leaderboard", params={"game": "barn-daily", "challenge": day}).json()
+    assert [e["name"] for e in board["scores"]] == ["Best", "Good", "Fair", "Bad"]
+    assert board["scores"][-1]["score"] == -1800, "a day that lost money still makes the board"
+    assert all(e["name"] != "Driver" for e in client.get("/api/leaderboard", params={"game": "barn-daily"}).json()["scores"])
+    for route in server.ROUTES:
+        drive = client.get("/api/leaderboard", params={"route": route}).json()
+        assert all(e["name"] == "Driver" for e in drive["times"] + drive["points"]), "the sales stay off the driving boards"
+
+
+@pytest.mark.parametrize("bad", [
+    {"game": "duster"}, {"name": ""}, {"name": "<b>"}, {"score": 1.5}, {"score": True}, {"score": 10_000_000},
+    {"score": "lots"}, {"challenge": None}, {"challenge": "today"}, {"challenge": "2020-01-01"},
+])
+def test_bad_sales_are_turned_away(client, bad):
+    assert client.post("/api/runs", json=sale_run(**bad)).status_code == 400
+
+
+def test_an_unknown_games_board(client):
+    assert client.get("/api/leaderboard", params={"game": "duster"}).status_code == 400

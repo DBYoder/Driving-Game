@@ -70,8 +70,12 @@ def main() -> None:
     o = route["origin"]
     data = json.loads(path.read_text())
     imagery = Aerial.for_quads(config.AERIAL_QUADS)
+    town = config.town_only(sys.argv)  # (just the town square's: bake_town.py)
     done = 0
     for b in data["buildings"]:
+        if town and not config.in_town_box(b["x"], b["z"]):
+            done += int("roof_color" in b)
+            continue
         e, n = samples(b, o)
         color = roof_color(imagery.sample(e, n))
         if color is None:

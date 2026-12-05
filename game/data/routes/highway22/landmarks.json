@@ -275,6 +275,70 @@
       ]
     },
     {
+      "id": "caseys",
+      "name": "Casey's",
+      "where": "601 E Ave (IA 22), on the 6th St corner; 840 m east of the four-way where the runs start",
+      "note": "x, z: the store's middle (the lidar's box: width east-west, depth north-south, its front to E Ave). canopy: [x, z, width, depth], the lidar's box. lot: [x0, z0, x1, z1], the concrete from 6th St's sidewalk to the next lot east and from behind the store to E Ave's sidewalk; drives: across the sidewalks to the streets. sign: the price sign; lights: the lot's light poles.",
+      "x": 5960.5,
+      "z": -1165.0,
+      "width": 27.0,
+      "depth": 14.0,
+      "canopy": [
+        5962.5,
+        -1135.5,
+        21.0,
+        17.0
+      ],
+      "lot": [
+        5944.3,
+        -1178.0,
+        5981.0,
+        -1109.7
+      ],
+      "drives": [
+        [
+          5948.5,
+          -1109.7,
+          5957.5,
+          -1105.7
+        ],
+        [
+          5969.5,
+          -1109.7,
+          5978.5,
+          -1106.0
+        ],
+        [
+          5940.7,
+          -1150.0,
+          5944.3,
+          -1142.0
+        ]
+      ],
+      "sign": [
+        5945.6,
+        -1112.8
+      ],
+      "lights": [
+        [
+          5945.0,
+          -1128.0
+        ],
+        [
+          5945.0,
+          -1174.0
+        ]
+      ],
+      "clear": [
+        [
+          5941.0,
+          -1178.0,
+          5981.0,
+          -1106.5
+        ]
+      ]
+    },
+    {
       "id": "town_street",
       "name": "IA 22 through Wellman",
       "where": "from 1st Ave SE to the co-op on the west edge of town",

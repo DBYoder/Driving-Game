@@ -10,6 +10,7 @@ or a house newer than the photos) is left out.
 
     python tools/bake_driveways.py [--route=<id>]      (after bake_lidar.py and bake_aerial.py)
     python tools/bake_driveways.py --route=<id> --sheet out.png   # and a contact sheet to check them
+    python tools/bake_driveways.py --route=highway22 --town   # the town square's alone (bake_town.py)
 
 The lanes go into the route's streets.json as kind "lane" (with "driveway": true, so a
 re-run replaces them), with their surface heights like every street's, and into
@@ -205,6 +206,9 @@ def main() -> None:
     shapely.prepare(towns)
     data = json.loads((out_dir / "streets.json").read_text())
     streets = [s for s in data["streets"] if not s.get("driveway")]
+    town = config.town_only(sys.argv)
+    lane_xz = lambda s: np.reshape(s["points"], (-1, 5))[:, [0, 4]]
+    kept = [s for s in data["streets"] if s.get("driveway") and town and not config.in_town_box(*lane_xz(s).T).any()]
     road_lines = [ia1] + [shapely.LineString(np.reshape(s["points"], (-1, 5))[:, [0, 4]]) for s in streets]
     # Where a lane may meet a road: on IA 1's pavement or a street.
     roads = shapely.union_all([ia1.buffer(SHOULDER_M)] + [line.buffer(s["half_width"] + 1.0)
@@ -217,6 +221,9 @@ def main() -> None:
 
     lanes = []
     picks = farmsteads(buildings, towns)
+    if town:
+        picks = [b for b in picks if config.in_town_box(b["x"], b["z"])]
+        print(f"the town square: {len(picks)} farmsteads to trace, {len(kept)} lanes outside it kept")
     for n, house in enumerate(picks):
         span = shapely.Point(house["x"], house["z"]).buffer(MAX_LANE_M + 60.0)
         near = [buildings[j] for j in b_index.query(span)]
@@ -252,9 +259,9 @@ def main() -> None:
             "name": "", "kind": "lane", "half_width": LANE["half_width"], "joins": joins, "driveway": True,
             "points": [round(float(v), 2) for row in np.column_stack([xz[:, 0], hts, xz[:, 1]]).tolist() for v in row],
         })
-    data["streets"] = streets + out
+    data["streets"] = streets + kept + out
     (out_dir / "streets.json").write_text(json.dumps(data, separators=(",", ":")))
-    fold_into_distances(route, out)
+    fold_into_distances(route, kept + out)  # (bake_streets.py wrote the distances afresh)
     clear_lanes(out, out_dir)
     print(f"driveways: {len(out)} of {len(picks)} farmsteads, "
           f"{sum(shapely.LineString(np.reshape(s['points'], (-1, 5))[:, [0, 4]]).length for s in out) / 1000:.1f} km")

@@ -13,6 +13,22 @@ const RATE := 22050
 const HORNS := {"windstar": [340.0, 428.0], "tercel": [520.0, 618.0], "legend": [400.0, 500.0]}
 
 static var _cache := {}
+static var _generators := {}
+
+
+## A generator stream (`rate` Hz, a buffer of `length` s) for a sound made as it plays (a
+## voice, the engine, the rain). They're shared and kept for good: a playback only points at
+## its stream, and the mixer still plays one through a fade after its player's freed, so a
+## stream freed with its player can leave the mixer reading freed memory (at worst spinning
+## forever: the tests' exit hung on it).
+static func generator(rate: float, length: float) -> AudioStreamGenerator:
+	var key := Vector2(rate, length)
+	if not _generators.has(key):
+		var g := AudioStreamGenerator.new()
+		g.mix_rate = rate
+		g.buffer_length = length
+		_generators[key] = g
+	return _generators[key]
 
 
 static func get_stream(id: String) -> AudioStreamWAV:

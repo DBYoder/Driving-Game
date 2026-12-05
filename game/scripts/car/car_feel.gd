@@ -62,10 +62,7 @@ func setup(c: Car, game_run: Run) -> void:
 	add_child(_horn)
 	_squeal = AudioStreamPlayer.new()
 	_squeal.bus = "Effects"
-	var gen := AudioStreamGenerator.new()
-	gen.mix_rate = SQUEAL_RATE
-	gen.buffer_length = 0.1
-	_squeal.stream = gen
+	_squeal.stream = Sfx.generator(SQUEAL_RATE, 0.1)
 	_squeal.volume_db = TIRES_DB
 	add_child(_squeal)
 	_squeal.play()

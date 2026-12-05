@@ -68,10 +68,7 @@ func setup(c: Car, cam: Camera3D, environment: Environment, sky_material: Shader
 	_drift.initial_velocity_max = DRIFT_SPEED.y
 	_audio = AudioStreamPlayer.new()
 	_audio.bus = "Effects"
-	var generator := AudioStreamGenerator.new()
-	generator.mix_rate = MIX_RATE
-	generator.buffer_length = 0.15
-	_audio.stream = generator
+	_audio.stream = Sfx.generator(MIX_RATE, 0.15)
 	_audio.volume_db = -6.0
 	add_child(_audio)
 

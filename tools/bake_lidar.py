@@ -9,7 +9,9 @@ woods.bin (how much of the ground around each vertex is under the trees' crowns:
 woods' floor, not a field, and no corn) banks.bin (how far each vertex is from a creek's
 water: its muddy banks) and walks.json (where the town streets' sidewalks go). `--yards`
 redoes the last four from structures.json, trees.bin, places.json and streets.json. `--extend OLD_ROUTE.json` re-bakes
-only the tiles near road added past the end of an older route.json and swaps them in.
+only the tiles near road added past the end of an older route.json and swaps them in;
+`--town` adds the buildings and trees of the route's town square (config.py "town",
+bake_town.py) that the corridor doesn't reach, keeping everything it has.
 The point clouds come from the 2019 eastern Iowa flight (leaf-off, in spring), read
 from the public Entwine copy on AWS and cached in tools/.cache/ept/. The
 first run downloads ~1.5 GB; re-runs are offline.
@@ -58,6 +60,7 @@ from sources import read_roads
 
 MIN_HEIGHT_M = 2.0       # lower than this above the ground is crops, cars, fences
 TREE_MIN_HEIGHT_M = 3.0
+TREE_MAX_HEIGHT_M = 55.0  # taller is a radio mast's lattice, not a tree (Iowa's tallest are ~45 m)
 ROOF_SINGLE_SHARE = 0.75  # share of single-return points in a roof cell's neighborhood
 ROOF_ROUGHNESS_M = 0.9    # a roof's cells vary less than this in height (3x3)
 MIN_BUILDING_M2 = 25.0
@@ -322,7 +325,10 @@ def trees_from_mask(tree, top, share, west, north, cell, block=TREE_BLOCK_M):
         nn = north - (r0 + rows.mean() + 0.5) * cell
         conifer = float(share[r0 + rows, c0 + cols].mean()) >= CONIFER_SINGLE_SHARE
         radius = block * 0.5 * math.sqrt(cover[bj, bi]) + 0.8
-        out.append((e, nn, float(np.percentile(h, 90)), radius, 1.0 if conifer else 0.0))
+        height = float(np.percentile(h, 90))
+        if height > TREE_MAX_HEIGHT_M:
+            continue
+        out.append((e, nn, height, radius, 1.0 if conifer else 0.0))
     return out
 
 
@@ -723,9 +729,10 @@ def write_yards(route: dict, structures: list[dict], trees: np.ndarray) -> None:
     write_walks(route, structures, trees)
 
 
-def bake_tiles(tiles, route_tree, other_area) -> tuple[list[dict], list[tuple]]:
+def bake_tiles(tiles, route_tree, other_area, town=None) -> tuple[list[dict], list[tuple]]:
     """Buildings and trees (UTM) in the cores of these lidar tiles, kept if they're within
-    the corridor along the route but clear of it and of the other roads."""
+    the corridor along the route but clear of it and of the other roads; or with `town` (a
+    prepared UTM area), those in it that are past the corridor instead."""
     reader = EptReader()
     tile, margin, cell = config.LIDAR_TILE_M, config.LIDAR_MARGIN_M, config.LIDAR_CELL_M
     buildings, trees = [], []
@@ -758,7 +765,9 @@ def bake_tiles(tiles, route_tree, other_area) -> tuple[list[dict], list[tuple]]:
                 continue
             d, _ = route_tree.query([bl["e"], bl["n"]])
             reach = math.hypot(bl["length"], bl["width"]) / 2
-            if d - reach < ROAD_CLEAR_M or d > config.LIDAR_HALF_WIDTH_M + reach:
+            if town is None and (d - reach < ROAD_CLEAR_M or d > config.LIDAR_HALF_WIDTH_M + reach):
+                continue
+            if town is not None and (d <= config.LIDAR_HALF_WIDTH_M + reach or not town.contains(shapely.Point(bl["e"], bl["n"]))):
                 continue
             if other_area.contains(shapely.Point(bl["e"], bl["n"])):
                 continue
@@ -767,7 +776,9 @@ def bake_tiles(tiles, route_tree, other_area) -> tuple[list[dict], list[tuple]]:
             if not core(tr[0], tr[1]):
                 continue
             d, _ = route_tree.query(tr[:2])
-            if d - tr[3] < ROAD_CLEAR_M - 4.0 or d > config.LIDAR_HALF_WIDTH_M:
+            if town is None and (d - tr[3] < ROAD_CLEAR_M - 4.0 or d > config.LIDAR_HALF_WIDTH_M):
+                continue
+            if town is not None and (d <= config.LIDAR_HALF_WIDTH_M or not town.contains(shapely.Point(tr[0], tr[1]))):
                 continue
             if other_area.contains(shapely.Point(tr[0], tr[1])):
                 continue
@@ -811,9 +822,29 @@ def main():
     route_tree = cKDTree(route_xy)
     roads = read_roads(config.ROAD_BBOX)
     project_roads(roads)
-    other = shapely.MultiLineString([ln for r in roads for ln in r.lines if config.ROUTE_STATE not in r.state_routes])
+    town_box = config.town_box_utm()
+    # (In the town square, the route's own highway is another road too: E Ave, past where it starts.)
+    other = shapely.MultiLineString([ln for r in roads for ln in r.lines
+                                     if config.ROUTE_STATE not in r.state_routes or ("--town" in sys.argv and town_box)])
     other_area = shapely.prepared.prep(other.buffer(OTHER_ROAD_CLEAR_M))
     tile = config.LIDAR_TILE_M
+    if "--town" in sys.argv:
+        if town_box is None:
+            raise SystemExit(f"{config.ROUTE_ID} has no town (config.py)")
+        w, so, e, n = town_box
+        tiles = [(a, b) for a in range(math.floor(w / tile), math.ceil(e / tile))
+                 for b in range(math.floor(so / tile), math.ceil(n / tile))]
+        print(f"{config.TOWN['name']}: baking {len(tiles)} lidar tiles over the square, for what's past the corridor")
+        fresh_b, fresh_t = bake_tiles(tiles, route_tree, other_area, shapely.prepared.prep(shapely.box(*town_box)))
+        data = json.loads((out_dir / "structures.json").read_text())
+        trees = np.fromfile(out_dir / "trees.bin", dtype="<f4").reshape(-1, 5)
+        print(f"adding {len(fresh_b)} buildings and {len(fresh_t)} trees to the {len(data['buildings'])} and {len(trees)} there")
+        structures = data["buildings"] + game_structures(fresh_b, o)
+        if fresh_t:
+            trees = np.vstack([trees, game_trees(fresh_t, o)])
+        structures, trees = tidy(structures, trees, out_dir, pts[:, [0, 2]])
+        write_structures(out_dir, structures, trees, route)
+        return
     if "--extend" in sys.argv:
         # The route got longer (same origin, same road up to the old end): bake just the
         # tiles near the new road and swap them in, keeping everything else as it was.

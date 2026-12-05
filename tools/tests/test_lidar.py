@@ -67,6 +67,18 @@ def test_roofs_and_trees_are_told_apart():
     assert all(t[4] == 0.0 for t in trees)  # bare deciduous, not conifers
 
 
+def test_a_radio_mast_is_not_a_tree():
+    # A lattice mast: many returns from each pulse, like a bare tree, but 77 m up.
+    n = 16
+    tree = np.zeros((n, n), bool)
+    tree[0:8, 0:8] = True  # (one block of canopy, TREE_BLOCK_M across)
+    share = np.zeros((n, n), np.float32)
+    top = np.full((n, n), 76.0, np.float32)
+    assert bl.trees_from_mask(tree, top, share, 0.0, float(n), 1.0) == []
+    top[:] = 30.0  # a big old cottonwood
+    assert len(bl.trees_from_mask(tree, top, share, 0.0, float(n), 1.0)) == 1
+
+
 def test_power_lines_are_not_trees():
     n = 40
     count = np.zeros((n, n), np.float32)

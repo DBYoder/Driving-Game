@@ -213,9 +213,13 @@ func _bird_at(i: int, t: float) -> Vector3:
 ## barrel of a body, four legs, a neck, a blocky head with ears, a tail. A Hereford's face,
 ## belly and the switch of its tail are white.
 static func cow(breed: String, grazing: bool) -> ArrayMesh:
+	return cow_colored(COAT[breed], WHITE if breed == "hereford" else COAT[breed], grazing)
+
+
+## A cow of any colors: its `coat`, and its face's, belly's and tail switch's (`light`: the
+## coat's own for a solid-colored one).
+static func cow_colored(coat: Color, light: Color, grazing: bool) -> ArrayMesh:
 	var st := MeshKit.begin()
-	var coat: Color = COAT[breed]
-	var light: Color = WHITE if breed == "hereford" else coat
 	var dark := coat.darkened(0.35)
 	var sections := [
 		[0.95, MeshKit.rounded(0.24, 0.80, 1.27, 0.1)],
@@ -243,7 +247,7 @@ static func cow(breed: String, grazing: bool) -> ArrayMesh:
 		for side: float in [-1.0, 1.0]:
 			MeshKit.box(st, Vector3(0.16, 0.05, 0.08), Vector3(side * 0.19, 1.26, -1.18), coat)
 	MeshKit.box(st, Vector3(0.05, 0.55, 0.05), Vector3(0, 0.98, 0.98), coat)
-	MeshKit.box(st, Vector3(0.08, 0.15, 0.08), Vector3(0, 0.66, 0.99), light if breed == "hereford" else dark)
+	MeshKit.box(st, Vector3(0.08, 0.15, 0.08), Vector3(0, 0.66, 0.99), light if light != coat else dark)
 	return MeshKit.finish(st)
 
 

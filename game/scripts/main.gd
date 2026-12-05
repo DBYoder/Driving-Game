@@ -1,5 +1,6 @@
 extends Node3D
-## Entry point: loads the baked road, builds the world around the car, and runs the game.
+## Entry point: loads the baked road, builds the world around the car (WorldBuilder), and
+## runs the drive: the car, the run, the HUD, the traffic, the cops, the deer and the menus.
 ##
 ## Command-line options (after `--`):
 ##   --route=<id>         highway1 (Kalona to Iowa City) or highway22 (Kalona to Wellman);
@@ -10,8 +11,18 @@ extends Node3D
 ##   --autopilot-mph=<n>  the autopilot's cruising speed (default 70)
 ##   --car=<id>           windstar, tercel or legend (skips the car-select screen)
 ##   --garage             open the car-select screen even with other options (--practice: for a practice run)
-##   --title              open the title screen even with other options
-##   --menu=<id>          and open settings, records or pause (for screenshots)
+##   --title              open the driving game's title screen (not the Kalona hub) even with other options
+##                        (the hub's in the Casey's on Highway 22: the game starts on that route unless
+##                        --route says otherwise, and goes to the garage's route for the driving game)
+##   --menu=<id>          and open settings, records, hub (the Kalona games), barn (the sale ring), barn-daily
+##                        (the daily sale's card), farm (your farm's week), farm-rations, farm-move,
+##                        farm-hay (its rations; moving pen 1 out to grass; its hay), farm-haysale (the
+##                        hay sale, on its first lot), farm-sale (its sale), farm-sell
+##                        (pen 1 to the sale, sorted, at a floor), farm-selling (and in the ring, on its
+##                        first lot), report (the market report) or pause
+##                        (screenshots)
+##   --barn-skip          and in the sale ring, skip to the first lot on your order
+##   --hub-line=<id>      and on the hub, open on that line (driving, barn, duster, records, settings, quit)
 ##   --damage=<0..1>      start with the car beaten up (for looking at the damage)
 ##   --orbit              circle the car with the camera (for screenshots)
 ##   --chase              start with a deputy on your tail
@@ -58,10 +69,6 @@ extends Node3D
 
 const SPAWN_BEHIND_START := 3.0  ## stopped with the bumper at the start line in Kalona
 const LOST_SECONDS := 2.0  ## off the edge of the world this long -> towed back
-const TOWN_GLOW := {"Iowa City": 1.0, "Kalona": 0.45, "Wellman": 0.35}  ## each town's lights on the night sky
-const GLOW_REAIM_M := 400.0
-const FOG_BEGIN := 450.0
-const FOG_END := 3000.0  ## nothing past this is visible
 
 
 ## Floors it on autopilot with the boost held (--boost, for screenshots).
@@ -75,24 +82,12 @@ class BoostDemo:
 
 
 var route: RouteData
-var fields: Fields
-var streamer: WorldStreamer
-var scenery: Scenery
-var landmarks: Landmarks
-var lots: Lots
-var night_lamps: NightLamps
+var world: WorldBuilder  ## the ground, the road, the buildings, the sky and the condition's look
 var ghost: Ghost
-var intersections: Intersections
-var junction: Junction
-var bridges: Bridges
 var tire_marks: TireMarks
-var power_lines: PowerLines
 var weather: Weather
 var radio: Radio
 var condition: Condition
-var environment: Environment
-var sky_material: ShaderMaterial  ## shaders/sky.gdshader
-var sun: DirectionalLight3D
 var props: PropField
 var livestock: Livestock
 var traffic: Traffic
@@ -110,20 +105,22 @@ var touch_pad: TouchPad  ## the on-screen wheel and pedals (when Touch says so)
 var _driver: Object
 var _demo: Autopilot  ## drives the title screen's car
 var _still := false  ## --still: pictures that come out the same every time
-var _clock := 0.0
 var _demo_wait := 0.0
+var store: CaseysInside  ## the hub's view, from behind the Casey's counter (on a route with the Casey's)
+var _in_store := false
+var _condition_arg := ""  ## --condition's, kept over the garage's pick when the title or hub opens
 var _practice := false  ## the garage was opened for a practice run
 var _pending_run := {}  ## the run on its way to the leaderboard
 var _default_spawn := 0.0  ## where a run starts (just behind the Kalona line, or --station)
 var _testing := false
 var _spawn_station := 0.0
-var _glow_at := Vector3.INF  ## where the car was when the towns' glow was last aimed
 var _lost_time := 0.0
 var _seed := 0  ## where the speed traps and deer are this run (fixed in tests, random otherwise)
 var challenge: Challenge  ## the daily challenge being driven, or null
-## Set when the garage switched routes and the game reloaded for it: open the garage
-## again ("garage" or "practice") on the new route, which takes over from --route; or
-## "challenge": start the daily challenge (on _challenge_day) that's on this route.
+## Set when the game reloaded on another route: open the garage again ("garage" or
+## "practice") on the new route, which takes over from --route; "challenge": start the daily
+## challenge (on _challenge_day) that's on this route; "hub": the hub, in the Casey's; "title":
+## the driving game's title screen.
 static var _reopen := ""
 static var _challenge_day := ""
 
@@ -137,6 +134,8 @@ func _ready() -> void:
 		or shooting
 	if _reopen.is_empty():
 		var picked := Routes.DEFAULT if testing_args else Routes.saved(RunTracker.SAVE_PATH)
+		if not testing_args and _boots_to_hub(args):
+			picked = hub_route(picked)
 		Routes.current = String(args.get("route", picked))
 	if not Routes.current in Routes.IDS:
 		push_error("unknown route %s" % Routes.current)
@@ -145,22 +144,9 @@ func _ready() -> void:
 	if route == null:
 		get_tree().quit(1)
 		return
-	fields = Fields.new(route)
 	_testing = args.has("qa-drive") or args.has("qa-stress") or args.has("qa-drift") or args.has("qa-cops") \
 		or args.has("qa-deer") or args.has("qa-menus")
 
-	_add_environment()
-	add_child(preload("res://scripts/game/pause_control.gd").new())
-	streamer = WorldStreamer.new()
-	streamer.setup(route)
-	streamer.fields = fields  # one patchwork, so harvest cuts the same fields everywhere
-	add_child(streamer)
-	scenery = Scenery.new()
-	add_child(scenery)
-	scenery.setup(route)
-	landmarks = Landmarks.new()
-	add_child(landmarks)
-	landmarks.setup(route)
 	# The player's settings; tests and screenshots always use the defaults.
 	if _testing or args.has("smoke-test") or shooting:
 		Settings.save_path = ""
@@ -174,30 +160,11 @@ func _ready() -> void:
 		Settings.scenery = float(args.scenery)
 	if args.has("shadows"):
 		Settings.shadows = str(args.shadows) != "0"
-	scenery.density = Settings.scenery
-	var roadside := Roadside.new()
-	add_child(roadside)
-	roadside.setup(route, streamer.streets)
-	lots = Lots.new()
-	add_child(lots)
-	lots.setup(route)
-	junction = Junction.new()
-	add_child(junction)
-	junction.setup(route)
-	intersections = Intersections.new()
-	add_child(intersections)
-	intersections.setup(route)
-	bridges = Bridges.new()
-	add_child(bridges)
-	bridges.setup(route)
-	power_lines = PowerLines.new()
-	add_child(power_lines)
-	power_lines.setup(route, streamer.streets)
-	night_lamps = NightLamps.new()
-	add_child(night_lamps)
-	night_lamps.add_all(Scenery.yard_lamps(route), "yard")
-	for kind: String in landmarks.lamps:
-		night_lamps.add_all(landmarks.lamps[kind], kind)
+	world = WorldBuilder.new()
+	world.still = _still
+	add_child(world)
+	world.build(route)
+	add_child(preload("res://scripts/game/pause_control.gd").new())
 
 	var stats := CarStats.preset(args.get("car", "legend"))
 	if args.has("tune"):
@@ -233,16 +200,16 @@ func _ready() -> void:
 
 	props = PropField.new()
 	add_child(props)
-	props.setup(route, fields, car, run.score)
+	props.setup(route, world.fields, car, run.score)
 	props.smashed.connect(feel.on_smash)
 	livestock = Livestock.new()
 	livestock.still = _still
 	add_child(livestock)
-	livestock.setup(route, fields, car)
+	livestock.setup(route, world.fields, car)
 	corn = CornField.new()
 	add_child(corn)
-	corn.setup(route, fields, car, run.score)
-	corn.canopy_material = streamer.canopy_material
+	corn.setup(route, world.fields, car, run.score)
+	corn.canopy_material = world.streamer.canopy_material
 	car.part_lost.connect(props.add_debris)
 	traffic = Traffic.new()
 	add_child(traffic)
@@ -264,8 +231,8 @@ func _ready() -> void:
 
 	camera = ChaseCamera.new()
 	add_child(camera)
-	night_lamps.camera = camera
-	night_lamps.traffic = traffic
+	world.night_lamps.camera = camera
+	world.night_lamps.traffic = traffic
 	if args.has("view"):
 		camera.mode = int(args.view)
 	_spawn_station = float(args.station) if args.has("station") else route.start_station - SPAWN_BEHIND_START
@@ -278,7 +245,8 @@ func _ready() -> void:
 	weather = Weather.new()
 	weather.still = _still
 	add_child(weather)
-	weather.setup(car, camera, environment, sky_material, _seed)
+	weather.setup(car, camera, world.environment, world.sky_material, _seed)
+	world.weather = weather
 	radio = Radio.new()
 	add_child(radio)
 	apply_settings()
@@ -329,6 +297,8 @@ func _ready() -> void:
 		restart())
 	menus.garage.connect(func(): open_garage(_practice))
 	menus.to_title.connect(open_title)
+	menus.to_driving.connect(_to_driving)
+	menus.to_hub.connect(_to_hub)
 	menus.quit.connect(func(): get_tree().quit())
 	_demo = Autopilot.new()
 	_demo.traffic = traffic
@@ -338,6 +308,7 @@ func _ready() -> void:
 	if not condition_id in Condition.IDS:
 		push_error("unknown condition %s" % condition_id)
 		condition_id = "summer"
+	_condition_arg = condition_id if args.has("condition") else ""
 	apply_condition(Condition.preset(condition_id))
 	# Dev and screenshot setups, now the condition's set (traffic mix, deer).
 	if args.has("traffic-near"):
@@ -358,6 +329,9 @@ func _ready() -> void:
 	if _reopen == "challenge":
 		_reopen = ""
 		start_challenge(_challenge_day)
+	elif _reopen == "hub" or _reopen == "title":
+		open_title(_reopen == "hub")
+		_reopen = ""
 	elif not _reopen.is_empty():
 		var practice_run := _reopen == "practice"
 		_reopen = ""
@@ -367,7 +341,7 @@ func _ready() -> void:
 	elif args.has("garage"):
 		open_garage(args.has("practice"))
 	elif args.has("title") or args.has("qa-menus") or not skip_garage:
-		open_title()
+		open_title(not args.has("title"))  # (the game starts at the hub; --title: the driving game's title)
 	elif not _testing and not args.has("smoke-test") and not shooting and not args.has("benchmark"):
 		radio.start()
 	match args.get("menu", ""):
@@ -375,6 +349,42 @@ func _ready() -> void:
 			menus.open_settings(menus.title if menus.title.visible else menus.pause)
 		"records":
 			menus.open_records(menus.title)
+		"hub":
+			open_title(true)
+			if args.has("hub-line"):
+				menus.hub.open(Menus._line(menus.hub, String(args["hub-line"])))
+				if store != null:
+					store.frame(menus.hub.selected_id(), true)
+		"barn":
+			menus.close_all()
+			menus.barn.open()
+			if args.has("barn-skip"):
+				menus.barn.skip_ahead()
+		"barn-daily":
+			menus.close_all()
+			menus.open_barn_daily(menus.barn_menu)
+		"report":
+			open_title(true)
+			menus.close_all()
+			menus.open_report()
+		"farm", "farm-rations", "farm-move", "farm-hay", "farm-haysale", "farm-sale", "farm-feeders", "farm-sell", "farm-selling":
+			open_title(true)  # (the hub's view behind it)
+			menus.close_all()
+			menus.open_farm()
+			if args.menu in ["farm-sell", "farm-selling"]:
+				menus.farm.pens[0].sell = "sorted"
+				menus.farm.floor_share = 0.95
+			if args.menu in ["farm-sell", "farm-rations", "farm-move", "farm-hay"]:
+				menus._on_farm(args.menu.trim_prefix("farm-"))
+			elif args.menu == "farm-haysale":
+				menus._on_farm("hay")
+				menus._on_hay("sale")
+			elif args.menu in ["farm-sale", "farm-feeders", "farm-selling"]:
+				menus._on_farm("sale")
+			while args.menu == "farm-selling" and not menus.barn.finished and not menus.barn.auction.lot.mine():
+				menus.barn.skip_ahead()
+			while args.menu == "farm-feeders" and not menus.barn.finished and menus.barn.auction.lot.kind != CattleMarket.FEEDER:
+				menus.barn.skip_ahead()
 		"pause":
 			toggle_pause()
 
@@ -429,20 +439,10 @@ func _pick_driver(args: Dictionary) -> DriftDriver:
 	return drift
 
 
-## The clock the corn and the water move by (the world_clock shader global, as TIME but
-## held still with --still), wrapped the way TIME rolls over.
-func _process(delta: float) -> void:
-	if not _still:
-		_clock = fposmod(_clock + delta, 3600.0)
-		RenderingServer.global_shader_parameter_set("world_clock", _clock)
-
-
 func _physics_process(delta: float) -> void:
-	streamer.focus = car.global_position
-	scenery.focus = car.global_position
-	_aim_town_glow()
+	world.focus = store.camera.global_position if _in_store else car.global_position
 	# The title screen's car: off again from Kalona if it wrecks or gets to the finish.
-	if menus.title.visible and (tracker.over() or car.driver == null):
+	if (menus.title.visible or (menus.hub.visible and not _in_store)) and (tracker.over() or car.driver == null):
 		_demo_wait += delta
 		if _demo_wait > 3.0:
 			_start_demo()
@@ -546,7 +546,7 @@ func _reset_world() -> void:
 
 ## Pause (the pause menu) or carry on. Not over the garage or the other menus.
 func toggle_pause() -> void:
-	if garage.visible or menus.title.visible or menus.settings.visible or menus.records.visible:
+	if garage.visible or (menus.any_open() and not menus.pause.visible):
 		return
 	if get_tree().paused:
 		resume()
@@ -561,10 +561,14 @@ func resume() -> void:
 
 
 ## The title screen: the car you drove last cruising up the road on its own in the
-## conditions you drove in, the camera circling it, the menu beside it.
-func open_title() -> void:
+## conditions you drove in, the camera circling it, the menu beside it (`hub`: the Kalona
+## games' menu, where the game starts; otherwise the driving game's). The hub's in the
+## Casey's, on a route that has it (_enter_store); on one that doesn't (Highway 1 in the
+## tests), it's over the car like the title.
+func open_title(hub := false) -> void:
 	get_tree().paused = false
 	menus.close_all()
+	_leave_store()
 	garage.visible = false
 	hud.visible = false
 	_practice = false
@@ -572,17 +576,87 @@ func open_title() -> void:
 	hud.practice = false
 	_end_challenge()
 	_spawn_station = _default_spawn
-	var c := garage.current_condition()
+	var c := garage.current_condition() if _condition_arg == "" else _condition_arg
 	if condition == null or condition.id != c:
 		apply_condition(Condition.preset(c))
 	var stats := CarStats.preset(garage.current_car())
 	stats.body_color = stats.paints[clampi(garage.paint_index, 0, stats.paints.size() - 1)][1]
 	car.change(stats)
 	run.car_changed()
+	if hub and _enter_store():
+		menus.hub.open()
+		radio.start()
+		return
 	_start_demo()
 	camera.showroom = true
-	menus.title.open()
+	(menus.hub if hub else menus.title).open()
 	radio.start()
+
+
+## The route the hub's on: `saved` if its world has the Casey's, else Highway 22.
+static func hub_route(saved: String) -> String:
+	return saved if Routes.dir(saved) == Routes.dir("highway22") else "highway22"
+
+
+## Whether the game starts at the hub (see _ready's options).
+static func _boots_to_hub(args: Dictionary) -> bool:
+	for opt: String in ["title", "garage", "challenge", "car", "autopilot", "benchmark", "screenshot", "gallery", "smoke-test"]:
+		if args.has(opt):
+			return false
+	return true
+
+
+## Into the Casey's for the hub: its camera behind the counter, the world built round it,
+## the board brought up to date, the title's car parked. False on a route without it.
+func _enter_store() -> bool:
+	if world.landmarks.caseys.is_empty():
+		return false
+	if store == null:
+		store = CaseysInside.new()
+		add_child(store)
+		store.setup(world.landmarks.caseys)
+		menus.hub.moved.connect(func(id: String): store.frame(id))
+	store.refresh(menus.records_path)
+	store.visible = true
+	store.frame(menus.hub.selected_id(), true)
+	store.camera.make_current()
+	world.night_lamps.camera = store.camera
+	world.warm_up(store.camera.global_position)
+	car.driver = null
+	_in_store = true
+	return true
+
+
+func _leave_store() -> void:
+	if not _in_store:
+		return
+	_in_store = false
+	store.visible = false
+	camera.make_current()
+	world.night_lamps.camera = camera
+
+
+## The hub's Highways 1 & 22: the driving game's title, on the route last picked in the
+## garage (the game reloads for it if that's not this one; tests stay on theirs).
+func _to_driving() -> void:
+	var saved := Routes.saved(RunTracker.SAVE_PATH)
+	if not _testing and menus.records_path != "" and saved != Routes.current and saved in Routes.IDS:
+		menus.hub.set_subtitle("Loading %s..." % String(Routes.info(saved).title).capitalize())
+		menus.hub.open(menus.hub.selected)
+		_reload_for(saved, "title")
+		return
+	open_title()
+
+
+## The driving title's Back to Kalona: the hub, in the Casey's (the game reloads on Highway
+## 22 for it if this route hasn't the Casey's; tests stay on theirs).
+func _to_hub() -> void:
+	if not _testing and menus.records_path != "" and world.landmarks.caseys.is_empty():
+		menus.title.set_subtitle("Loading Kalona...")
+		menus.title.open(menus.title.selected)
+		_reload_for(hub_route(Routes.current), "hub")
+		return
+	open_title(true)
 
 
 func _start_demo() -> void:
@@ -628,6 +702,7 @@ func _beat_up(amount: float) -> void:
 func open_garage(practice := false, on_route := false) -> void:
 	get_tree().paused = false
 	menus.close_all()
+	_leave_store()
 	_practice = practice
 	_end_challenge()
 	tracker.demo = false
@@ -653,6 +728,7 @@ func start_challenge(day: String) -> void:
 		return
 	get_tree().paused = false
 	menus.close_all()
+	_leave_store()
 	garage.visible = false
 	_practice = false
 	tracker.practice = false
@@ -708,94 +784,33 @@ func _show_car(car_id: String, paint: int, condition_id: String) -> void:
 	_spawn(_spawn_station)
 
 
-## The graphics settings, applied to the world (and again whenever they change): the 3D
-## resolution, anti-aliasing, how much scenery and how detailed, how much rain and snow,
-## the sun's shadows.
+## The graphics settings (and again whenever they change): the world's (WorldBuilder), and
+## how much rain, snow and dust.
 func apply_settings() -> void:
-	var vp := get_viewport()
-	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
-	vp.scaling_3d_scale = Settings.render_scale
-	vp.msaa_3d = Viewport.MSAA_2X if Settings.msaa() else Viewport.MSAA_DISABLED
-	scenery.near_lod = Settings.detail_distance()
-	if scenery.density != Settings.scenery:
-		scenery.density = Settings.scenery
 	weather.set_particle_scale(Settings.particles())
 	tire_marks.particle_scale = Settings.particles()
-	RenderingServer.global_shader_parameter_set("ground_detail", Settings.ground_detail())
-	night_lamps.max_lamps = 6 if Settings.preset == "low" else NightLamps.MAX_LAMPS
-	_apply_light()
+	world.apply_settings()
 
 
-## The sun and the sky's light for the condition, with the sun's shadows if the setting's
-## on and the condition has any (Condition.light: the light's turned down to suit them).
-## Trees, buildings, poles, signs, fences and everything on the road cast them; the ground,
-## the road and the corn don't.
-func _apply_light() -> void:
-	if condition == null:
-		return
-	var light := condition.light(Settings.shadows)
-	sun.light_energy = light.sun
-	environment.ambient_light_energy = light.ambient
-	weather.base_ambient = light.ambient
-	sky_material.set_shader_parameter("sun_energy", condition.sun_energy)  # (the disk in the sky stays as bright)
-	sun.shadow_enabled = light.shadows
-	# For the lit shaders' fix (shaders/sun.gdshaderinc): what the two passes are drawn with.
-	var sky := condition.ambient.srgb_to_linear()
-	var haze := condition.haze.srgb_to_linear()
-	RenderingServer.global_shader_parameter_set("sun_shadow_scale", condition.shadow_sun if light.shadows else 0.0)
-	RenderingServer.global_shader_parameter_set("sky_light_drawn", Vector3(sky.r, sky.g, sky.b) * float(light.ambient))
-	RenderingServer.global_shader_parameter_set("sky_light_full", Vector3(sky.r, sky.g, sky.b) * condition.ambient_energy)
-	RenderingServer.global_shader_parameter_set("haze_color", Vector3(haze.r, haze.g, haze.b))
-	RenderingServer.global_shader_parameter_set("haze_range", Vector2(condition.fog_begin, condition.fog_end))
-	RenderingServer.global_shader_parameter_set("sky_sheen", condition.sky_sheen)
-	RenderingServer.global_shader_parameter_set("cloud_shadows", Vector2(condition.cloud_cover, condition.cloud_shadows))
-	RenderingServer.global_shader_parameter_set("ground_wet", condition.rain)
-	RenderingServer.global_shader_parameter_set("ground_snow", condition.snow)
-	if light.shadows:
-		sun.shadow_opacity = condition.shadow
-		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if Settings.shadow_splits() >= 4 \
-			else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-		sun.directional_shadow_max_distance = Settings.shadow_distance()
-
-
-## Light, weather, land, traffic, deer and grip for one of the five conditions.
+## One of the five conditions: the world's look, light and weather (WorldBuilder), and the
+## drive's corn, traffic, deer and grip.
 func apply_condition(c: Condition) -> void:
 	var harvest_changed := condition == null or condition.harvested != c.harvested
 	condition = c
 	Cockpit.clock_start = c.clock
 	Cockpit.rain = c.rain
 	Cockpit.clock_since = Time.get_ticks_msec()
-	for pair: Array in [["sky_top_color", c.sky_top], ["sky_horizon_color", c.sky_horizon],
-			["ground_horizon_color", c.haze], ["ground_bottom_color", c.haze], ["cloud_cover", c.cloud_cover],
-			["cloud_color", c.cloud_color], ["cloud_shade", c.cloud_shade], ["stars", c.stars]]:
-		sky_material.set_shader_parameter(pair[0], pair[1])
-	environment.ambient_light_color = c.ambient
-	environment.adjustment_enabled = true
-	environment.adjustment_saturation = c.saturation
-	environment.adjustment_contrast = c.contrast
-	environment.adjustment_brightness = c.brightness
-	environment.fog_light_color = c.haze
-	environment.fog_depth_begin = c.fog_begin
-	environment.fog_depth_end = c.fog_end
-	sun.rotation_degrees = c.sun_rotation
-	sun.light_color = c.sun_color
-	streamer.apply_condition(c)
+	world.apply_condition(c)
 	corn.apply_condition(c)
 	if harvest_changed:
 		corn.reset()
 		corn.warm_up()
-	scenery.set_look(c.leaf, c.snow, c.night, c.fall, c.bare, c.haze)
-	lots.set_look(c.asphalt, c.snow)
-	landmarks.set_look(c.snow, c.night)
-	junction.apply_condition(c)
-	bridges.set_look(c.snow)
-	weather.apply(c)
 	tire_marks.wet = c.rain > 0.0
 	tire_marks.snowy = c.snow > 0.0
 	car.grip_scale = c.grip
 	car.ice_grip = c.ice_grip
 	car.ice = Weather.ice_patches(route) if c.ice_grip < 1.0 else PackedFloat32Array()
-	streamer.set_ice(car.ice)
+	world.streamer.set_ice(car.ice)
 	car.headlights = c.night > 0.5
 	traffic.apply_condition(c)
 	cops.night = c.night > 0.5
@@ -806,10 +821,6 @@ func apply_condition(c: Condition) -> void:
 	run.condition = c
 	run.car_changed()
 	hud.condition_name = c.display_name
-	_apply_light()  # (after the weather's had the condition: it flashes the sky's light)
-	_aim_town_glow(true)
-	RenderingServer.global_shader_parameter_set("lamp_glow", c.night)
-	night_lamps.set_lit(c.night > 0.5)
 
 
 func _drive(_car_id: String, _paint: int, _condition_id: String) -> void:
@@ -847,54 +858,13 @@ func _tow() -> void:
 func _spawn(station: float) -> void:
 	if tire_marks:
 		tire_marks.clear()
-	streamer.warm_up(route.position_at(station))
-	scenery.warm_up(route.position_at(station))
+	world.warm_up(route.position_at(station))
 	car.place_at(station)
 	props.refresh()
 	livestock.refresh()
 	corn.warm_up()
 	if camera.car:
 		camera.snap()
-
-
-func _add_environment() -> void:
-	sky_material = ShaderMaterial.new()
-	sky_material.shader = preload("res://shaders/sky.gdshader")
-	# Below the horizon the sky only shows past the edge of the terrain; it's haze (each
-	# condition sets its own: apply_condition).
-	var sky := Sky.new()
-	sky.sky_material = sky_material
-
-	var env := Environment.new()
-	environment = env
-	env.background_mode = Environment.BG_SKY
-	env.sky = sky
-	# Neutral fill light; sky-colored ambient turns the asphalt blue.
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.82, 0.82, 0.78)
-	env.ambient_light_energy = 0.55
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	# Summer haze: a long view over the fields that fades out before the world ends
-	# (the coarse horizon ground reaches ~4 km past the road) and hides things arriving.
-	env.fog_enabled = true
-	env.fog_mode = Environment.FOG_MODE_DEPTH
-	env.fog_light_color = Color(0.76, 0.81, 0.85)
-	env.fog_depth_begin = FOG_BEGIN
-	env.fog_depth_end = FOG_END
-	env.fog_sky_affect = 0.25
-
-	var world_env := WorldEnvironment.new()
-	world_env.environment = env
-	add_child(world_env)
-
-	sun = DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-48.0, -35.0, 0.0)
-	sun.light_energy = 1.1
-	sun.shadow_enabled = false  # (the Shadows setting turns them on: _apply_light)
-	sun.directional_shadow_blend_splits = true
-	sun.shadow_bias = 0.06
-	sun.shadow_normal_bias = 1.5
-	add_child(sun)
 
 
 ## --tune=handbrake_grip:0.2,top_speed:50 overrides CarStats values, for tuning sweeps.
@@ -924,8 +894,8 @@ func _smoke_test() -> void:
 		problems.append("route is only %.2f mi" % route.mile_at(route.finish_station))
 	if route.crossroads.size() < 10:
 		problems.append("only %d crossroads" % route.crossroads.size())
-	if streamer.collider_count() < 3:
-		problems.append("only %d colliders around the start" % streamer.collider_count())
+	if world.streamer.collider_count() < 3:
+		problems.append("only %d colliders around the start" % world.streamer.collider_count())
 	for i in 90:
 		await get_tree().physics_frame
 	if car.grounded_wheels() != 4:
@@ -935,17 +905,17 @@ func _smoke_test() -> void:
 	if car.health < car.stats.durability:
 		problems.append("car took %.1f damage just landing" % (car.stats.durability - car.health))
 	for station in [route.length * 0.5, route.finish_station]:
-		streamer.warm_up(route.position_at(station))
-	if streamer.loaded_tile_count() < 20 or streamer.loaded_chunk_count() < 5:
+		world.streamer.warm_up(route.position_at(station))
+	if world.streamer.loaded_tile_count() < 20 or world.streamer.loaded_chunk_count() < 5:
 		problems.append("streaming loaded %d tiles, %d road chunks" % [
-			streamer.loaded_tile_count(), streamer.loaded_chunk_count()])
+			world.streamer.loaded_tile_count(), world.streamer.loaded_chunk_count()])
 	if route.buildings.size() < int(expect.min_buildings) or route.trees.size() / 5 < int(expect.min_trees):
 		problems.append("only %d buildings and %d trees in the data" % [route.buildings.size(), route.trees.size() / 5])
-	if expect.landmark and (route.landmarks.is_empty() or landmarks.box_count() < 8):
-		problems.append("the landmark didn't build (%d landmarks, %d solid boxes)" % [route.landmarks.size(), landmarks.box_count()])
-	scenery.warm_up(route.position_at(route.length * 0.5))
-	if scenery.instance_count() < 100:
-		problems.append("only %d buildings and trees around mid-route" % scenery.instance_count())
+	if expect.landmark and (route.landmarks.is_empty() or world.landmarks.box_count() < 8):
+		problems.append("the landmark didn't build (%d landmarks, %d solid boxes)" % [route.landmarks.size(), world.landmarks.box_count()])
+	world.scenery.warm_up(route.position_at(route.length * 0.5))
+	if world.scenery.instance_count() < 100:
+		problems.append("only %d buildings and trees around mid-route" % world.scenery.instance_count())
 	if problems.is_empty():
 		print("SMOKE OK: %s, %.2f mi, %d crossroads, %d terrain tiles, %d buildings, %d trees, car settled on %s" % [
 			route.id, route.mile_at(route.finish_station), route.crossroads.size(), route.terrain.count(),
@@ -1011,14 +981,14 @@ func _gallery(path: String, time_frames := 0, max_draw_calls := 0.0, max_triangl
 				(p as CPUParticles3D).visible = false
 		if shot.has("eye"):
 			camera.set_process(false)  # (held where it's put)
-			var eye := _over_ground(shot.eye, float(shot.get("eye_up", 2.0)))
-			var look := _over_ground(shot.look, float(shot.get("look_up", 0.0)))
+			var eye := world.over_ground(shot.eye, float(shot.get("eye_up", 2.0)))
+			var look := world.over_ground(shot.look, float(shot.get("look_up", 0.0)))
 			camera.global_transform = Transform3D(Basis.IDENTITY, eye).looking_at(look, Vector3.UP)
 			camera.fov = float(shot.get("fov", 60.0))
 		if _still:
-			night_lamps.set_process(false)
-			if night_lamps.lit:
-				night_lamps.pick(camera.global_position)  # (from here: not wherever its timer last fell)
+			world.night_lamps.set_process(false)
+			if world.night_lamps.lit:
+				world.night_lamps.pick(camera.global_position)  # (from here: not wherever its timer last fell)
 		for i in 4:
 			await RenderingServer.frame_post_draw
 		draw_calls += Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
@@ -1043,40 +1013,6 @@ func _gallery(path: String, time_frames := 0, max_draw_calls := 0.0, max_triangl
 			print("OVER BUDGET: " + ", ".join(over))
 			failed += 1
 	get_tree().quit(1 if failed > 0 else 0)
-
-
-## The towns at each end of the route, lighting the haze over them at night: a glow along
-## the horizon toward each in the sky (sky.gdshader), brighter the bigger and nearer the
-## town, fading out as you drive into it (you're among its lights then). Aimed again only
-## when the car's come GLOW_REAIM_M on (the sky's lighting is drawn again when it changes),
-## and never by day.
-func _aim_town_glow(force := false) -> void:
-	if condition == null or car == null:
-		return
-	var here := car.global_position
-	if not force and (condition.night <= 0.0 or here.distance_to(_glow_at) < GLOW_REAIM_M):
-		return
-	_glow_at = here
-	var ends := [[String(route.info.get("from", "")), route.position_at(route.start_station)],
-		[String(route.info.get("to", "")), route.position_at(route.road_end)]]
-	for k in 2:
-		var away := Vector2(ends[k][1].x - here.x, ends[k][1].z - here.z)
-		var dist := maxf(away.length(), 1.0)
-		var strength := condition.night * float(TOWN_GLOW.get(ends[k][0], 0.3)) \
-			* clampf(2500.0 / dist, 0.5, 1.5) * clampf(dist / 600.0, 0.0, 1.0)
-		sky_material.set_shader_parameter("glow_a" if k == 0 else "glow_b",
-			Vector4(away.x / dist, away.y / dist, strength, 0.0))
-
-
-## A point `up` meters over the ground at [x, z] (over the road's height where there's no
-## ground baked).
-func _over_ground(xz: Array, up: float) -> Vector3:
-	var x := float(xz[0])
-	var z := float(xz[1])
-	var h := route.terrain.height_at(x, z)
-	if is_nan(h):
-		h = route.position_at(route.nearest_station(Vector3(x, 0.0, z))).y
-	return Vector3(x, h + up, z)
 
 
 func _screenshot(path: String) -> void:

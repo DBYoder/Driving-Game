@@ -8,14 +8,17 @@ extends CanvasLayer
 signal chosen(id: String)  ## a button line was chosen
 signal adjusted(id: String, direction: int)  ## a setting line was changed (±1)
 signal closed  ## backed out
+signal moved(id: String)  ## a line was picked (▲ ▼, the mouse) or the menu opened on one
 
 const GOLD := Color(1.0, 0.85, 0.3)
 const DIM := Color(0.85, 0.87, 0.9)
 
 var selected := 0
+var row_size := 26  ## the lines' font size
 var items: Array[Dictionary] = []  ## {id, text, option: bool, value: String}
 var _rows: Array[Button] = []
 var _panel: PanelContainer
+var _style: StyleBoxFlat
 var _column: VBoxContainer
 var _title: Label
 var _subtitle: Label
@@ -30,11 +33,11 @@ func setup(title: String, subtitle := "", side := "center", title_size := 40, pa
 	layer = panel_layer
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_panel = PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.05, 0.06, 0.08, 0.82)
-	style.set_corner_radius_all(10)
-	style.set_content_margin_all(26)
-	_panel.add_theme_stylebox_override("panel", style)
+	_style = StyleBoxFlat.new()
+	_style.bg_color = Color(0.05, 0.06, 0.08, 0.82)
+	_style.set_corner_radius_all(10)
+	_style.set_content_margin_all(26)
+	_panel.add_theme_stylebox_override("panel", _style)
 	add_child(_panel)
 	if side == "left":
 		_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT, Control.PRESET_MODE_MINSIZE)
@@ -61,6 +64,18 @@ func setup(title: String, subtitle := "", side := "center", title_size := 40, pa
 	visible = false
 
 
+## The lines' font size (smaller, for a menu with a lot on it).
+func set_row_size(size: int) -> void:
+	row_size = size
+	for b: Button in _rows:
+		b.add_theme_font_size_override("font_size", size)
+
+
+## How much the panel hides what's behind it (0 to 1; 0.82 unless set).
+func set_backdrop(alpha: float) -> void:
+	_style.bg_color.a = alpha
+
+
 func add_button(id: String, text: String) -> void:
 	items.append({"id": id, "text": text, "option": false, "value": ""})
 	_add_row()
@@ -70,6 +85,14 @@ func add_button(id: String, text: String) -> void:
 func add_option(id: String, text: String, value: String) -> void:
 	items.append({"id": id, "text": text, "option": true, "value": value})
 	_add_row()
+
+
+## A line's text (a button's, or a setting's name).
+func set_text(id: String, text: String) -> void:
+	for i in items.size():
+		if items[i].id == id:
+			items[i].text = text
+	_refresh()
 
 
 func set_value(id: String, value: String) -> void:
@@ -107,6 +130,7 @@ func open(at := 0) -> void:
 	visible = true
 	set_footer(_keys_footer)  # (for keys or touch, whichever's in use now)
 	_refresh()
+	moved.emit(selected_id())
 
 
 func close() -> void:
@@ -121,6 +145,7 @@ func selected_id() -> String:
 func move(step: int) -> void:
 	selected = posmod(selected + step, items.size())
 	_refresh()
+	moved.emit(selected_id())
 
 
 func change(direction: int) -> void:
@@ -164,13 +189,14 @@ func _add_row() -> void:
 	var b := Button.new()
 	b.flat = true
 	b.focus_mode = Control.FOCUS_NONE
-	b.add_theme_font_size_override("font_size", 26)
+	b.add_theme_font_size_override("font_size", row_size)
 	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		b.add_theme_color_override(state, Color.WHITE)
 	b.mouse_entered.connect(func():
-		if visible:
+		if visible and selected != i:
 			selected = i
-			_refresh())
+			_refresh()
+			moved.emit(selected_id()))
 	b.pressed.connect(func():
 		selected = i
 		# A setting: the left of the line steps it back, the rest steps it on.
