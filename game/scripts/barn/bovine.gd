@@ -35,9 +35,10 @@ static func from_lot(lot: Lot, price: float, rng: RandomNumberGenerator) -> Bovi
 	return a
 
 
-## A day on `ration` (`day` of the year): returns [lb gained, $ it cost].
-func feed(ration: String, day: float) -> Array:
-	var g := Growth.day_gain(weight, sex, ration, day, potential, kind != CattleMarket.FEEDER)
+## A day on `ration` (`day` of the year), getting `share` of what they'd eat: returns [lb
+## gained, $ it cost].
+func feed(ration: String, day: float, share := 1.0) -> Array:
+	var g := Growth.day_gain(weight, sex, ration, day, potential, kind != CattleMarket.FEEDER, share)
 	if setback > 0:
 		g *= 0.5
 		setback -= 1

@@ -17,6 +17,7 @@ signal to_hub  ## the driving title's Back to Kalona: main opens the hub (in the
 signal quit
 
 const VERSION := "v0.9.15"
+const SELL_ROWS := 5  ## lots the sell screen lists (the most that fit)
 const SETTINGS := [["preset", "Graphics"], ["render_scale", "Resolution"], ["scenery", "Scenery"],
 	["shadows", "Shadows"], ["fullscreen", "Display"], ["master_volume", "Volume"], ["effects_volume", "Car and effects"],
 	["radio_volume", "Radio"], ["rumble", "Controller rumble"], ["shake", "Camera shake"], ["ghost", "Ghost car"], ["touch_controls", "Touch controls"]]
@@ -30,8 +31,10 @@ var leaderboard: Menu  ## the shared top tens (when there's a leaderboard)
 var daily: Menu  ## the daily challenge: what it is today, and today's top tens
 var barn_menu: Menu  ## the sale barn: a sale day of your own, or the daily sale
 var barn_daily: Menu  ## the daily sale: what it is today, and today's ten best
-var farm_menu: Menu  ## your farm's week: the pens, their rations, off to the sale or on to next Thursday
-var sell_menu: Menu  ## what your pens send to the sale, and your floor
+var farm_menu: Menu  ## your farm's week: the pens and pastures, off to the sale or on to next Thursday
+var rations_menu: Menu  ## what each pen's fed
+var move_menu: Menu  ## cattle from a pen out to grass, and back
+var sell_menu: Menu  ## what your pens and pastures send to the sale, and your floor
 var report_menu: Menu  ## the weekly market report
 var farm: Farm  ## your farm, while the game's running (the career save is item 22)
 var market := CattleMarket.new()  ## (the farm's prices)
@@ -41,6 +44,7 @@ var challenge_day := ""  ## the day the daily challenge is for ("" = today, UTC;
 var sale_day := ""  ## the day the daily sale is for ("" = today, UTC)
 var records_path := ""  ## where the records are kept ("" in tests: none)
 var _back_to: Menu  ## where the settings and records go back to
+var _move := Vector2i(-1, -1)  ## the move screen's: from and to (farm.pens' indexes; -1: none)
 
 
 func setup(path: String) -> void:
@@ -148,19 +152,36 @@ func setup(path: String) -> void:
 
 	farm_menu = _menu("YOUR FARM", "", "center", 34, 6)
 	farm_menu.set_row_size(22)
-	for i in Farm.PENS:
-		farm_menu.add_option("pen%d" % i, "Pen %d" % (i + 1), "")
-	farm_menu.add_button("sell", "Cattle to sell")
-	farm_menu.add_button("sale", "Go to the sale")
-	farm_menu.add_button("week", "Feed to next Thursday")
-	farm_menu.add_button("back", "Back")
-	farm_menu.set_footer("▲ ▼ choose     ◀ ▶ a pen's ration     Enter / A: OK     Esc / B: back")
-	farm_menu.adjusted.connect(func(id: String, step: int):
-		var pen := farm.pens[int(id.substr(3))]
-		pen.ration = Growth.next(pen.ration, step)
-		_refresh_farm())
+	for b: Array in [["rations", "Rations"], ["move", "Move cattle"], ["sell", "Cattle to sell"], ["sale", "Go to the sale"],
+			["week", "Feed to next Thursday"], ["back", "Back"]]:
+		farm_menu.add_button(b[0], b[1])
+	farm_menu.set_footer("▲ ▼ choose     Enter / A: OK     Esc / B: back")
 	farm_menu.chosen.connect(_on_farm)
 	farm_menu.closed.connect(func(): _on_farm("back"))
+
+	rations_menu = _menu("RATIONS", "", "center", 34, 6)
+	rations_menu.set_row_size(22)
+	for i in Farm.PENS:
+		rations_menu.add_option("pen%d" % i, "Pen %d" % (i + 1), "")
+	rations_menu.add_button("done", "Done")
+	rations_menu.set_footer("▲ ▼ choose     ◀ ▶ a pen's ration     Enter / A: OK     Esc / B: back")
+	rations_menu.adjusted.connect(func(id: String, step: int):
+		var pen := farm.pens[int(id.substr(3))]
+		pen.ration = Growth.next(pen.ration, step)
+		_refresh_rations())
+	rations_menu.chosen.connect(func(_id): _back_to_farm(rations_menu, "rations"))
+	rations_menu.closed.connect(func(): _back_to_farm(rations_menu, "rations"))
+
+	move_menu = _menu("MOVE CATTLE", "", "center", 34, 6)
+	move_menu.set_row_size(22)
+	move_menu.add_option("from", "From", "")
+	move_menu.add_option("to", "To", "")
+	move_menu.add_button("go", "Move them")
+	move_menu.add_button("done", "Done")
+	move_menu.set_footer("▲ ▼ choose     ◀ ▶ change     Enter / A: OK     Esc / B: back")
+	move_menu.adjusted.connect(_on_move_pick)
+	move_menu.chosen.connect(_on_move)
+	move_menu.closed.connect(func(): _back_to_farm(move_menu, "move"))
 
 	report_menu = _menu("MARKET REPORT", "", "center", 30, 6)
 	report_menu.set_row_size(22)
@@ -170,8 +191,8 @@ func setup(path: String) -> void:
 	report_menu.closed.connect(_close_report)
 
 	sell_menu = _menu("TO THE SALE", "", "center", 34, 6)
-	sell_menu.set_row_size(22)
-	for i in Farm.PENS:
+	sell_menu.set_row_size(20)
+	for i in Farm.PLACES:
 		sell_menu.add_option("pen%d" % i, "Pen %d" % (i + 1), "")
 	sell_menu.add_option("floor", "Your floor", "")
 	sell_menu.add_button("done", "Done")
@@ -297,9 +318,19 @@ static func report_card(report: MarketReport) -> Control:
 	return box
 
 
-## Your farm: to the sale (once a week), on to next Thursday, or back to the barn's menu.
+## Your farm: the rations, moving cattle, what goes to the sale, the sale (once a week), on to
+## next Thursday, or back to the barn's menu.
 func _on_farm(id: String) -> void:
 	match id:
+		"rations":
+			farm_menu.close()
+			_refresh_rations()
+			rations_menu.open()
+		"move":
+			farm_menu.close()
+			_move = _first_move()
+			_refresh_move()
+			move_menu.open()
 		"sell":
 			farm_menu.close()
 			_refresh_sell()
@@ -319,16 +350,96 @@ func _on_farm(id: String) -> void:
 
 
 func _refresh_farm() -> void:
-	farm_menu.set_subtitle("%s  ·  %s in the bank  ·  %d head, room for %d" % [Challenge.describe_date(farm.date),
+	farm_menu.set_subtitle("%s  ·  %s in the bank  ·  %d head, room for %d in the pens" % [Challenge.describe_date(farm.date),
 		SaleRingScreen._money(farm.cash), farm.head(), farm.room()])
-	for i in farm.pens.size():
-		var pen := farm.pens[i]
-		farm_menu.set_text("pen%d" % i, "%s (%s)" % [pen.name, pen.describe()])
-		farm_menu.set_value("pen%d" % i, Growth.RATIONS[pen.ration].name)
 	var selling := farm.selling()
 	farm_menu.set_text("sell", "Cattle to sell: %d head" % selling if selling > 0 else "Cattle to sell: none")
 	farm_menu.set_text("sale", "Go to the sale" if farm.to_sale else "Sale's over till next Thursday")
 	farm_menu.set_body(farm_card(farm, market))
+
+
+## From a screen of the farm's back to it, on its line.
+func _back_to_farm(menu: Menu, id: String) -> void:
+	menu.close()
+	open_farm(_line(farm_menu, id))
+
+
+func _refresh_rations() -> void:
+	rations_menu.set_subtitle("%s  ·  %d°F on average this time of year" % [Challenge.describe_date(farm.date),
+		roundi(Growth.temperature(farm.day))])
+	for i in Farm.PENS:
+		var pen := farm.pens[i]
+		rations_menu.set_text("pen%d" % i, "%s (%s)" % [pen.name, pen.describe()])
+		rations_menu.set_value("pen%d" % i, Growth.RATIONS[pen.ration].name)
+	rations_menu.set_body(rations_card(farm))
+
+
+## The move screen's first pick: the first pen with cattle in it (a drylot's first), out to
+## the first pasture with room (else anywhere with room).
+func _first_move() -> Vector2i:
+	var from := -1
+	for i in farm.pens.size():
+		if not farm.pens[i].cattle.is_empty():
+			from = i
+			break
+	return Vector2i(from, _next_to(from, -1, 1, true))
+
+
+## The next place along from `at` (`step` ±1) that `from`'s cattle can go to: one with room,
+## not `from` (`grass`: a pasture's first, if one has room).
+func _next_to(from: int, at: int, step: int, grass := false) -> int:
+	if from < 0:
+		return -1
+	var n := farm.pens.size()
+	if grass:
+		for i in n:
+			if farm.pens[i] is Pasture and i != from and farm.pens[i].room() > 0:
+				return i
+	for k in range(1, n + 1):
+		var i := posmod(at + step * k, n)
+		if i != from and farm.pens[i].room() > 0:
+			return i
+	return -1
+
+
+## ◀ ▶ on the move screen: from (the places with cattle) or to (the places with room).
+func _on_move_pick(id: String, step: int) -> void:
+	var n := farm.pens.size()
+	if id == "from":
+		for k in range(1, n + 1):
+			var i := posmod(_move.x + step * k, n)
+			if not farm.pens[i].cattle.is_empty():
+				_move.x = i
+				break
+		if _move.y == _move.x or _move.y < 0:
+			_move.y = _next_to(_move.x, _move.x, 1, true)
+	else:
+		_move.y = _next_to(_move.x, _move.y, step)
+	_refresh_move()
+
+
+func _on_move(id: String) -> void:
+	match id:
+		"go":
+			if _move.x < 0 or _move.y < 0:
+				return
+			var from := farm.pens[_move.x]
+			var to := farm.pens[_move.y]
+			var n := farm.move(from, to)
+			_move = _first_move() if from.cattle.is_empty() else Vector2i(_move.x, _next_to(_move.x, _move.y, 1))
+			_refresh_move()
+			move_menu.set_subtitle("%d head from %s to %s." % [n, from.name, to.name])
+		"done":
+			_back_to_farm(move_menu, "move")
+
+
+func _refresh_move() -> void:
+	move_menu.set_subtitle("Cattle you buy come home to a pen. Out on grass they eat what it grows, for the rent and their keep.")
+	var from: Pen = farm.pens[_move.x] if _move.x >= 0 else null
+	var to: Pen = farm.pens[_move.y] if _move.y >= 0 else null
+	move_menu.set_value("from", "%s, %s" % [from.name, from.describe()] if from else "nowhere: no cattle")
+	move_menu.set_value("to", "%s, room for %d" % [to.name, to.room()] if to else "nowhere with room")
+	move_menu.set_body(move_card(farm, from, to))
 
 
 ## Your pens to the sale: kept home, or sold as they are, or sorted; and your floor. Not once
@@ -381,7 +492,7 @@ static func sell_card(farm_: Farm, market_: CattleMarket) -> Control:
 	grid.add_theme_constant_override("h_separation", 22)
 	grid.add_theme_constant_override("v_separation", 2)
 	var rows: Array = [["Lot", "Head", "Weights", "Looks", "Worth about", "Your floor"]]
-	for lot: Lot in lots:
+	for lot: Lot in lots.slice(0, SELL_ROWS):
 		var span := Vector2(INF, 0.0)
 		for a: Bovine in lot.cattle:
 			span = Vector2(minf(span.x, a.weight), maxf(span.y, a.weight))
@@ -400,6 +511,11 @@ static func sell_card(farm_: Farm, market_: CattleMarket) -> Control:
 	center.add_child(grid)
 	if rows.size() > 1:
 		box.add_child(center)
+	if lots.size() > SELL_ROWS:
+		var more := lots.slice(SELL_ROWS)
+		var label := CarSelect._label("and %d more lots, %d head" % [more.size(), more.reduce(func(n: int, l: Lot): return n + l.head, 0)], 15, Color.WHITE)
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		box.add_child(label)
 	var notes := "Buyers pay more for an even lot, and for numbers: fewer than %d feeders in a lot bring less. " % Lot.SMALL \
 		+ "The barn takes %s of what they bring and the checkoff $%d a head. Under your floor they come home, at $%d a head." % [
 		Notebook.commission(), roundi(Notebook.CHECKOFF), roundi(Farm.NO_SALE_FEE)]
@@ -412,7 +528,8 @@ static func sell_card(farm_: Farm, market_: CattleMarket) -> Control:
 	return box
 
 
-## The pens (what's in them, how they're doing, what they're worth) and the week's news.
+## The pens and pastures (what's in them, how they're doing, what they're worth), the grass,
+## and the week's news.
 static func farm_card(farm_: Farm, market_: CattleMarket) -> Control:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 2)
@@ -436,8 +553,103 @@ static func farm_card(farm_: Farm, market_: CattleMarket) -> Control:
 	center.add_child(grid)
 	if rows.size() > 1:
 		box.add_child(center)
+	var grass: Array[String] = []
+	for p: Pen in farm_.pastures():
+		grass.append("%s: %s" % [p.name, (p as Pasture).describe_grass(farm_.day)])
+	var line := CarSelect._label("Grass:  " + "     ".join(grass), 15, Color.WHITE)
+	line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(line)
 	for note: String in farm_.notes.slice(0, 5):  # (the most that fit: the overdraft, then the pens' news, first)
 		var label := CarSelect._label(note, 14, Menu.DIM)
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		label.custom_minimum_size.x = 720
+		box.add_child(label)
+	return box
+
+
+## What each ration'd do for each pen this time of year: lb a day a head, and what a lb on
+## costs.
+static func rations_card(farm_: Farm) -> Control:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 6)
+	var grid := GridContainer.new()
+	grid.columns = 2 + Growth.ORDER.size()
+	grid.add_theme_constant_override("h_separation", 26)
+	grid.add_theme_constant_override("v_separation", 0)
+	var rows: Array = [["", "Avg"] + Growth.ORDER.map(func(r: String): return Growth.RATIONS[r].name)]
+	for pen: Pen in farm_.drylots():
+		if pen.cattle.is_empty():
+			continue
+		var row: Array = [pen.name, "%s#" % Hud._fmt(int(pen.weight()))]
+		var a: Bovine = pen.cattle[0]
+		for r: String in Growth.ORDER:
+			var gain := Growth.day_gain(pen.weight(), a.sex, r, farm_.day, 1.0, a.kind != CattleMarket.FEEDER)
+			row.append("%s, $%.2f a lb" % [Farm._lb(gain), Growth.day_cost(pen.weight(), r) / gain] if gain > 0.05 else Farm._lb(gain))
+		rows.append(row)
+	for r in rows.size():
+		for text: String in rows[r]:
+			var label := CarSelect._label(text, 14 if r == 0 else 16, Menu.GOLD if r == 0 else Color.WHITE)
+			label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			grid.add_child(label)
+	var center := CenterContainer.new()
+	center.add_child(grid)
+	if rows.size() > 1:
+		box.add_child(center)
+	var notes := "Grass hay holds them, and takes flesh off. Hay & corn grows a calf without fleshing it: for feeders going " \
+		+ "back through the ring. Corn & distillers puts on the most, and flesh with it: for finishing (feeder buyers dock a " \
+		+ "fleshy calf). A lb a day a head, as they are now; on grass, the move screen."
+	var label := CarSelect._label(notes, 15, Menu.DIM)
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.custom_minimum_size.x = 720
+	box.add_child(label)
+	return box
+
+
+## The pastures (their grass, how it's growing, what's on it, how long it lasts them) and what
+## moving `from`'s cattle `to` would do.
+static func move_card(farm_: Farm, from: Pen, to: Pen) -> Control:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 6)
+	var grid := GridContainer.new()
+	grid.columns = 5
+	grid.add_theme_constant_override("h_separation", 26)
+	grid.add_theme_constant_override("v_separation", 0)
+	var rows: Array = [["", "Grass an acre", "Growing a day", "On it", "It lasts them"]]
+	for pen: Pen in farm_.pastures():
+		var p := pen as Pasture
+		var left := p.weeks_left(farm_.day)
+		rows.append([p.describe_land(), "%s lb" % Hud._fmt(int(snappedf(p.grass, 50.0))),
+			"%d lb" % roundi(p.growth(farm_.day)) if Pasture.growing(farm_.day) else "not growing",
+			p.describe() if not p.cattle.is_empty() else "resting",
+			Pasture.weeks_text(left) if not p.cattle.is_empty() else "—"])
+	for r in rows.size():
+		for text: String in rows[r]:
+			var label := CarSelect._label(text, 14 if r == 0 else 16, Menu.GOLD if r == 0 else Color.WHITE)
+			label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			grid.add_child(label)
+	var center := CenterContainer.new()
+	center.add_child(grid)
+	box.add_child(center)
+	var lines: Array[String] = []
+	if from and to:
+		var n := mini(from.cattle.size(), to.room())
+		var going: Array[Bovine] = []
+		going.assign(from.cattle.slice(0, n))
+		var a: Bovine = from.cattle[0]
+		var now := Growth.day_gain(from.weight(), a.sex, from.ration, farm_.day, 1.0, a.kind != CattleMarket.FEEDER)
+		var then := Growth.day_gain(from.weight(), a.sex, to.ration, farm_.day, 1.0, a.kind != CattleMarket.FEEDER)
+		var move := "Moving %s: %d head to %s, %s a day a head on %s (%s on %s now)" % [from.name, n, to.name, Farm._lb(then),
+			String(Growth.RATIONS[to.ration].name).to_lower(), Farm._lb(now), String(Growth.RATIONS[from.ration].name).to_lower()]
+		if to is Pasture:
+			move += "; the grass'd last them %s." % Pasture.weeks_text((to as Pasture).weeks_left(farm_.day, going)).trim_prefix("it ")
+		else:
+			move += "."
+		lines.append(move)
+	lines.append("A head an acre at the most. The grass grows from April, most in May, slows in the summer and comes again in " \
+		+ "the fall; from November what's standing weathers and isn't much feed. Grazed under %s lb an acre, it's overgrazed, " % \
+		Hud._fmt(int(Pasture.RESIDUAL)) + "and grows less next year till it's rested.")
+	for text: String in lines:
+		var label := CarSelect._label(text, 15, Menu.DIM if text != lines[0] or not (from and to) else Color.WHITE)
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		label.custom_minimum_size.x = 720
 		box.add_child(label)
@@ -447,11 +659,11 @@ static func farm_card(farm_: Farm, market_: CattleMarket) -> Control:
 func any_open() -> bool:
 	return hub.visible or title.visible or pause.visible or settings.visible or records.visible or leaderboard.visible \
 		or daily.visible or barn_menu.visible or barn_daily.visible or barn.visible or farm_menu.visible or sell_menu.visible \
-		or report_menu.visible
+		or report_menu.visible or rations_menu.visible or move_menu.visible
 
 
 func close_all() -> void:
-	for m: Menu in [hub, title, pause, settings, records, leaderboard, daily, barn_menu, barn_daily, farm_menu, sell_menu, report_menu]:
+	for m: Menu in [hub, title, pause, settings, records, leaderboard, daily, barn_menu, barn_daily, farm_menu, sell_menu, report_menu, rations_menu, move_menu]:
 		m.close()
 	barn.visible = false
 

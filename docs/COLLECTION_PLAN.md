@@ -423,6 +423,26 @@ current one.
       getting fleshy, the bill, an overdraft. How each pen's doing (with its cost a lb) is
       in the table.
     - Money below zero reads −$4,667, not $-4,667.
+- **Item 17 is grass and pastures** (`Pasture`; **Move cattle** on the farm's screen).
+  - **Two rented pastures,** 40 acres each at $45 an acre a year, besides the four pens.
+    What you buy comes home to a pen, and you move cattle out to grass and back. A pasture
+    carries a head an acre at the most, and may run short before that.
+  - **The grass grows by the month,** Iowa's cool-season pasture (about 5,500 lb an acre a
+    year): nothing till April, the flush in May, the summer slump, the fall's regrowth. From
+    November what's standing weathers away. The weather's rain and drought come with item 20.
+  - **What it's worth to them goes with the month too:** lush in May (about what hay & corn
+    does), stemmy in the summer, better in the fall, poor dead stuff in the winter. On grass
+    there's no feed bill, just their keep ($0.20 a head a day: mineral, the fence, checking
+    them); the rent is paid every week, cattle or not.
+  - **Short of grass, they eat less and gain less.** Grazed under 1,200 lb an acre it's
+    overgrazed and grows less (down to 60%) till it's rested in a growing season. The week's
+    notes say when one's running short or overgrazed.
+  - **The screens:** the farm's screen is shorter now. **Rations** has the pens' rations,
+    with what each would put on each pen this time of year and what a lb would cost.
+    **Move cattle** picks from and to, shows each pasture's grass, how it's growing and how
+    long it'll last them, and what the move would do. **Cattle to sell** takes cattle off
+    grass too.
+  - **The notebook** plans on grass as well while it's growing and a pasture has room.
 - **A new collection scene** boots into the hub. Each game is its own scene, entered from the
   hub and returning to it.
 - **Records and leaderboards are keyed by game.**
@@ -498,7 +518,7 @@ further down are rougher and will be re-planned once we get there.
 - [x] 14. Your pens and cattle, growth on a ration, and the weekly turn between sales
 - [x] 15. Selling your own: sorting into lots, a floor, no-sale
 - [x] 16. The weekly market report in the barn's layout, with the early consignments
-- [ ] 17. Grass and pastures
+- [x] 17. Grass and pastures
 - [ ] 18. Hay, and the 11 AM hay sale
 - [ ] 19. Health
 - [ ] 20. Weather and the seasons

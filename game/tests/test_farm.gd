@@ -55,7 +55,9 @@ func test_flesh() -> void:
 func test_the_farm_starts() -> void:
 	var farm := Farm.start("2026-12-10", market, 7)
 	check(farm.date == "2026-12-10" and farm.day == 344 and farm.to_sale, "on a Thursday, sale day")
-	check(farm.pens.size() == Farm.PENS and farm.pens[0].cattle.size() == Farm.START[0], "four pens, a pen of calves")
+	check(farm.drylots().size() == Farm.PENS and farm.pens[0].cattle.size() == Farm.START[0], "four pens, a pen of calves")
+	check(farm.pens.size() == Farm.PLACES and farm.pastures().size() == 2 and farm.pastures().all(func(p: Pen): return p.cattle.is_empty()),
+		"and two pastures, resting")
 	check(farm.head() == Farm.START[0] and farm.room() == Farm.PENS * Pen.ROOM - Farm.START[0], "and room for more")
 	var w := farm.pens[0].weight()
 	check(w > 560.0 and w < 600.0, "a week on feed already: %.0f#" % w)
@@ -92,7 +94,8 @@ func test_a_week() -> void:
 	check(farm.date == "2026-12-17" and farm.day == 351 and farm.to_sale, "on to next Thursday, sale day again")
 	check(pen.last_gain > 1.5 and pen.last_gain < 2.6 and absf(pen.weight() - w - pen.last_gain * 7.0) < 0.01,
 		"they gained %.2f lb a day" % pen.last_gain)
-	check_near(farm.cash, cash - pen.last_cost, 0.01, "and the feed's paid for (%.0f)" % pen.last_cost)
+	var rent := Pasture.RENT * 80.0 / 52.0
+	check_near(farm.cash, cash - pen.last_cost - rent, 0.01, "and the feed's paid for (%.0f), and the pastures' rent" % pen.last_cost)
 	check(pen.cost_of_gain() > 0.7 and pen.cost_of_gain() < 1.2, "$%.2f a lb" % pen.cost_of_gain())
 	check(not farm.notes.any(func(n: String): return n.begins_with("Pen 1")), "a pen doing well's no news: %s" % [farm.notes])
 	check(Farm.shift("2026-12-31", 7) == "2027-01-07", "a week on, into the new year")
@@ -178,10 +181,19 @@ func test_the_farm_screen() -> void:
 	menus.barn_menu.open(Menus._line(menus.barn_menu, "farm"))
 	menus.barn_menu.accept()
 	check(menus.farm_menu.visible and menus.farm != null and menus.farm.head() == Farm.START[0], "Your farm, with its calves")
-	check(menus.farm_menu.items[0].text == "Pen 1 (32 Angus steers)" and menus.farm_menu.items[0].value == "Hay & corn", "pen 1, on hay & corn")
-	menus.farm_menu.open(0)
-	menus.farm_menu.change(1)
-	check(menus.farm.pens[0].ration == "finisher" and menus.farm_menu.items[0].value == "Corn & distillers", "▶ changes its ration")
+	menus.farm_menu.open(Menus._line(menus.farm_menu, "rations"))
+	menus.farm_menu.accept()
+	var rations := menus.rations_menu
+	check(rations.visible and not menus.farm_menu.visible, "Rations")
+	check(rations.items[0].text == "Pen 1 (32 Angus steers)" and rations.items[0].value == "Hay & corn", "pen 1, on hay & corn")
+	check(rations.items.size() == Farm.PENS + 1, "the pens (not the pastures: they're on grass)")
+	var texts := QaMenus._texts(rations)
+	check(texts.has("Grass hay") and texts.any(func(t: String): return t.contains(" a lb")), "what each ration'd do for them")
+	rations.open(0)
+	rations.change(1)
+	check(menus.farm.pens[0].ration == "finisher" and rations.items[0].value == "Corn & distillers", "▶ changes its ration")
+	rations.back()
+	check(menus.farm_menu.visible and menus.farm_menu.selected_id() == "rations", "Esc: back to the farm")
 	var date := menus.farm.date
 	menus.farm_menu.open(Menus._line(menus.farm_menu, "week"))
 	menus.farm_menu.accept()

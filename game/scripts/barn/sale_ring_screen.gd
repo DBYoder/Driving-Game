@@ -349,9 +349,13 @@ static func size_up(sale_: SaleDay, i: int, market_: CattleMarket, sale_seed: in
 	return [worth, auction_seed]
 
 
-## The rations your plans are on: your farm's, or (buying for an order) none: a feedlot's.
+## The rations your plans are on: your farm's (grass too while it's growing, if a pasture has
+## room), or (buying for an order) none: a feedlot's.
 func _rations() -> Array:
-	return Growth.FEEDING if farm else []
+	if farm == null:
+		return []
+	var grass := Pasture.growing(day) and farm.pastures().any(func(p: Pen): return p.room() > 0)
+	return Growth.FEEDING + (["grass"] if grass else [])
 
 
 ## The daily sale's seed, for `day`: the same for everyone.

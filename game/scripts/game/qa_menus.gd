@@ -97,16 +97,42 @@ func _ready() -> void:
 		func():
 			var farm: Farm = main.menus.farm
 			_expect(main.menus.farm_menu.visible and farm != null and farm.head() == Farm.START[0], "your farm, with a pen of calves")
+			_expect(main.menus.farm_menu.selected_id() == "rations", "on Rations")
+			_press("menu_accept"),
+		func():
+			var farm: Farm = main.menus.farm
+			_expect(main.menus.rations_menu.visible and main.menus.rations_menu.selected_id() == "pen0", "the rations, on pen 1")
 			_press("menu_right")
 			_expect(farm.pens[0].ration == "finisher", "▶ puts pen 1 on corn & distillers")
 			_press("menu_left")
+			_press("menu_back"),
+		func():
+			_expect(main.menus.farm_menu.visible and main.menus.farm_menu.selected_id() == "rations", "Esc: back to the farm")
+			_press("menu_down")
+			_press("menu_accept"),
+		func():
+			var move: Menu = main.menus.move_menu
+			_expect(move.visible and move.items[0].value.begins_with("Pen 1,") and move.items[1].value.begins_with("North pasture,"),
+				"Move cattle: pen 1 out to the north pasture")
+			_press("menu_down", 2)
+			_expect(move.selected_id() == "go", "▼ ▼ to Move them")
+			_press("menu_accept"),
+		func():
+			var farm: Farm = main.menus.farm
+			_expect(farm.pens[0].cattle.is_empty() and farm.pastures()[0].cattle.size() == Farm.START[0], main.menus.move_menu._subtitle.text)
+			_press("menu_back"),
+		func():
+			var farm: Farm = main.menus.farm
+			_expect(main.menus.farm_menu.visible and main.menus.farm_menu.selected_id() == "move", "Esc: back to the farm")
 			_date = farm.date
-			_press("menu_down", 6)
+			_press("menu_down", 3)
 			_expect(main.menus.farm_menu.selected_id() == "week", "▼ to Feed to next Thursday")
 			_press("menu_accept"),
 		func():
 			var farm: Farm = main.menus.farm
-			_expect(farm.date != _date and farm.pens[0].last_gain > 1.0, "a week on: they gained %.1f lb a day" % farm.pens[0].last_gain)
+			var north := farm.pastures()[0] as Pasture
+			_expect(farm.date != _date and north.last_grazed > 0.0 and farm.head() == Farm.START[0],
+				"a week on the north pasture's winter grass: %.1f lb a day, %s" % [north.last_gain, north.describe_grass(farm.day)])
 			_press("menu_up", 2)
 			_expect(main.menus.farm_menu.selected_id() == "sell", "▲ ▲ to Cattle to sell")
 			_press("menu_accept"),
@@ -114,17 +140,18 @@ func _ready() -> void:
 			var sell: Menu = main.menus.sell_menu
 			var farm: Farm = main.menus.farm
 			_expect(sell.visible and sell.selected_id() == "pen0", "the cattle to sell, on pen 1")
-			_press("menu_right", 2)
-			_expect(farm.pens[0].sell == "sorted", "▶ ▶: pen 1 to the sale, sorted")
-			_expect(_texts(sell).has("Pen 1 steers, tops"), "the lots it makes: the bottoms and the tops")
 			_press("menu_down", 4)
+			_press("menu_right", 2)
+			_expect(farm.pastures()[0].sell == "sorted", "▼ to the north pasture, ▶ ▶: to the sale, sorted")
+			_expect(_texts(sell).has("North pasture steers, tops"), "the lots it makes: the bottoms and the tops")
+			_press("menu_down", 2)
 			_press("menu_right")
 			_expect(farm.floor_share == 0.9, "▼ to your floor, ▶: 90% of what they're worth")
 			_press("menu_down")
 			_press("menu_accept"),
 		func():
 			_expect(main.menus.farm_menu.visible and main.menus.farm_menu.selected_id() == "sell"
-				and main.menus.farm.selling() == main.menus.farm.pens[0].cattle.size(), "Done: back to the farm, pen 1 to sell")
+				and main.menus.farm.selling() == Farm.START[0], "Done: back to the farm, the north pasture's to sell")
 			_press("menu_down")
 			_press("menu_accept"),
 		func():
