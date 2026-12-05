@@ -354,6 +354,30 @@ current one.
     game.
   - No strings file: the names are in two places (the landmark's sign and the hub's lines).
     It comes when a third place needs them.
+- **Item 14 started the farm** (`scripts/barn/`: `growth.gd`, `bovine.gd`, `pen.gd`,
+  `farm.gd`; the barn's menu has **Your farm**).
+  - **Growth** is the NRC's growing-cattle energy model, simplified. They eat so much of their
+    weight a day; upkeep comes off the top (more below 32°F, by the months' Iowa averages
+    until item 20's weather); what's left goes to gain. A 600# steer puts on about 2.3 lb a
+    day on hay & corn, 3 on corn & distillers, under 1 on grass hay in January. Heifers put
+    on less, and each one has a hidden knack for it.
+  - **Flesh** (body condition, 1–9) is what makes the ration a choice. The richer ration
+    gains cheaper but puts flesh on, and feeder buyers dock a fleshy calf. So hay & corn
+    is for cattle going back through the ring as feeders, and corn & distillers waits for
+    fat cattle (item 24).
+  - **Four pens of 60.** A lot you buy goes into an empty pen if there is one. Bull calves are
+    cut on the way home and set back two weeks.
+  - **The week:** the farm screen shows each pen's average weight, gain, flesh, what they'd
+    bring this week and what's in them, plus the week's news. ◀ ▶ sets a pen's ration.
+    **Go to the sale** takes you to this Thursday's ring with your bank and your pens:
+    lots you could feed come in live, and you can't bid past your room or your cash.
+    **Feed to next Thursday** feeds and pays for the week.
+  - **The notebook plans on your rations** when you buy for the farm. It uses how long they'd
+    take and what they'd cost in this season, and the flesh they'd come back with. Buying
+    for an order (a sale day, the daily sale) still uses the feedlot's set costs, so the
+    daily sale's scores don't move.
+  - **The farm lasts while the game runs:** it starts each time with 32 calves and $150,000.
+    The save is item 22. Until item 15 (selling) your cattle just keep growing.
 - **A new collection scene** boots into the hub. Each game is its own scene, entered from the
   hub and returning to it.
 - **Records and leaderboards are keyed by game.**
@@ -426,7 +450,7 @@ further down are rougher and will be re-planned once we get there.
   moves in here.
 
 **The farm** (each item adds one system to a weekly turn)
-- [ ] 14. Your pens and cattle, growth on a ration, and the weekly turn between sales
+- [x] 14. Your pens and cattle, growth on a ration, and the weekly turn between sales
 - [ ] 15. Selling your own: sorting into lots, a floor, no-sale
 - [ ] 16. The weekly market report in the barn's layout, with the early consignments
 - [ ] 17. Grass and pastures

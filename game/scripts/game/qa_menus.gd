@@ -4,7 +4,8 @@ extends Node
 ##   HighwayOne --headless --fixed-fps 60 -- --qa-menus
 ## The Kalona hub (in the Casey's, its camera turning to each line's thing; on a route without
 ## it, its car drives itself, on runs that don't count) → the sale barn → its
-## ring (a bid) → the daily sale's card and its ring → the records, by game → the driving
+## ring (a bid) → the daily sale's card and its ring → your farm (a ration, a week's feeding,
+## its sale) → the records, by game → the driving
 ## game's title screen → Settings (High
 ## graphics) → Records → Practice from mile 4 (gas, horn, a deputy on your tail) → pause →
 ## Change car (the chase stays behind) → back to the title → Drive a real run from Kalona →
@@ -15,6 +16,7 @@ extends Node
 
 var main: Node
 var _steps: Array[Callable] = []
+var _date := ""  ## the farm's, before a week's feeding
 var _wait := 0.0
 var _problems: Array[String] = []
 var _log: Array[String] = []
@@ -86,6 +88,34 @@ func _ready() -> void:
 			_press("menu_back"),
 		func():
 			_expect(main.menus.barn_menu.visible and main.menus.barn_menu.selected_id() == "daily", "Esc: back to the barn's menu, on Daily sale")
+			_press("menu_down")
+			_expect(main.menus.barn_menu.selected_id() == "farm", "▼ to Your farm")
+			_press("menu_accept"),
+		func():
+			var farm: Farm = main.menus.farm
+			_expect(main.menus.farm_menu.visible and farm != null and farm.head() == Farm.START[0], "your farm, with a pen of calves")
+			_press("menu_right")
+			_expect(farm.pens[0].ration == "finisher", "▶ puts pen 1 on corn & distillers")
+			_press("menu_left")
+			_date = farm.date
+			_press("menu_down", 5)
+			_expect(main.menus.farm_menu.selected_id() == "week", "▼ to Feed to next Thursday")
+			_press("menu_accept"),
+		func():
+			var farm: Farm = main.menus.farm
+			_expect(farm.date != _date and farm.pens[0].last_gain > 1.0, "a week on: they gained %.1f lb a day" % farm.pens[0].last_gain)
+			_press("menu_up")
+			_press("menu_accept"),
+		func():
+			var ring: SaleRingScreen = main.menus.barn
+			_expect(ring.visible and ring.farm == main.menus.farm and ring.sale.date == main.menus.farm.date,
+				"Go to the sale: this Thursday's, buying for your farm")
+			_press("menu_back"),
+		func():
+			_expect(main.menus.farm_menu.visible, "Esc: back to the farm")
+			_press("menu_back"),
+		func():
+			_expect(main.menus.barn_menu.visible and main.menus.barn_menu.selected_id() == "farm", "Esc: the barn's menu, on Your farm")
 			_press("menu_back"),
 		func():
 			_expect(main.menus.hub.visible and main.menus.hub.selected_id() == "barn", "Esc again: the hub, on the sale barn")

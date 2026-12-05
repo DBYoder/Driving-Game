@@ -124,7 +124,7 @@ func test_the_barn_menu_and_the_card() -> void:
 	menus.hub.open(1)
 	menus.hub.accept()
 	check(menus.barn_menu.visible and not menus.hub.visible, "Kalona Sales Barn: the barn's menu")
-	check(menus.barn_menu.items.map(func(it): return it.id) == ["sale", "daily", "hub"], "Sale day, Daily sale, Back to Kalona")
+	check(menus.barn_menu.items.map(func(it): return it.id) == ["sale", "daily", "farm", "hub"], "Sale day, Daily sale, Your farm, Back to Kalona")
 	menus.barn_menu.accept()
 	check(menus.barn.visible and menus.barn.daily == "", "Sale day: into the ring, a sale of your own")
 	menus.barn.close()

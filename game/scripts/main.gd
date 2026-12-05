@@ -15,7 +15,8 @@ extends Node3D
 ##                        (the hub's in the Casey's on Highway 22: the game starts on that route unless
 ##                        --route says otherwise, and goes to the garage's route for the driving game)
 ##   --menu=<id>          and open settings, records, hub (the Kalona games), barn (the sale ring), barn-daily
-##                        (the daily sale's card) or pause (screenshots)
+##                        (the daily sale's card), farm (your farm's week), farm-sale (its sale) or pause
+##                        (screenshots)
 ##   --barn-skip          and in the sale ring, skip to the first lot on your order
 ##   --hub-line=<id>      and on the hub, open on that line (driving, barn, duster, records, settings, quit)
 ##   --damage=<0..1>      start with the car beaten up (for looking at the damage)
@@ -358,6 +359,12 @@ func _ready() -> void:
 		"barn-daily":
 			menus.close_all()
 			menus.open_barn_daily(menus.barn_menu)
+		"farm", "farm-sale":
+			open_title(true)  # (the hub's view behind it)
+			menus.close_all()
+			menus.open_farm()
+			if args.menu == "farm-sale":
+				menus._on_farm("sale")
 		"pause":
 			toggle_pause()
 

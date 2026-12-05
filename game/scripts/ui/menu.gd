@@ -79,6 +79,14 @@ func add_option(id: String, text: String, value: String) -> void:
 	_add_row()
 
 
+## A line's text (a button's, or a setting's name).
+func set_text(id: String, text: String) -> void:
+	for i in items.size():
+		if items[i].id == id:
+			items[i].text = text
+	_refresh()
+
+
 func set_value(id: String, value: String) -> void:
 	for i in items.size():
 		if items[i].id == id:

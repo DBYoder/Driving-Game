@@ -23,6 +23,7 @@ const PAUSE := 2.0  ## seconds between a lot selling and the next coming in (liv
 
 var market := CattleMarket.new()
 var daily := ""  ## the day of the daily sale in the ring ("": a sale of your own)
+var farm: Farm  ## buying for your farm, this Thursday (null: buying for an order)
 var leader_line := ""  ## where the daily sale placed on the leaderboard (or that it's on its way)
 var asking_name := false  ## for the leaderboard, after a daily sale
 var records_path := ""  ## where the records are kept (BarnRecords; "": none, in tests)
@@ -39,7 +40,9 @@ var _picker := RandomNumberGenerator.new()  ## picks your own sales
 var _seed := 0  ## the sale's
 var _pending := {}  ## the daily sale on its way to the leaderboard
 var _name_callback: JavaScriptObject  ## (the page's name box, in a browser on a phone)
-var money := 0.0  ## of your order's budget, left
+var money := 0.0  ## of your order's budget, left (or your farm's cash)
+var _start_money := 0.0
+var _wants := false  ## the lot in the ring's one you're after: your order's, or one your farm could feed
 var filled := 0  ## head bought that your order's after
 var head_bought := 0  ## all you've bought
 var bought := 0  ## lots you've bought
@@ -160,7 +163,7 @@ func setup(seed_value := 0) -> void:
 	_bid.custom_minimum_size = Vector2(200, 58)
 	_bid.pressed.connect(bid)
 	_next = _button(row, "Next lot", 20)
-	_next.pressed.connect(func(): new_sale() if finished else next_lot())
+	_next.pressed.connect(func(): _again() if finished else next_lot())
 	_skip = _button(row, "Skip to your next lot", 20)
 	_skip.pressed.connect(skip_ahead)
 	_button(row, "Back", 20).pressed.connect(close)
@@ -226,11 +229,13 @@ func _notebook() -> Control:
 	return panel
 
 
-## Into the ring: a sale of your own (`day` ""), or that day's daily sale. The sale that's on
-## carries on, if it's the one.
-func open(day := "") -> void:
-	var fresh := sale == null or finished or day != daily
+## Into the ring: a sale of your own (`day` ""), or that day's daily sale, or with `farm_`,
+## this Thursday's sale buying for your farm. The sale that's on carries on, if it's the one
+## (for your farm, if it's still that Thursday).
+func open(day := "", farm_: Farm = null) -> void:
+	var fresh := sale == null or finished or day != daily or farm_ != farm or (farm_ != null and sale.date != farm_.date)
 	daily = day
+	farm = farm_
 	visible = true
 	if fresh:
 		new_sale()
@@ -248,10 +253,15 @@ func close() -> void:
 ## This Thursday's sale (the next one from today), and a new order to fill; or the daily
 ## sale again.
 func new_sale() -> void:
-	_seed = daily_seed(daily) if daily != "" else int(_picker.randi())
-	sale = daily_sale(daily, market) if daily != "" else SaleDay.make(SaleDay.thursday_from(Challenge.today()), market, _seed)
+	if farm:
+		_seed = Challenge._fnv("farm %d %s" % [farm.seed_value, farm.date])
+		sale = SaleDay.make(farm.date, market, _seed)
+	else:
+		_seed = daily_seed(daily) if daily != "" else int(_picker.randi())
+		sale = daily_sale(daily, market) if daily != "" else SaleDay.make(SaleDay.thursday_from(Challenge.today()), market, _seed)
 	day = sale.day
-	money = sale.order.budget
+	money = farm.cash if farm else sale.order.budget
+	_start_money = money
 	filled = 0
 	head_bought = 0
 	bought = 0
@@ -294,7 +304,8 @@ func next_lot() -> void:
 	bidders.append(crowd)
 	auction = Auction.new(lot, bidders, _worth, auction_seed)
 	ring.bring_in(lot)
-	plan = Notebook.plan(lot, market, day, lot.guess())
+	plan = Notebook.plan(lot, market, day, lot.guess(), _rations())
+	_wants = plan.ok if farm else sale.fits(lot)
 	auctioneer.reset()
 	voice.hush()
 	_took = null
@@ -305,6 +316,11 @@ func next_lot() -> void:
 	_told = ""
 	result = ""
 	_refresh()
+
+
+## The rations your plans are on: your farm's, or (buying for an order) none: a feedlot's.
+func _rations() -> Array:
+	return Growth.FEEDING if farm else []
 
 
 ## The daily sale's seed, for `day`: the same for everyone.
@@ -324,12 +340,17 @@ static func lot_seed(sale_seed: int, i: int) -> int:
 
 ## Whether the lot in the ring goes at the auctioneer's pace (or fast: one you're not after).
 func live() -> bool:
-	return auction != null and (sale.fits(auction.lot) or watching or auction.high == you)
+	return auction != null and (_wants or watching or auction.high == you)
 
 
-## Whether you could pay what he's asking for the whole lot.
+## Whether you could pay what he's asking for the whole lot (and, for your farm, there's room
+## in your pens for them).
 func can_afford() -> bool:
-	return auction != null and auction.lot.total(auction.ask) <= money + 0.01
+	return auction != null and auction.lot.total(auction.ask) <= money + 0.01 and has_room()
+
+
+func has_room() -> bool:
+	return farm == null or auction == null or farm.room() >= auction.lot.head
 
 
 ## The nod (on a lot going by fast, it slows it down too).
@@ -353,7 +374,7 @@ func skip_ahead() -> void:
 			auction.tick(0.05)
 			steps += 1
 		next_lot()
-		if finished or sale.fits(auction.lot):
+		if finished or _wants:
 			break
 	_refresh()
 
@@ -365,7 +386,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if asking_name:
 			return  # (it's the name box's)
 		if finished:
-			new_sale()
+			_again()
 		elif auction and auction.over():
 			next_lot()
 		else:
@@ -420,20 +441,24 @@ func _settle() -> void:
 	ring.send_out()
 	var lot := auction.lot
 	# How it really comes out: the plan at their true quality (or, with no plan, what they're worth today).
-	var truth := Notebook.plan(lot, market, day, lot.quality)
+	var truth := Notebook.plan(lot, market, day, lot.quality, _rations())
 	var each := Notebook.profit(truth, auction.bid) if truth.ok else (lot.total(_worth) - lot.total(auction.bid)) / lot.head
 	if auction.state == Auction.State.NO_SALE:
 		result = "No sale: they go home."
 	elif auction.high == you:
 		bought += 1
 		head_bought += lot.head
-		money -= lot.total(auction.bid)
-		if sale.fits(lot):
+		if farm:
+			farm.buy(lot, auction.bid)
+			money = farm.cash
+		else:
+			money -= lot.total(auction.bid)
+		if farm == null and sale.fits(lot):
 			filled += lot.head
 		margin += each * lot.head
-		result = "Yours at %s: %s. %s %s %s a head (%s the lot)." % [_price(auction.bid), _money(lot.total(auction.bid)),
+		result = "Yours at %s: %s. %s %s %s a head (%s the lot).%s" % [_price(auction.bid), _money(lot.total(auction.bid)),
 			"Fed out, they'll" if truth.ok else "They'll", "make about" if each >= 0.0 else "lose about", _money(absf(each)),
-			_money(absf(each * lot.head))]
+			_money(absf(each * lot.head)), " They're in your pens." if farm else ""]
 	else:
 		if auction.high is Regular:
 			(auction.high as Regular).bought(lot, auction.bid)
@@ -444,6 +469,13 @@ func _settle() -> void:
 ## The sale's over: how you did.
 func _finish() -> void:
 	finished = true
+	if farm:  # (your farm's: no score, just what's in the pens now)
+		farm.to_sale = false
+		result = "That's the sale. You bought %d head for %s. On your plans they'll make %s. Back at the farm: %d head, room for %d more." % [
+			head_bought, _money(_start_money - money), _signed(margin), farm.head(), farm.room()] if head_bought > 0 else \
+			"That's the sale. You didn't buy any. Back at the farm: %d head." % farm.head()
+		_refresh()
+		return
 	var short := maxi(sale.order.head - filled, 0)
 	score = margin - SaleDay.SHORT * short
 	best_day = BarnRecords.add_sale(records_path, sale.date, score, head_bought)
@@ -453,6 +485,14 @@ func _finish() -> void:
 		" Your best day yet!" if best_day else ""]
 	_post_daily()
 	_refresh()
+
+
+## After the sale: another sale (or the daily sale again); for your farm, back to it.
+func _again() -> void:
+	if farm:
+		close()
+	else:
+		new_sale()
 
 
 ## A daily sale played to the end: onto the shared leaderboard, if there is one, under your
@@ -517,15 +557,19 @@ func _refresh() -> void:
 	var lot := auction.lot
 	_when.text = "%s  ·  %s  ·  %s  ·  %s" % ["DAILY SALE" if daily != "" else "KALONA SALES BARN", sale.describe_date().to_upper(),
 		sale.clock(index), "SALE'S OVER" if finished else sale.segment(index).to_upper()]
-	_order.text = "Your order: %s.\n%d of %d bought  ·  %s of %s left\nOn your plans so far: %s" % [sale.describe_order(),
-		mini(filled, sale.order.head), sale.order.head, _money(money), _money(sale.order.budget), _signed(margin)]
+	if farm:
+		_order.text = "Buying for your farm: room for %d more head.\n%s in the bank\nBought today: %d head  ·  on your plans: %s" % [
+			farm.room(), _money(money), head_bought, _signed(margin)]
+	else:
+		_order.text = "Your order: %s.\n%d of %d bought  ·  %s of %s left\nOn your plans so far: %s" % [sale.describe_order(),
+			mini(filled, sale.order.head), sale.order.head, _money(money), _money(sale.order.budget), _signed(margin)]
 	_result.text = result
 	_result.visible = result != ""
 	_leader.text = leader_line
 	_leader.visible = leader_line != ""
 	_bid.disabled = finished or auction.over() or auction.high == you or not can_afford()
 	_next.visible = finished or auction.over()
-	_next.text = ("New sale" if daily == "" else "Bid it again") if finished else "Next lot"
+	_next.text = ("Back to the farm" if farm else ("New sale" if daily == "" else "Bid it again")) if finished else "Next lot"
 	_skip.visible = not finished
 	if finished:
 		for label: Label in [_lot, _looks, _chant, _who, _tell, _fit, _guide, _plan_text, _top, _over]:
@@ -550,15 +594,20 @@ func _refresh() -> void:
 	_tell.text = _told
 	_tell.visible = _told != ""
 	_seats.text = "  ·  ".join(regulars.map(func(r: Regular): return "%s: %s" % [r.name, r.status(auction)]))
-	var fits := sale.fits(lot)
-	_fit.text = "Your order's after these." if fits else ("Going by fast: not on your order." if not live() else "Not on your order.")
-	_fit.add_theme_color_override("font_color", GREEN if fits else Menu.DIM)
+	if farm:
+		_fit.text = "You could feed these." if _wants else ("Going by fast: nothing for you to feed onto these." if not live()
+			else "Nothing for you to feed onto these.")
+	else:
+		_fit.text = "Your order's after these." if _wants else ("Going by fast: not on your order." if not live() else "Not on your order.")
+	_fit.add_theme_color_override("font_color", GREEN if _wants else Menu.DIM)
 	var low := market.price(lot.kind, day, 0.25, lot.weight, lot.sex, lot.holstein)
 	var high := market.price(lot.kind, day, 0.75, lot.weight, lot.sex, lot.holstein)
 	_guide.text = "This week, most cattle like these bring %s to %s." % [_price(snappedf(low, 1.0)), _price(snappedf(high, 1.0))]
 	if plan.ok:
-		_plan_text.text = "Feed them to %s#: %d days, back through the ring about %s.\nThey'd bring about %s then, %s a head after the feed, losses and selling.\nBreak-even today: %s" % [
-			Hud._fmt(int(plan.sell_weight)), plan.days, Notebook.date(plan.sell_day), _price(plan.sell_price),
+		var on := " on %s" % String(Growth.RATIONS[plan.ration].name).to_lower() if plan.has("ration") else ""
+		var fleshy := " (fleshy: docked)" if plan.get("flesh", 0.0) > Growth.FLESHY else ""
+		_plan_text.text = "Feed them%s to %s#: %d days, back through the ring about %s.\nThey'd bring about %s then%s, %s a head after the feed, losses and selling.\nBreak-even today: %s" % [
+			on, Hud._fmt(int(plan.sell_weight)), plan.days, Notebook.date(plan.sell_day), _price(plan.sell_price), fleshy,
 			_money(plan.net), _price(plan.break_even)]
 		_top.text = "Your top:  %s" % _price(snappedf(plan.top, 0.25))
 	else:
@@ -566,6 +615,8 @@ func _refresh() -> void:
 		_top.text = ""
 	if auction.over():
 		_over.text = ""
+	elif not has_room():
+		_over.text = "No room in your pens for these."
 	elif not can_afford():
 		_over.text = "He's asking more than you've got left."
 	elif plan.ok and auction.ask > plan.top:
