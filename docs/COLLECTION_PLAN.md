@@ -320,6 +320,16 @@ current one.
     2015 photos (roof colors, farm lanes, parking lots) take `--town` to redo the square
     alone, since a fresh copy of the photos reads a hair differently.
   - The airpark sits just west of the square, already inside the corridor.
+- **Item 12 built the Casey's outside** (`scripts/world/caseys.gd`, a landmark in Highway 22's
+  `landmarks.json`), where the lidar had its store and canopy, 840 m east of the four-way.
+  - It's in the current look of §3.1: the store, the canopy over three pump islands, the
+    price sign on the corner, and the concrete lot with its drives out to E Ave and 6th St.
+  - The name is on the store's sign, all four sides of the canopy and the price sign. The
+    windows, the canopy's lights and the signs light up at night.
+  - The store, the pumps, the posts and the bollards are solid. The lidar's boxes and any
+    trees on the lot make way, as for the other landmarks.
+  - The name is one constant for now (`CaseysLandmark.NAME`). The strings file comes with
+    the hub in item 13, which uses the names on its menu.
 - **A new collection scene** boots into the hub. Each game is its own scene, entered from the
   hub and returning to it.
 - **Records and leaderboards are keyed by game.**
@@ -387,7 +397,7 @@ further down are rougher and will be re-planned once we get there.
   world. Full QA drives, since the drive's world-building moves.
 - [x] 11. **The Kalona town bake:** ground, buildings and streets around the four-way, the
   Casey's, the barn and the airpark.
-- [ ] 12. **Casey's outside**, at 601 E Ave.
+- [x] 12. **Casey's outside**, at 601 E Ave.
 - [ ] 13. **Casey's inside**, with the counter view, the menu camera and the board. The hub
   moves in here.
 

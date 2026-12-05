@@ -12,6 +12,9 @@ extends Node3D
 ## brick smokestack, steel silos and the big metal plant buildings. Sizes and heights
 ## are off the 2019 lidar; the look is off a photo.
 ##
+## Highway 22's are in wellman.gd (downtown Wellman and its water tower) and caseys.gd (the
+## Casey's in Kalona), Mid-Prairie High School here.
+##
 ## Drawn with the scenery's shader, so the roofs take the snow and the windows light up
 ## at night. Solid, like the rest of the buildings.
 
@@ -86,6 +89,8 @@ func setup(r: RouteData) -> void:
 				WellmanLandmarks.new(self).downtown(l)
 			"wellman_water_tower":
 				WellmanLandmarks.new(self).water_tower(l)
+			"caseys":
+				CaseysLandmark.new(self).build(l)
 			"town_street":
 				if l.get("lights", false):
 					_street_lights(l)
