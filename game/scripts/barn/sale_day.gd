@@ -58,6 +58,31 @@ static func make(when: String, market: CattleMarket, seed_value: int) -> SaleDay
 	return sale
 
 
+## Your `yours` (Farm.consign()) into the sale: each lot in with its own part of the sale,
+## somewhere among the lots of it, and every lot numbered again.
+func consign(yours: Array[Lot], rng: RandomNumberGenerator) -> void:
+	for lot: Lot in yours:
+		var part := _part(lot.kind)
+		var start := 0
+		var end := 0
+		for other: Lot in lots:
+			if _part(other.kind) < part:
+				start += 1
+			if _part(other.kind) <= part:
+				end += 1
+		lots.insert(start + rng.randi() % (end - start + 1), lot)
+	for i in lots.size():
+		lots[i].number = i + 1
+
+
+## Which of SEGMENTS cattle of `kind` sell in.
+static func _part(kind: String) -> int:
+	for i in SEGMENTS.size():
+		if kind in SEGMENTS[i][0]:
+			return i
+	return SEGMENTS.size()
+
+
 ## The first Thursday on or after `date`.
 static func thursday_from(date_: String) -> String:
 	var t := Time.get_unix_time_from_datetime_string(date_ + "T12:00:00")

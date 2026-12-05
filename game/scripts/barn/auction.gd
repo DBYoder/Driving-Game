@@ -6,7 +6,8 @@ extends RefCounted
 ## them. Then he climbs, an ask a beat: whoever takes an ask has the bid and he asks the
 ## next step up. An ask nobody takes brings the step down ($5, $2, $1, 50¢ a hundred for
 ## feeders), and once nobody takes the smallest step: going once, going twice, sold. If
-## nobody starts them before he's down to the floor, they don't sell.
+## nobody starts them before he's down to the floor (FLOOR), they don't sell; nor do they if
+## the bidding stops under the seller's own floor.
 ##
 ## Pure logic: tick() it along (the ring screen does, every frame; tests do, quickly).
 
@@ -38,6 +39,7 @@ var going := 0  ## asks at the smallest step nobody's taken (1: going once, 2: g
 var time := 0.0  ## since the lot came in
 var took_after := 0.0  ## how long the last bid took, after its ask (seconds: a tell)
 var worth := 0.0  ## what the auctioneer reckons they're worth (the market's middle for them)
+var floor := 0.0  ## the seller's (Lot.floor): bidding that stops under it is no sale
 var rng := RandomNumberGenerator.new()
 var _held := 0.0  ## how long the ask has stood
 var _answers := {}  ## Bidder -> how long after the ask they'll take it
@@ -116,7 +118,7 @@ func _unanswered() -> void:
 	else:
 		going += 1
 		if going >= GOING:
-			state = State.SOLD
+			state = State.SOLD if bid >= floor - 0.001 else State.NO_SALE
 			_answers.clear()
 		else:
 			_set_ask(ask)

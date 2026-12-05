@@ -112,7 +112,7 @@ func bring_in(lot: Lot) -> void:
 		var b := Beast.new()
 		b.size = size * _rng.randf_range(0.95, 1.05)
 		b.node = MeshInstance3D.new()
-		b.node.mesh = _cow(lot.breed)
+		b.node.mesh = _cow((lot.cattle[i] as Bovine).breed if i < lot.cattle.size() else lot.breed)  # (yours: each its own)
 		b.node.scale = Vector3.ONE * b.size
 		var lane := _rng.randf_range(-0.5, 0.5)
 		b.node.position = IN_GATE + Vector3(-2.5 - i * 1.9 * size, 0.0, lane)

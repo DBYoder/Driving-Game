@@ -31,6 +31,7 @@ var daily: Menu  ## the daily challenge: what it is today, and today's top tens
 var barn_menu: Menu  ## the sale barn: a sale day of your own, or the daily sale
 var barn_daily: Menu  ## the daily sale: what it is today, and today's ten best
 var farm_menu: Menu  ## your farm's week: the pens, their rations, off to the sale or on to next Thursday
+var sell_menu: Menu  ## what your pens send to the sale, and your floor
 var farm: Farm  ## your farm, while the game's running (the career save is item 22)
 var market := CattleMarket.new()  ## (the farm's prices)
 var barn: SaleRingScreen  ## the sale barn's ring
@@ -146,6 +147,7 @@ func setup(path: String) -> void:
 	farm_menu = _menu("YOUR FARM", "", "center", 40, 6)
 	for i in Farm.PENS:
 		farm_menu.add_option("pen%d" % i, "Pen %d" % (i + 1), "")
+	farm_menu.add_button("sell", "Cattle to sell")
 	farm_menu.add_button("sale", "Go to the sale")
 	farm_menu.add_button("week", "Feed to next Thursday")
 	farm_menu.add_button("back", "Back")
@@ -156,6 +158,16 @@ func setup(path: String) -> void:
 		_refresh_farm())
 	farm_menu.chosen.connect(_on_farm)
 	farm_menu.closed.connect(func(): _on_farm("back"))
+
+	sell_menu = _menu("TO THE SALE", "", "center", 40, 6)
+	for i in Farm.PENS:
+		sell_menu.add_option("pen%d" % i, "Pen %d" % (i + 1), "")
+	sell_menu.add_option("floor", "Your floor", "")
+	sell_menu.add_button("done", "Done")
+	sell_menu.set_footer("▲ ▼ choose     ◀ ▶ change     Enter / A: OK     Esc / B: back")
+	sell_menu.adjusted.connect(_on_sell)
+	sell_menu.chosen.connect(func(_id): _close_sell())
+	sell_menu.closed.connect(_close_sell)
 
 
 ## Where a menu's line is (its first, if it hasn't one).
@@ -212,6 +224,10 @@ func open_farm(at := 0) -> void:
 ## Your farm: to the sale (once a week), on to next Thursday, or back to the barn's menu.
 func _on_farm(id: String) -> void:
 	match id:
+		"sell":
+			farm_menu.close()
+			_refresh_sell()
+			sell_menu.open()
 		"sale":
 			if farm.to_sale:
 				farm_menu.close()
@@ -233,8 +249,91 @@ func _refresh_farm() -> void:
 		var pen := farm.pens[i]
 		farm_menu.set_text("pen%d" % i, "%s (%s)" % [pen.name, pen.describe()])
 		farm_menu.set_value("pen%d" % i, Growth.RATIONS[pen.ration].name)
+	var selling := farm.selling()
+	farm_menu.set_text("sell", "Cattle to sell: %d head" % selling if selling > 0 else "Cattle to sell: none")
 	farm_menu.set_text("sale", "Go to the sale" if farm.to_sale else "Sale's over till next Thursday")
 	farm_menu.set_body(farm_card(farm, market))
+
+
+## Your pens to the sale: kept home, or sold as they are, or sorted; and your floor. Not once
+## the sale's under way.
+func _on_sell(id: String, step: int) -> void:
+	if _sale_on():
+		sell_menu.set_subtitle("The sale's under way: too late to change what's in it.")
+		return
+	if id == "floor":
+		farm.floor_share = Farm.FLOORS[posmod(Farm.FLOORS.find(farm.floor_share) + step, Farm.FLOORS.size())]
+	else:
+		var pen := farm.pens[int(id.substr(3))]
+		if pen.cattle.is_empty():
+			return
+		pen.sell = Farm.SELL[posmod(Farm.SELL.find(pen.sell) + step, Farm.SELL.size())]
+	_refresh_sell()
+
+
+## Your farm's sale's started, and isn't over.
+func _sale_on() -> bool:
+	return barn.farm == farm and barn.sale != null and not barn.finished and barn.sale.date == farm.date
+
+
+func _close_sell() -> void:
+	sell_menu.close()
+	open_farm(_line(farm_menu, "sell"))
+
+
+func _refresh_sell() -> void:
+	sell_menu.set_subtitle("For %s. Steers and heifers sell apart; sorted, the heavier half sells apart from the lighter." % (
+		"this Thursday's sale" if farm.to_sale else "next Thursday's sale"))
+	for i in farm.pens.size():
+		var pen := farm.pens[i]
+		var span := pen.weights()
+		sell_menu.set_text("pen%d" % i, "%s (%s)" % [pen.name, pen.describe()] if pen.cattle.is_empty() else
+			"%s (%s, %s–%s#)" % [pen.name, pen.describe(), Hud._fmt(int(span.x)), Hud._fmt(int(span.y))])
+		sell_menu.set_value("pen%d" % i, "—" if pen.cattle.is_empty() else Farm.SELL_NAMES[pen.sell])
+	sell_menu.set_value("floor", Farm.floor_name(farm.floor_share))
+	sell_menu.set_body(sell_card(farm, market))
+
+
+## The lots your pens would make at the sale, what they'd bring and your floor on them, and
+## what the barn takes.
+static func sell_card(farm_: Farm, market_: CattleMarket) -> Control:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 6)
+	var lots := farm_.consign(market_)
+	var grid := GridContainer.new()
+	grid.columns = 6
+	grid.add_theme_constant_override("h_separation", 22)
+	grid.add_theme_constant_override("v_separation", 2)
+	var rows: Array = [["Lot", "Head", "Weights", "Looks", "Worth about", "Your floor"]]
+	for lot: Lot in lots:
+		var span := Vector2(INF, 0.0)
+		for a: Bovine in lot.cattle:
+			span = Vector2(minf(span.x, a.weight), maxf(span.y, a.weight))
+		var kind: String = {CattleMarket.COW: "cows", CattleMarket.BRED: "bred cows", CattleMarket.BULL: "bulls"}.get(lot.kind,
+			Lot.SEX_WORDS.get(lot.sex, ["", "cattle"])[1])
+		var worth := market_.price(lot.kind, farm_.day, lot.quality, lot.weight, lot.sex, lot.holstein)
+		rows.append(["%s %s%s" % [lot.from, kind, ", " + lot.cut if lot.cut != "" else ""], str(lot.head),
+			"%s–%s#" % [Hud._fmt(int(span.x)), Hud._fmt(int(span.y))], "uneven" if lot.uneven() else "even",
+			SaleRingScreen.price_text(snappedf(worth, 0.25), lot.kind), SaleRingScreen.price_text(lot.floor, lot.kind) if lot.floor > 0.0 else "—"])
+	for r in rows.size():
+		for text: String in rows[r]:
+			var label := CarSelect._label(text, 15 if r == 0 else 17, Menu.GOLD if r == 0 else Color.WHITE)
+			label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			grid.add_child(label)
+	var center := CenterContainer.new()
+	center.add_child(grid)
+	if rows.size() > 1:
+		box.add_child(center)
+	var notes := "Buyers pay more for an even lot, and for numbers: fewer than %d feeders in a lot bring less. " % Lot.SMALL \
+		+ "The barn takes %s of what they bring and the checkoff $%d a head. Under your floor they come home, at $%d a head." % [
+		Notebook.commission(), roundi(Notebook.CHECKOFF), roundi(Farm.NO_SALE_FEE)]
+	if lots.is_empty():
+		notes = "Nothing to sell yet: ◀ ▶ on a pen to send it to the sale. " + notes
+	var label := CarSelect._label(notes, 15, Menu.DIM)
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.custom_minimum_size.x = 720
+	box.add_child(label)
+	return box
 
 
 ## The pens (what's in them, how they're doing, what they're worth) and the week's news.
@@ -270,11 +369,11 @@ static func farm_card(farm_: Farm, market_: CattleMarket) -> Control:
 
 func any_open() -> bool:
 	return hub.visible or title.visible or pause.visible or settings.visible or records.visible or leaderboard.visible \
-		or daily.visible or barn_menu.visible or barn_daily.visible or barn.visible or farm_menu.visible
+		or daily.visible or barn_menu.visible or barn_daily.visible or barn.visible or farm_menu.visible or sell_menu.visible
 
 
 func close_all() -> void:
-	for m: Menu in [hub, title, pause, settings, records, leaderboard, daily, barn_menu, barn_daily, farm_menu]:
+	for m: Menu in [hub, title, pause, settings, records, leaderboard, daily, barn_menu, barn_daily, farm_menu, sell_menu]:
 		m.close()
 	barn.visible = false
 

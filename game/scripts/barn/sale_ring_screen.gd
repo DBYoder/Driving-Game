@@ -10,6 +10,9 @@ extends CanvasLayer
 ## Space / A (or BID) nods; → skips ahead to the next lot your order's after; Esc / B goes
 ## back. At the end of the day: how you did.
 ##
+## Buying for your farm (item 14), the lots you could feed come through live, and so do your
+## own (item 15: Farm.consign()), against the regulars and the crowd, with your floor.
+##
 ## The daily sale (item 9) is the same for everyone that day: its order, its lots, and each
 ## lot's buyers' minds (seeded lot by lot, so what you did on the lots before doesn't change
 ## them). Played to the end, its score goes on the shared leaderboard.
@@ -41,12 +44,16 @@ var _seed := 0  ## the sale's
 var _pending := {}  ## the daily sale on its way to the leaderboard
 var _name_callback: JavaScriptObject  ## (the page's name box, in a browser on a phone)
 var money := 0.0  ## of your order's budget, left (or your farm's cash)
-var _start_money := 0.0
+var spent := 0.0  ## on what you've bought
 var _wants := false  ## the lot in the ring's one you're after: your order's, or one your farm could feed
 var filled := 0  ## head bought that your order's after
 var head_bought := 0  ## all you've bought
 var bought := 0  ## lots you've bought
 var margin := 0.0  ## what what you've bought makes on your plans ($)
+var head_sold := 0  ## of your own (your farm's)
+var sold_net := 0.0  ## what they brought you, after the commission and the checkoff
+var sold_margin := 0.0  ## and that over what was in them
+var passed := 0  ## lots of yours that didn't sell
 var score := 0.0  ## the day's: margin, less what your order's short
 var finished := false  ## the sale's over
 var result := ""  ## how the last lot went (or the day)
@@ -256,19 +263,28 @@ func new_sale() -> void:
 	if farm:
 		_seed = Challenge._fnv("farm %d %s" % [farm.seed_value, farm.date])
 		sale = SaleDay.make(farm.date, market, _seed)
+		var mix := RandomNumberGenerator.new()
+		mix.seed = _seed + 1
+		sale.consign(farm.consign(market), mix)
 	else:
 		_seed = daily_seed(daily) if daily != "" else int(_picker.randi())
 		sale = daily_sale(daily, market) if daily != "" else SaleDay.make(SaleDay.thursday_from(Challenge.today()), market, _seed)
 	day = sale.day
 	money = farm.cash if farm else sale.order.budget
-	_start_money = money
+	spent = 0.0
 	filled = 0
 	head_bought = 0
 	bought = 0
 	margin = 0.0
+	head_sold = 0
+	sold_net = 0.0
+	sold_margin = 0.0
+	passed = 0
 	score = 0.0
 	finished = false
-	regulars = Regular.cast()  # (fresh, with all their money)
+	regulars = Regular.cast()  # (fresh, with all their money, and their orders to fill)
+	for r: Regular in regulars:
+		r.start_day()
 	leader_line = ""
 	asking_name = false
 	_pending = {}
@@ -303,9 +319,10 @@ func next_lot() -> void:
 		bidders.append(r)
 	bidders.append(crowd)
 	auction = Auction.new(lot, bidders, _worth, auction_seed)
+	auction.floor = lot.floor
 	ring.bring_in(lot)
-	plan = Notebook.plan(lot, market, day, lot.guess(), _rations())
-	_wants = plan.ok if farm else sale.fits(lot)
+	plan = {"ok": false, "why": ""} if lot.mine() else Notebook.plan(lot, market, day, lot.guess(), _rations())
+	_wants = not lot.mine() and (plan.ok if farm else sale.fits(lot))
 	auctioneer.reset()
 	voice.hush()
 	_took = null
@@ -338,15 +355,16 @@ static func lot_seed(sale_seed: int, i: int) -> int:
 	return Challenge._fnv("%d lot %d" % [sale_seed, i])
 
 
-## Whether the lot in the ring goes at the auctioneer's pace (or fast: one you're not after).
+## Whether the lot in the ring goes at the auctioneer's pace (or fast: one you're not after,
+## and not your own).
 func live() -> bool:
-	return auction != null and (_wants or watching or auction.high == you)
+	return auction != null and (_wants or watching or auction.high == you or auction.lot.mine())
 
 
 ## Whether you could pay what he's asking for the whole lot (and, for your farm, there's room
-## in your pens for them).
+## in your pens for them, and they're not your own).
 func can_afford() -> bool:
-	return auction != null and auction.lot.total(auction.ask) <= money + 0.01 and has_room()
+	return auction != null and not auction.lot.mine() and auction.lot.total(auction.ask) <= money + 0.01 and has_room()
 
 
 func has_room() -> bool:
@@ -363,8 +381,8 @@ func bid() -> void:
 	_refresh()
 
 
-## Let this lot go and the ones after it till one your order's after comes in (or the
-## sale's over).
+## Let this lot go and the ones after it till one your order's after comes in (or one of
+## your own, or the sale's over).
 func skip_ahead() -> void:
 	if finished:
 		return
@@ -374,7 +392,7 @@ func skip_ahead() -> void:
 			auction.tick(0.05)
 			steps += 1
 		next_lot()
-		if finished or _wants:
+		if finished or _wants or auction.lot.mine():
 			break
 	_refresh()
 
@@ -440,6 +458,9 @@ func _settle() -> void:
 	_settled = true
 	ring.send_out()
 	var lot := auction.lot
+	if lot.mine():
+		_settle_yours(lot)
+		return
 	# How it really comes out: the plan at their true quality (or, with no plan, what they're worth today).
 	var truth := Notebook.plan(lot, market, day, lot.quality, _rations())
 	var each := Notebook.profit(truth, auction.bid) if truth.ok else (lot.total(_worth) - lot.total(auction.bid)) / lot.head
@@ -448,6 +469,7 @@ func _settle() -> void:
 	elif auction.high == you:
 		bought += 1
 		head_bought += lot.head
+		spent += lot.total(auction.bid)
 		if farm:
 			farm.buy(lot, auction.bid)
 			money = farm.cash
@@ -466,14 +488,45 @@ func _settle() -> void:
 			("Fed out, they'd have" if truth.ok else "They'd have") + (" made" if each >= 0.0 else " lost"), _money(absf(each))]
 
 
+## One of your own's been through: sold (out of your pens, the money in the bank), or not
+## (home again, at the barn's fee).
+func _settle_yours(lot: Lot) -> void:
+	if auction.state == Auction.State.NO_SALE:
+		var fee := farm.no_sale(lot)
+		money = farm.cash
+		passed += 1
+		result = "%s They go home with you, and the barn charges %s for the no-sale." % [
+			"No sale at %s: under your floor of %s." % [_price(auction.bid), _price(lot.floor)] if auction.high else "No sale: nobody'd start them.",
+			_money(fee)]
+		return
+	var into := lot.into()
+	var net := farm.sold(lot, auction.bid)
+	money = farm.cash
+	head_sold += lot.head
+	sold_net += net
+	sold_margin += net - into
+	if auction.high is Regular:
+		(auction.high as Regular).bought(lot, auction.bid)
+	result = "Sold to %s at %s: %s after the commission and checkoff, %s on what was in them (%s a head)." % [
+		_who_is(auction.high), _price(auction.bid), _money(net), _signed(net - into), _signed((net - into) / lot.head)]
+
+
 ## The sale's over: how you did.
 func _finish() -> void:
 	finished = true
 	if farm:  # (your farm's: no score, just what's in the pens now)
-		farm.to_sale = false
-		result = "That's the sale. You bought %d head for %s. On your plans they'll make %s. Back at the farm: %d head, room for %d more." % [
-			head_bought, _money(_start_money - money), _signed(margin), farm.head(), farm.room()] if head_bought > 0 else \
-			"That's the sale. You didn't buy any. Back at the farm: %d head." % farm.head()
+		farm.sale_over()
+		var said: Array[String] = ["That's the sale."]
+		if head_bought > 0:
+			said.append("You bought %d head for %s. On your plans they'll make %s." % [head_bought, _money(spent), _signed(margin)])
+		if head_sold > 0:
+			said.append("You sold %d head for %s, %s on what was in them." % [head_sold, _money(sold_net), _signed(sold_margin)])
+		if passed > 0:
+			said.append("%d of your lots didn't sell and came home." % passed if passed > 1 else "One of your lots didn't sell and came home.")
+		if head_bought == 0 and head_sold == 0:
+			said.append("You didn't buy any.")
+		said.append("Back at the farm: %d head, room for %d more." % [farm.head(), farm.room()])
+		result = " ".join(said)
 		_refresh()
 		return
 	var short := maxi(sale.order.head - filled, 0)
@@ -560,6 +613,8 @@ func _refresh() -> void:
 	if farm:
 		_order.text = "Buying for your farm: room for %d more head.\n%s in the bank\nBought today: %d head  ·  on your plans: %s" % [
 			farm.room(), _money(money), head_bought, _signed(margin)]
+		if head_sold > 0 or passed > 0:
+			_order.text += "\nSold today: %d head  ·  on what was in them: %s" % [head_sold, _signed(sold_margin)]
 	else:
 		_order.text = "Your order: %s.\n%d of %d bought  ·  %s of %s left\nOn your plans so far: %s" % [sale.describe_order(),
 			mini(filled, sale.order.head), sale.order.head, _money(money), _money(sale.order.budget), _signed(margin)]
@@ -568,6 +623,7 @@ func _refresh() -> void:
 	_leader.text = leader_line
 	_leader.visible = leader_line != ""
 	_bid.disabled = finished or auction.over() or auction.high == you or not can_afford()
+	_bid.text = "YOURS" if auction.lot.mine() and not finished else "BID"
 	_next.visible = finished or auction.over()
 	_next.text = ("Back to the farm" if farm else ("New sale" if daily == "" else "Bid it again")) if finished else "Next lot"
 	_skip.visible = not finished
@@ -594,16 +650,24 @@ func _refresh() -> void:
 	_tell.text = _told
 	_tell.visible = _told != ""
 	_seats.text = "  ·  ".join(regulars.map(func(r: Regular): return "%s: %s" % [r.name, r.status(auction)]))
-	if farm:
+	if lot.mine():
+		_fit.text = "Your own: the %s of %s." % [lot.cut, lot.from] if lot.cut != "" else "Your own, out of %s." % lot.from
+	elif farm:
 		_fit.text = "You could feed these." if _wants else ("Going by fast: nothing for you to feed onto these." if not live()
 			else "Nothing for you to feed onto these.")
 	else:
 		_fit.text = "Your order's after these." if _wants else ("Going by fast: not on your order." if not live() else "Not on your order.")
-	_fit.add_theme_color_override("font_color", GREEN if _wants else Menu.DIM)
+	_fit.add_theme_color_override("font_color", GREEN if _wants or lot.mine() else Menu.DIM)
 	var low := market.price(lot.kind, day, 0.25, lot.weight, lot.sex, lot.holstein)
 	var high := market.price(lot.kind, day, 0.75, lot.weight, lot.sex, lot.holstein)
 	_guide.text = "This week, most cattle like these bring %s to %s." % [_price(snappedf(low, 1.0)), _price(snappedf(high, 1.0))]
-	if plan.ok:
+	if lot.mine():
+		var each := lot.into() / lot.head
+		_plan_text.text = "In them: %s a head, what you paid and the feed since. They break even at %s, after the commission (%s) and the checkoff ($%d a head).%s" % [
+			_money(each), _price(snappedf(break_even(lot), 0.25)), Notebook.commission(), roundi(Notebook.CHECKOFF),
+			"\nBuyers see an uneven lot." if lot.uneven() else ""]
+		_top.text = "Your floor:  %s" % _price(lot.floor) if lot.floor > 0.0 else "No floor: they'll sell"
+	elif plan.ok:
 		var on := " on %s" % String(Growth.RATIONS[plan.ration].name).to_lower() if plan.has("ration") else ""
 		var fleshy := " (fleshy: docked)" if plan.get("flesh", 0.0) > Growth.FLESHY else ""
 		_plan_text.text = "Feed them%s to %s#: %d days, back through the ring about %s.\nThey'd bring about %s then%s, %s a head after the feed, losses and selling.\nBreak-even today: %s" % [
@@ -615,6 +679,8 @@ func _refresh() -> void:
 		_top.text = ""
 	if auction.over():
 		_over.text = ""
+	elif lot.mine():
+		_over.text = "Under your floor, so far." if auction.high and auction.bid < lot.floor else ""
 	elif not has_room():
 		_over.text = "No room in your pens for these."
 	elif not can_afford():
@@ -633,7 +699,7 @@ func chant(a: Auction) -> String:
 		Auction.State.SOLD:
 			return "SOLD!  %s, %s" % [_price(a.bid), "to you, buyer %d" % YOU if a.high == you else "buyer %d" % a.high.number]
 		Auction.State.NO_SALE:
-			return "No sale. Pass 'em out."
+			return "%s, no sale. Pass 'em out." % _price(a.bid) if a.high else "No sale. Pass 'em out."
 	match a.going:
 		1:
 			return "%s... going once..." % _price(a.bid)
@@ -647,9 +713,20 @@ func _who_is(b: Bidder) -> String:
 	return "%s (%d)" % [(b as Regular).name, b.number] if b is Regular else "Buyer %d" % b.number
 
 
+## What your own `lot` has to bring to pay what's in them, $/cwt (or a head), before the barn's
+## commission and the checkoff come out.
+static func break_even(lot: Lot) -> float:
+	var each := (lot.into() / lot.head + Notebook.CHECKOFF) / (1.0 - Notebook.COMMISSION)
+	return each if CattleMarket.per_head(lot.kind) else each / lot.weight * 100.0
+
+
 ## "$312.25" a hundredweight, "$2,650 a head".
 func _price(p: float) -> String:
-	if auction and CattleMarket.per_head(auction.lot.kind):
+	return price_text(p, auction.lot.kind if auction else CattleMarket.FEEDER)
+
+
+static func price_text(p: float, kind: String) -> String:
+	if CattleMarket.per_head(kind):
 		return "$%s a head" % Hud._fmt(int(round(p)))
 	return "$%.2f" % p
 

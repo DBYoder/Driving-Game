@@ -377,7 +377,30 @@ current one.
     for an order (a sale day, the daily sale) still uses the feedlot's set costs, so the
     daily sale's scores don't move.
   - **The farm lasts while the game runs:** it starts each time with 32 calves and $150,000.
-    The save is item 22. Until item 15 (selling) your cattle just keep growing.
+    The save is item 22.
+- **Item 15 sells your own** (`Farm.consign()`, `Lot.of_cattle()`; the farm has **Cattle to
+  sell**).
+  - **Each pen:** keep them, sell them as they are, or sell them sorted. Steers and heifers
+    always sell apart, and cows apart from calves. Sorted, each group splits again: the
+    lighter half (the bottoms) from the heavier (the tops).
+  - **What buyers make of a lot** is its cattle's average looks (a fleshy feeder still
+    docked), moved for how it's put together:
+    - an uneven lot is marked down, by how far its weights span past 12% of their average
+    - fewer than 5 feeders bring less
+    - a bigger lot brings a little more, up to 40 head
+    So a pen of mixed weights sells better sorted, and an even one as it is. The screen shows
+    the lots a pen would make, their weights, whether they're even, what they're worth and
+    your floor.
+  - **Your floor** is none, or 90%, 95% or 100% of what they're worth that week. If the bidding
+    stops under it, it's no sale. They come home and the barn charges $5 a head.
+  - **In the ring,** your lots come in among the others of their kind and go at the
+    auctioneer's pace. You can't bid on your own. The notebook shows what's in them, the
+    price that breaks even after the commission (2.5%) and the checkoff ($1 a head), and
+    your floor. Sold, they leave your pens and the money's in the bank, less the commission
+    and the checkoff.
+  - **Fixed along the way:** since item 9, the order buyer (Merle) and the backgrounder
+    (Jolene) had never been given their orders, so they never bid. Now they start each sale
+    with them.
 - **A new collection scene** boots into the hub. Each game is its own scene, entered from the
   hub and returning to it.
 - **Records and leaderboards are keyed by game.**
@@ -451,7 +474,7 @@ further down are rougher and will be re-planned once we get there.
 
 **The farm** (each item adds one system to a weekly turn)
 - [x] 14. Your pens and cattle, growth on a ration, and the weekly turn between sales
-- [ ] 15. Selling your own: sorting into lots, a floor, no-sale
+- [x] 15. Selling your own: sorting into lots, a floor, no-sale
 - [ ] 16. The weekly market report in the barn's layout, with the early consignments
 - [ ] 17. Grass and pastures
 - [ ] 18. Hay, and the 11 AM hay sale

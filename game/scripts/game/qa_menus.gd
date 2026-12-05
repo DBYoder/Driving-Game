@@ -5,7 +5,8 @@ extends Node
 ## The Kalona hub (in the Casey's, its camera turning to each line's thing; on a route without
 ## it, its car drives itself, on runs that don't count) → the sale barn → its
 ## ring (a bid) → the daily sale's card and its ring → your farm (a ration, a week's feeding,
-## its sale) → the records, by game → the driving
+## a pen to sell, sorted, with a floor; its sale, your lot through the ring) → the records,
+## by game → the driving
 ## game's title screen → Settings (High
 ## graphics) → Records → Practice from mile 4 (gas, horn, a deputy on your tail) → pause →
 ## Change car (the chase stays behind) → back to the title → Drive a real run from Kalona →
@@ -17,6 +18,7 @@ extends Node
 var main: Node
 var _steps: Array[Callable] = []
 var _date := ""  ## the farm's, before a week's feeding
+var _cash := 0.0  ## the farm's, before your lot sold
 var _wait := 0.0
 var _problems: Array[String] = []
 var _log: Array[String] = []
@@ -98,18 +100,55 @@ func _ready() -> void:
 			_expect(farm.pens[0].ration == "finisher", "▶ puts pen 1 on corn & distillers")
 			_press("menu_left")
 			_date = farm.date
-			_press("menu_down", 5)
+			_press("menu_down", 6)
 			_expect(main.menus.farm_menu.selected_id() == "week", "▼ to Feed to next Thursday")
 			_press("menu_accept"),
 		func():
 			var farm: Farm = main.menus.farm
 			_expect(farm.date != _date and farm.pens[0].last_gain > 1.0, "a week on: they gained %.1f lb a day" % farm.pens[0].last_gain)
-			_press("menu_up")
+			_press("menu_up", 2)
+			_expect(main.menus.farm_menu.selected_id() == "sell", "▲ ▲ to Cattle to sell")
+			_press("menu_accept"),
+		func():
+			var sell: Menu = main.menus.sell_menu
+			var farm: Farm = main.menus.farm
+			_expect(sell.visible and sell.selected_id() == "pen0", "the cattle to sell, on pen 1")
+			_press("menu_right", 2)
+			_expect(farm.pens[0].sell == "sorted", "▶ ▶: pen 1 to the sale, sorted")
+			_expect(_texts(sell).has("Pen 1 steers, tops"), "the lots it makes: the bottoms and the tops")
+			_press("menu_down", 4)
+			_press("menu_right")
+			_expect(farm.floor_share == 0.9, "▼ to your floor, ▶: 90% of what they're worth")
+			_press("menu_down")
+			_press("menu_accept"),
+		func():
+			_expect(main.menus.farm_menu.visible and main.menus.farm_menu.selected_id() == "sell"
+				and main.menus.farm.selling() == main.menus.farm.pens[0].cattle.size(), "Done: back to the farm, pen 1 to sell")
+			_press("menu_down")
 			_press("menu_accept"),
 		func():
 			var ring: SaleRingScreen = main.menus.barn
 			_expect(ring.visible and ring.farm == main.menus.farm and ring.sale.date == main.menus.farm.date,
 				"Go to the sale: this Thursday's, buying for your farm")
+			_expect(ring.sale.lots.filter(func(l: Lot): return l.mine()).size() == 2, "with your two lots in it")
+			for i in 40:
+				if ring.finished or ring.auction.lot.mine():
+					break
+				_press("menu_right")
+			_expect(ring.auction.lot.mine() and ring.live() and ring._bid.text == "YOURS" and ring._bid.disabled,
+				"→ to your own lot (%s): live, and no bidding on it" % ring.auction.lot.describe())
+			_hold(2.5),
+		func():
+			var ring: SaleRingScreen = main.menus.barn
+			_expect(ring.auction.time > 2.0 and ring._ticker.text != "", "the auctioneer's selling them (%s)" % ring.chant(ring.auction))
+			_cash = main.menus.farm.cash
+			var t := 0.0
+			while not ring.auction.over() and t < 300.0:  # (the rest of the lot, at his pace)
+				ring._process(0.05)
+				t += 0.05
+			var sold := ring.result.begins_with("Sold to ")
+			_expect((sold and main.menus.farm.cash > _cash) or (ring.result.begins_with("No sale") and main.menus.farm.cash < _cash),
+				ring.result)
 			_press("menu_back"),
 		func():
 			_expect(main.menus.farm_menu.visible, "Esc: back to the farm")

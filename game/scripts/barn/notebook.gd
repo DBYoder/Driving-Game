@@ -28,6 +28,11 @@ const CHECKOFF := 1.0  ## $ a head when they sell (the federal beef checkoff)
 const PROFIT := 40.0  ## $ a head you want out of it: your top bid leaves this
 
 
+## "2.5%"
+static func commission() -> String:
+	return ("%.1f" % (COMMISSION * 100.0)).trim_suffix(".0") + "%"
+
+
 ## The plan for a lot, judged at `quality` (Lot.guess(): what you can see). A Dictionary:
 ## ok (false: no plan, and why), days, sell_day (of the year), sell_weight, sell_price
 ## ($/cwt then), net (what one brings back, after the feed, losses and selling), break_even

@@ -15,7 +15,9 @@ extends Node3D
 ##                        (the hub's in the Casey's on Highway 22: the game starts on that route unless
 ##                        --route says otherwise, and goes to the garage's route for the driving game)
 ##   --menu=<id>          and open settings, records, hub (the Kalona games), barn (the sale ring), barn-daily
-##                        (the daily sale's card), farm (your farm's week), farm-sale (its sale) or pause
+##                        (the daily sale's card), farm (your farm's week), farm-sale (its sale), farm-sell
+##                        (pen 1 to the sale, sorted, at a floor), farm-selling (and in the ring, on its
+##                        first lot) or pause
 ##                        (screenshots)
 ##   --barn-skip          and in the sale ring, skip to the first lot on your order
 ##   --hub-line=<id>      and on the hub, open on that line (driving, barn, duster, records, settings, quit)
@@ -359,12 +361,19 @@ func _ready() -> void:
 		"barn-daily":
 			menus.close_all()
 			menus.open_barn_daily(menus.barn_menu)
-		"farm", "farm-sale":
+		"farm", "farm-sale", "farm-sell", "farm-selling":
 			open_title(true)  # (the hub's view behind it)
 			menus.close_all()
 			menus.open_farm()
-			if args.menu == "farm-sale":
+			if args.menu in ["farm-sell", "farm-selling"]:
+				menus.farm.pens[0].sell = "sorted"
+				menus.farm.floor_share = 0.95
+			if args.menu == "farm-sell":
+				menus._on_farm("sell")
+			elif args.menu != "farm":
 				menus._on_farm("sale")
+			while args.menu == "farm-selling" and not menus.barn.finished and not menus.barn.auction.lot.mine():
+				menus.barn.skip_ahead()
 		"pause":
 			toggle_pause()
 

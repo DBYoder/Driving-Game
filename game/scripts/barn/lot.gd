@@ -6,6 +6,13 @@ const BREEDS := ["Angus", "Simm-Angus", "black white-face", "Hereford", "Charola
 const SEX_WORDS := {"steer": ["steer", "steers"], "heifer": ["heifer", "heifers"], "bull": ["bull", "bulls"]}
 ## How they look from the seats, by quality: [up to, the words].
 const LOOKS := [[0.15, "plain: thin, a few rough ones"], [0.4, "fair"], [0.65, "good"], [0.88, "thick and even"], [1.0, "fancy"]]
+## What buyers make of a lot of yours (of_cattle()): an even lot brings more...
+const EVEN := 0.12  ## (weights spanning no more than this share of their average look even;)
+const UNEVEN := 1.0  ## ...past that, they put it this far down the week's range for each share more.
+const SMALL := 5  ## Fewer feeders than this in a lot brings less (the order buyers want numbers)...
+const SMALL_DOCK := 0.03  ## ...this far down the range for each head short...
+const BIG := 40  ## ...and a lot of more than 10 brings more, up to this many head...
+const BIG_BONUS := 0.04  ## ...this far up the range.
 
 var number := 1  ## the lot number
 var kind := CattleMarket.FEEDER
@@ -15,6 +22,11 @@ var holstein := false
 var head := 1
 var weight := 550.0  ## the average, lb
 var quality := 0.5  ## where they fall in the week's range (CattleMarket), which the buyers can only judge by eye
+var cattle: Array = []  ## yours (Bovine), if you're selling them
+var from := ""  ## (yours) the pen they're out of: "Pen 1"...
+var cut := ""  ## ...and, sorted, which half: "tops" (the heavier), "bottoms"
+var floor := 0.0  ## (yours) no sale under this, $/cwt (or a head); 0: none
+var spread := 0.0  ## (yours) their weights' span, as a share of the average
 
 
 ## A lot like the ones that come through on a Thursday.
@@ -56,6 +68,57 @@ static func of_kind(kind_: String, rng: RandomNumberGenerator, number := 1) -> L
 	return lot
 
 
+## A lot of your own `cattle_` (all of one kind, and steers or heifers: Farm.sort_out()),
+## as buyers will see it: their average weight, and their looks (Bovine.looks()) up or down
+## for how even a lot it is and how many there are.
+static func of_cattle(cattle_: Array, number_ := 1) -> Lot:
+	var lot := Lot.new()
+	var first: Bovine = cattle_[0]
+	lot.number = number_
+	lot.cattle = cattle_
+	lot.kind = first.kind
+	lot.sex = first.sex
+	lot.holstein = first.holstein
+	lot.head = cattle_.size()
+	var breeds := {}
+	var total := 0.0
+	var looks_ := 0.0
+	var low := INF
+	var high := 0.0
+	for a: Bovine in cattle_:
+		breeds[a.breed] = true
+		total += a.weight
+		looks_ += a.looks()
+		low = minf(low, a.weight)
+		high = maxf(high, a.weight)
+	lot.breed = first.breed if breeds.size() == 1 else "mixed"
+	lot.weight = total / lot.head
+	lot.spread = (high - low) / lot.weight
+	var q := looks_ / lot.head - UNEVEN * maxf(lot.spread - EVEN, 0.0)
+	if lot.kind == CattleMarket.FEEDER:
+		q += BIG_BONUS * clampf((lot.head - 10.0) / (BIG - 10.0), 0.0, 1.0) - SMALL_DOCK * maxi(SMALL - lot.head, 0)
+	lot.quality = clampf(q, 0.0, 1.0)
+	return lot
+
+
+## Yours: you're selling them.
+func mine() -> bool:
+	return not cattle.is_empty()
+
+
+## Whether buyers see an uneven lot (one of yours: the weights all over).
+func uneven() -> bool:
+	return spread > EVEN
+
+
+## What they're into you for, the lot (yours: paid, and fed since).
+func into() -> float:
+	var total := 0.0
+	for a: Bovine in cattle:
+		total += a.paid + a.fed
+	return total
+
+
 ## "12 Angus steers, 560#" / "1 Hereford cow, 1,340#" / "3 bred cows, 1,210#"
 func describe() -> String:
 	var what := ""
@@ -75,10 +138,12 @@ func describe() -> String:
 
 ## How they look from the seats: what you've got to judge them by.
 func looks() -> String:
+	var words: String = LOOKS[-1][1]
 	for band: Array in LOOKS:
 		if quality < band[0]:
-			return band[1]
-	return LOOKS[-1][1]
+			words = band[1]
+			break
+	return words.replace(" and even", "") + ", but uneven in weight" if uneven() else words
 
 
 ## What you'd guess their quality is from how they look: the middle of what looks like that.

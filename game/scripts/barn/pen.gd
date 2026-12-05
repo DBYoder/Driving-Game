@@ -9,10 +9,19 @@ var ration := "grower"
 var cattle: Array[Bovine] = []
 var last_gain := 0.0  ## lb a head a day, the week just fed
 var last_cost := 0.0  ## $ the week just fed, the whole pen
+var sell := ""  ## to the next sale (Farm.SELL): "" (kept home), "one" (as they are), "sorted"
 
 
 func room() -> int:
 	return ROOM - cattle.size()
+
+
+## Their lightest and heaviest, lb.
+func weights() -> Vector2:
+	var span := Vector2(INF, 0.0)
+	for a: Bovine in cattle:
+		span = Vector2(minf(span.x, a.weight), maxf(span.y, a.weight))
+	return span if not cattle.is_empty() else Vector2.ZERO
 
 
 func weight() -> float:
