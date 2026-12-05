@@ -338,7 +338,7 @@ static func size_up(sale_: SaleDay, i: int, market_: CattleMarket, sale_seed: in
 	var lot := sale_.lots[i]
 	var dice := RandomNumberGenerator.new()
 	dice.seed = lot_seed(sale_seed, i)
-	var worth := market_.price(lot.kind, sale_.day, lot.quality, lot.weight, lot.sex, lot.holstein)
+	var worth := market_.price(lot.kind, sale_.day, lot.quality, lot.weight, lot.sex, lot.holstein) * lot.care_price()
 	crowd_.number = 100 + dice.randi() % 300
 	crowd_.limit = worth * dice.randf_range(0.85, 0.97)
 	var auction_seed := dice.randi()
@@ -656,7 +656,7 @@ func _refresh() -> void:
 		_seats.text = ""
 		return
 	_lot.text = "Lot %d:  %s" % [lot.number, lot.describe()]
-	_looks.text = "They look %s." % lot.looks()
+	_looks.text = "They look %s.%s" % [lot.looks(), "  " + lot.care().substr(0, 1).to_upper() + lot.care().substr(1) + "." if lot.care() != "" else ""]
 	_board.text = "HEAD %d     AVG %s#\n%s" % [lot.head, Hud._fmt(int(lot.weight)),
 		_price(auction.bid) if auction.high else "—"]
 	_chant.text = chant(auction)

@@ -99,14 +99,23 @@ static func _fed(lot: Lot, ration: String, day: float, gains: Array, cow: bool) 
 
 
 ## Putting `gain` lb on them in `days`, `feed` $ a head, and selling them at `sell_quality`
-## as `sell_sex`.
+## as `sell_sex`. A feeder's death loss and vet bill go with how risky they are (Health:
+## their shots, weaning, weight and how many farms they're off), less for the shots you give
+## them as they come home (and what that costs); sold again, they've been weaned and had
+## their shots, and bring more for it.
 static func _priced(lot: Lot, market: CattleMarket, day: float, gain: float, days: float, feed: float,
 		sell_quality: float, sell_sex: String) -> Dictionary:
 	var sell_day := fposmod(day + days - 1.0, 365.0) + 1.0
 	var sell_weight := lot.weight + gain
 	var sell_price := market.price(lot.kind, sell_day, sell_quality, sell_weight, sell_sex, lot.holstein)
+	var death: float = DEATH_LOSS[lot.kind]
+	if lot.kind == CattleMarket.FEEDER:
+		var health := Health.expected(lot.sick_risk() * Health.PROCESSED[clampi(lot.vacc, 0, 2)])
+		death = health.x
+		feed += health.y + Health.PROCESS
+		sell_price *= Health.price(lot.kind, mini(lot.vacc + 1, 2), true, lot.sources, sell_weight)
 	var gross := sell_price * sell_weight / 100.0
-	var net: float = gross * (1.0 - DEATH_LOSS[lot.kind]) * (1.0 - COMMISSION) - CHECKOFF - feed
+	var net: float = gross * (1.0 - death) * (1.0 - COMMISSION) - CHECKOFF - feed
 	var carry := lot.weight / 100.0 * (1.0 + INTEREST * days / 365.0)  # what each $/cwt you pay costs by then
 	return {"ok": true, "days": int(round(days)), "sell_day": sell_day, "sell_weight": sell_weight, "sell_price": sell_price,
 		"net": net, "carry": carry, "break_even": net / carry, "top": (net - PROFIT) / carry}

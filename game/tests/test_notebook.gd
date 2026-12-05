@@ -32,8 +32,9 @@ func test_a_fair_plan() -> void:
 	# room, the heavy ones (where the price slide flattens out the gain's worth) a little less.
 	var edges := []
 	for w: float in [400.0, 550.0, 700.0]:
-		var p := Notebook.plan(_lot(CattleMarket.FEEDER, w), market, 337, 0.5)
-		var today := market.price(CattleMarket.FEEDER, 337, 0.5, w)
+		var lot := _lot(CattleMarket.FEEDER, w)
+		var p := Notebook.plan(lot, market, 337, 0.5)
+		var today := market.price(CattleMarket.FEEDER, 337, 0.5, w) * lot.care_price()  # (it's had its shots, weaned)
 		check(p.break_even > today * 0.95 and p.break_even < today * 1.12,
 			"%d# steers: break-even $%.2f, about what they're bringing ($%.2f)" % [w, p.break_even, today])
 		edges.append(p.break_even / today)

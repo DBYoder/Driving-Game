@@ -101,7 +101,7 @@ func appraise(lot: Lot, market: CattleMarket, day: float, rng: RandomNumberGener
 		return
 	var seen := clampf(lot.quality + rng.randfn(0.0, eye), 0.0, 1.0)
 	var keen := 1.0 + minf(lots_waited * 0.004, 0.04) if wanted > 0 else 1.0
-	limit = market.price(lot.kind, day, seen, lot.weight, lot.sex, lot.holstein) * (1.0 - margin) * keen
+	limit = market.price(lot.kind, day, seen, lot.weight, lot.sex, lot.holstein) * lot.care_price() * (1.0 - margin) * keen
 	if wanted > 0:
 		lots_waited += 1
 

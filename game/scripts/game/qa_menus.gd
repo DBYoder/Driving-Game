@@ -97,14 +97,21 @@ func _ready() -> void:
 		func():
 			var farm: Farm = main.menus.farm
 			_expect(main.menus.farm_menu.visible and farm != null and farm.head() == Farm.START[0], "your farm, with a pen of calves")
-			_expect(main.menus.farm_menu.selected_id() == "rations", "on Rations")
+			_expect(main.menus.farm_menu.selected_id() == "rations", "on Feed and care")
 			_press("menu_accept"),
 		func():
 			var farm: Farm = main.menus.farm
-			_expect(main.menus.rations_menu.visible and main.menus.rations_menu.selected_id() == "pen0", "the rations, on pen 1")
+			_expect(main.menus.rations_menu.visible and main.menus.rations_menu.selected_id() == "pen0", "feed and care, on pen 1")
 			_press("menu_right")
 			_expect(farm.pens[0].ration == "finisher", "▶ puts pen 1 on corn & distillers")
 			_press("menu_left")
+			for i in Farm.PENS:
+				_press("menu_down")
+			_expect(main.menus.rations_menu.selected_id() == "care" and farm.process, "▼ to the shots: given as they come home")
+			_press("menu_right")
+			_expect(not farm.process and main.menus.rations_menu.items[Farm.PENS].value == "Nothing", "▶: none")
+			_press("menu_left")
+			_expect(farm.process, "◀: back on")
 			_press("menu_back"),
 		func():
 			_expect(main.menus.farm_menu.visible and main.menus.farm_menu.selected_id() == "rations", "Esc: back to the farm")

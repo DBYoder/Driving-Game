@@ -156,22 +156,26 @@ func setup(path: String) -> void:
 	farm_menu = _menu("YOUR FARM", "", "center", 34, 6)
 	farm_menu.set_row_size(22)
 	farm_menu.set_row_size(20)
-	for b: Array in [["rations", "Rations"], ["move", "Move cattle"], ["hay", "Hay"], ["sell", "Cattle to sell"],
+	for b: Array in [["rations", "Feed and care"], ["move", "Move cattle"], ["hay", "Hay"], ["sell", "Cattle to sell"],
 			["sale", "Go to the sale"], ["week", "Feed to next Thursday"], ["back", "Back"]]:
 		farm_menu.add_button(b[0], b[1])
 	farm_menu.set_footer("▲ ▼ choose     Enter / A: OK     Esc / B: back")
 	farm_menu.chosen.connect(_on_farm)
 	farm_menu.closed.connect(func(): _on_farm("back"))
 
-	rations_menu = _menu("RATIONS", "", "center", 34, 6)
+	rations_menu = _menu("FEED AND CARE", "", "center", 34, 6)
 	rations_menu.set_row_size(22)
 	for i in Farm.PENS:
 		rations_menu.add_option("pen%d" % i, "Pen %d" % (i + 1), "")
+	rations_menu.add_option("care", "What you buy, as it comes home", "")
 	rations_menu.add_button("done", "Done")
-	rations_menu.set_footer("▲ ▼ choose     ◀ ▶ a pen's ration     Enter / A: OK     Esc / B: back")
+	rations_menu.set_footer("▲ ▼ choose     ◀ ▶ a pen's ration (or the shots)     Enter / A: OK     Esc / B: back")
 	rations_menu.adjusted.connect(func(id: String, step: int):
-		var pen := farm.pens[int(id.substr(3))]
-		pen.ration = Growth.next(pen.ration, step)
+		if id == "care":
+			farm.process = not farm.process
+		else:
+			var pen := farm.pens[int(id.substr(3))]
+			pen.ration = Growth.next(pen.ration, step)
 		_refresh_rations())
 	rations_menu.chosen.connect(func(_id): _back_to_farm(rations_menu, "rations"))
 	rations_menu.closed.connect(func(): _back_to_farm(rations_menu, "rations"))
@@ -438,6 +442,7 @@ func _refresh_rations() -> void:
 		var pen := farm.pens[i]
 		rations_menu.set_text("pen%d" % i, "%s (%s)" % [pen.name, pen.describe()])
 		rations_menu.set_value("pen%d" % i, Growth.RATIONS[pen.ration].name)
+	rations_menu.set_value("care", "Shots and wormer, $%d a head" % roundi(Health.PROCESS) if farm.process else "Nothing")
 	rations_menu.set_body(rations_card(farm))
 
 
@@ -664,7 +669,10 @@ static func rations_card(farm_: Farm) -> Control:
 		box.add_child(center)
 	var notes := "Grass hay holds them, and takes flesh off. Hay & corn grows a calf without fleshing it: for feeders going " \
 		+ "back through the ring. Corn & distillers puts on the most, and flesh with it: for finishing (feeder buyers dock a " \
-		+ "fleshy calf). A lb a day a head as they are now, on average hay bought in; on grass, the move screen."
+		+ "fleshy calf). A lb a day a head as they are now, on average hay bought in; on grass, the move screen.\n\n" \
+		+ "Shots as they come home take some of the shipping fever off (the more, the less they'd had), and they'll bring " \
+		+ "more as feeders: buyers pay for \"double vacc, weaned\"." \
+		+ (" You've lost %d head." % farm_.died if farm_.died > 0 else "")
 	var label := CarSelect._label(notes, 15, Menu.DIM)
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.custom_minimum_size.x = 720

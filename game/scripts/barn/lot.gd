@@ -28,6 +28,11 @@ var cut := ""  ## ...and, sorted, which half: "tops" (the heavier), "bottoms"
 var floor := 0.0  ## (yours) no sale under this, $/cwt (or a head); 0: none
 var spread := 0.0  ## (yours) their weights' span, as a share of the average
 var hay: Hay  ## a hay lot's (kind CattleMarket.HAY, `head` its bales): what hay it is
+## How they've been looked after (item 19: a feeder lot's; Health): what the sale bill says.
+var vacc := 1  ## their shots: 0 none, 1 vaccinated, 2 double vacc (boostered)
+var weaned := true  ## weaned a while (45 days or more), not fresh off the cow
+var sources := 1  ## farms they were put together from
+const FALL_RUN := Vector2i(274, 334)  ## October and November: the calves come off the cows
 
 
 ## A lot like the ones that come through on a Thursday.
@@ -99,7 +104,44 @@ static func of_cattle(cattle_: Array, number_ := 1) -> Lot:
 	if lot.kind == CattleMarket.FEEDER:
 		q += BIG_BONUS * clampf((lot.head - 10.0) / (BIG - 10.0), 0.0, 1.0) - SMALL_DOCK * maxi(SMALL - lot.head, 0)
 	lot.quality = clampf(q, 0.0, 1.0)
+	var origins := {}
+	lot.vacc = 2
+	for a: Bovine in cattle_:
+		lot.vacc = mini(lot.vacc, a.vacc)
+		lot.weaned = lot.weaned and (a.weaned or a.days >= Health.WEANED_HOME)
+		origins[a.origin] = true
+	lot.sources = origins.size()
 	return lot
+
+
+## How a feeder lot that's come to the sale on `day` (of the year) has been looked after:
+## about half vaccinated, a third double vacc; most weaned (a few fresh off the cow, more of
+## them in the fall run: FALL_RUN); most off one farm.
+static func look_after(lot: Lot, rng: RandomNumberGenerator, day := 0) -> void:
+	var roll := rng.randf()
+	lot.vacc = 0 if roll < 0.2 else (1 if roll < 0.65 else 2)
+	lot.weaned = rng.randf() > (0.4 if day >= FALL_RUN.x and day <= FALL_RUN.y else 0.2)
+	lot.sources = 1 if rng.randf() < 0.7 else 2 + rng.randi() % 3
+
+
+## "double vacc, weaned, one farm" / "no shots, fresh weaned, put together from 3 farms" (a
+## feeder lot's; others: "").
+func care() -> String:
+	if kind != CattleMarket.FEEDER:
+		return ""
+	return "%s, %s, %s" % [Health.SHOTS[vacc], "weaned" if weaned else "fresh weaned",
+		"one farm" if sources <= 1 else "put together from %d farms" % sources]
+
+
+## The chance one of them comes down with shipping fever in their first weeks on your farm
+## (Health.risk()).
+func sick_risk() -> float:
+	return Health.risk(kind, weight, vacc, weaned, sources)
+
+
+## What how they've been looked after's worth to buyers: a share of the week's price.
+func care_price() -> float:
+	return Health.price(kind, vacc, weaned, sources, weight)
 
 
 ## Yours: you're selling them.

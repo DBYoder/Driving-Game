@@ -469,6 +469,32 @@ current one.
     notes.
   - **Still to come:** selling your own hay at the sale, and a short hay year pushing
     feeder prices down (with the weather, item 20).
+- **Item 19 is health** (`Health`; **Feed and care** on the farm's screen, which was
+  Rations).
+  - **The sale bill says how each feeder lot's been looked after:** its shots (no shots,
+    vaccinated or double vacc), whether it's weaned or fresh off the cow (more of those in the
+    October and November run), and how many farms it was put together from. The ring shows
+    it under how they look ("Double vacc, weaned, one farm.").
+  - **Buyers pay for it, on calves:** about 1% a round of shots and 1% for weaned, 1.5% off
+    for fresh weaned and 0.5% for each farm more, against the average lot. It fades out by
+    800 lb, where they've all had their shots.
+  - **Shipping fever** comes in their first 4 weeks home: 5% of the clean ones, over half of
+    the worst (no shots, fresh weaned, light, off four farms). Each sick one's pulled and
+    treated ($40) and is off its gain 10 days; 7% of them die anyway and 12% never get over
+    it: poor doers that gain three-quarters as well and look it. The odd one dies of
+    something else.
+  - **Shots as they come home** ($12 a head, on unless you turn it off) take some of the risk
+    off (the more, the less they'd had) and add a round, so they sell as better calves.
+    Cattle 30 days on your farm count as weaned.
+  - **The seasons' own:** pinkeye on summer grass and foot rot in the spring mud of the pens,
+    treated a few dollars a head.
+  - **The notebook** reckons in the death loss and the vet by how risky a lot is, the shots,
+    and what they'll bring sold again. Bought at what they bring, the cheap, risky calves
+    leave a little more room than the clean ones: that's what the risk is worth.
+  - **The week's notes** say when shipping fever's in a pen, how many were treated, died or
+    turned poor doers, and when pinkeye or foot rot comes through.
+  - **Still to come:** the weather (item 20) making it worse in the cold and wet, and pulling
+    poor doers out to sell on their own.
 - **A new collection scene** boots into the hub. Each game is its own scene, entered from the
   hub and returning to it.
 - **Records and leaderboards are keyed by game.**
@@ -546,7 +572,7 @@ further down are rougher and will be re-planned once we get there.
 - [x] 16. The weekly market report in the barn's layout, with the early consignments
 - [x] 17. Grass and pastures
 - [x] 18. Hay, and the 11 AM hay sale
-- [ ] 19. Health
+- [x] 19. Health
 - [ ] 20. Weather and the seasons
 - [ ] 21. Money: the loan, the banker, the fees
 - [ ] 22. The career save

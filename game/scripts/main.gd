@@ -367,7 +367,7 @@ func _ready() -> void:
 			open_title(true)
 			menus.close_all()
 			menus.open_report()
-		"farm", "farm-rations", "farm-move", "farm-hay", "farm-haysale", "farm-sale", "farm-sell", "farm-selling":
+		"farm", "farm-rations", "farm-move", "farm-hay", "farm-haysale", "farm-sale", "farm-feeders", "farm-sell", "farm-selling":
 			open_title(true)  # (the hub's view behind it)
 			menus.close_all()
 			menus.open_farm()
@@ -379,9 +379,11 @@ func _ready() -> void:
 			elif args.menu == "farm-haysale":
 				menus._on_farm("hay")
 				menus._on_hay("sale")
-			elif args.menu in ["farm-sale", "farm-selling"]:
+			elif args.menu in ["farm-sale", "farm-feeders", "farm-selling"]:
 				menus._on_farm("sale")
 			while args.menu == "farm-selling" and not menus.barn.finished and not menus.barn.auction.lot.mine():
+				menus.barn.skip_ahead()
+			while args.menu == "farm-feeders" and not menus.barn.finished and menus.barn.auction.lot.kind != CattleMarket.FEEDER:
 				menus.barn.skip_ahead()
 		"pause":
 			toggle_pause()

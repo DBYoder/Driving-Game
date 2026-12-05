@@ -74,7 +74,7 @@ func test_buying_into_the_pens() -> void:
 	var paid := 0.0
 	for a: Bovine in farm.pens[1].cattle:
 		paid += a.paid
-	check_near(farm.cash, cash - paid, 0.01, "paid for")
+	check_near(farm.cash, cash - paid - Health.PROCESS * 20, 0.01, "paid for, and processed as they came home")
 	check(paid > 20 * 4.5 * 380.0 * 0.9 and paid < 20 * 4.5 * 380.0 * 1.1, "about 20 × 450# × $380 (%.0f)" % paid)
 	check(farm.buy(_lot(Pen.ROOM, 500.0), 350.0) == Pen.ROOM and farm.pens[2].cattle.size() == Pen.ROOM, "a pen's worth, into the next empty one")
 	check(farm.buy(_lot(Pen.ROOM, 500.0), 350.0) == Pen.ROOM, "and another")
@@ -106,11 +106,11 @@ func test_a_week() -> void:
 	var on_grower := pen.last_gain
 	pen.ration = "hay"
 	farm.week()
-	check(pen.last_gain < on_grower * 0.5 and farm.notes[0].contains("barely gaining"), "on hay, they barely gain: %s" % farm.notes[0])
+	check(pen.last_gain < on_grower * 0.5 and farm.notes.any(func(n: String): return n.contains("barely gaining")), "on hay, they barely gain: %s" % [farm.notes])
 	pen.ration = "finisher"
 	for i in 8:
 		farm.week()
-	check(pen.flesh() > Growth.FLESHY and farm.notes[0].contains("fleshy"), "on corn & distillers, they get fleshy: %s" % farm.notes[0])
+	check(pen.flesh() > Growth.FLESHY and farm.notes.any(func(n: String): return n.contains("fleshy")), "on corn & distillers, they get fleshy: %s" % [farm.notes])
 	check(farm.date == "2027-02-18" and farm.day == 49, "into the new year")
 	check(farm.worth(market) > 0.0 and farm.into() > 0.0, "worth %.0f today, %.0f in them" % [farm.worth(market), farm.into()])
 
@@ -187,9 +187,9 @@ func test_the_farm_screen() -> void:
 	menus.farm_menu.open(Menus._line(menus.farm_menu, "rations"))
 	menus.farm_menu.accept()
 	var rations := menus.rations_menu
-	check(rations.visible and not menus.farm_menu.visible, "Rations")
+	check(rations.visible and not menus.farm_menu.visible, "Feed and care")
 	check(rations.items[0].text == "Pen 1 (32 Angus steers)" and rations.items[0].value == "Hay & corn", "pen 1, on hay & corn")
-	check(rations.items.size() == Farm.PENS + 1, "the pens (not the pastures: they're on grass)")
+	check(rations.items.size() == Farm.PENS + 2, "the pens (not the pastures: they're on grass), and the shots")
 	var texts := QaMenus._texts(rations)
 	check(texts.has("Grass hay") and texts.any(func(t: String): return t.contains(" a lb")), "what each ration'd do for them")
 	rations.open(0)

@@ -15,6 +15,12 @@ var setback := 0  ## days left on half their gain (a bull calf, just cut)
 var paid := 0.0  ## $ at the sale
 var fed := 0.0  ## $ of feed and yardage since
 var days := 0  ## on feed
+## Their health (item 19: Health).
+var vacc := 1  ## their shots: 0 none, 1 vaccinated, 2 double vacc
+var weaned := true  ## weaned a while when they came
+var origin := 0  ## the farm they came off (a lot put together from several: one of theirs)
+var sick_risk := 0.0  ## the chance of shipping fever in their first weeks home (0: past it)
+var poor := false  ## a poor doer: never got over being sick
 
 
 ## One of `lot`'s, bought at `price` ($/cwt, or a head): about the lot's weight, with a
@@ -29,6 +35,10 @@ static func from_lot(lot: Lot, price: float, rng: RandomNumberGenerator) -> Bovi
 	a.quality = lot.quality
 	a.potential = clampf(rng.randfn(0.95 + 0.1 * lot.quality, 0.08), 0.75, 1.25)
 	a.paid = price if CattleMarket.per_head(lot.kind) else price * a.weight / 100.0
+	a.vacc = lot.vacc
+	a.weaned = lot.weaned
+	a.origin = lot.get_instance_id() * 8 + rng.randi() % clampi(lot.sources, 1, 8)
+	a.sick_risk = lot.sick_risk()
 	if a.kind == CattleMarket.FEEDER and a.sex == "bull":  # (cut on the way home: a steer, set back a while)
 		a.sex = "steer"
 		a.setback = Growth.CUT

@@ -55,7 +55,7 @@ func test_they_pay_about_what_its_worth() -> void:
 			r.lots_waited = 0  # (no keenness from a waiting order)
 			r.appraise(lot, market, 337, rng)
 			if r.limit > 0.0:
-				share += r.limit / market.price(lot.kind, 337, lot.quality, lot.weight, lot.sex)
+				share += r.limit / (market.price(lot.kind, 337, lot.quality, lot.weight, lot.sex) * lot.care_price())
 				n += 1
 		share /= maxi(n, 1)
 		check(n > 0 and share > 0.93 and share < 1.02, "%s goes to about what they're worth (%.3f)" % [r.name, share])

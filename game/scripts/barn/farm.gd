@@ -16,7 +16,11 @@ extends RefCounted
 ## and what it's worth to them goes with what hay it is; out of it, it's bought in at the
 ## week's price, delivered. You make it off your hay ground (HayField), cutting when you
 ## choose, against the week's forecast; or buy it at Thursday's 11 AM hay sale (HaySale).
-## Health, the weather, the loan and the save come item by item (§8).
+##
+## Health (item 19): what you buy can come down with shipping fever in its first weeks home,
+## the more so for the cheap, risky calves (Health); you can process them (vaccinate and
+## deworm) as they come home. The sick are treated, some die and some turn poor doers; the
+## seasons bring pinkeye and foot rot. The weather, the loan and the save come item by item (§8).
 
 const PENS := 4  ## drylot pens (`pens` has these first, then the pastures)
 const PASTURES := [["North pasture", 40.0], ["Creek pasture", 40.0]]  ## [name, acres], rented
@@ -46,6 +50,8 @@ var hay_field := HayField.new()
 var rain_chance := 0.2  ## this week's forecast: the chance rain catches hay that's down
 var hay_to_sale := true  ## this Thursday's hay sale's still to go to
 var last_bought_in := 0.0  ## bales of hay bought in, the week just fed
+var process := true  ## vaccinate and deworm what you buy, as it comes home (Health.PROCESS a head)
+var died := 0  ## head you've lost
 var seed_value := 0
 var rng := RandomNumberGenerator.new()
 
@@ -71,7 +77,8 @@ static func start(when: String, market: CattleMarket, seed_ := 1) -> Farm:
 	lot.sex = START[2]
 	lot.breed = START[3]
 	lot.quality = 0.55
-	var price := market.price(CattleMarket.FEEDER, farm.day - 7, lot.quality, lot.weight, lot.sex)
+	lot.vacc = 1
+	var price := market.price(CattleMarket.FEEDER, farm.day - 7, lot.quality, lot.weight, lot.sex) * lot.care_price()
 	farm.buy(lot, snappedf(price, 0.25))
 	farm.hay.append(Hay.of(START_HAY[1], START_HAY[0], START_HAY[2], START_HAY[3]))
 	farm.hay[0].made = true
@@ -143,6 +150,11 @@ func buy(lot: Lot, price: float) -> int:
 			var a := Bovine.from_lot(lot, price, rng)
 			pen.cattle.append(a)
 			cash -= a.paid
+			if process:
+				a.fed += Health.PROCESS
+				cash -= Health.PROCESS
+				a.sick_risk *= Health.PROCESSED[clampi(a.vacc, 0, 2)]
+				a.vacc = mini(a.vacc + 1, 2)
 			left -= 1
 	return lot.head
 
@@ -354,6 +366,10 @@ func week() -> void:
 	last_bought_in = 0.0
 	var had := bales()
 	for pen: Pen in pens:
+		var health := Health.week(pen, day, rng)
+		bill += health.vet
+		died += health.died
+		notes.append_array(health_news(pen, health))
 		bill += _feed(pen, day)
 		if pen is Pasture:
 			var p := pen as Pasture
@@ -400,6 +416,23 @@ func week() -> void:
 			" A cold week (%d°F on average): upkeep's up." % roundi(cold) if cold < Growth.COLD else ""])
 	if cash < 0.0:
 		notes.push_front("You're overdrawn.")
+
+
+## What the week's `health` (Health.week()) in `pen` comes to, as news.
+static func health_news(pen: Pen, health: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	if health.sick > 0:
+		var line := "Shipping fever in %s: %d pulled and treated (%s)." % [pen.name, health.sick, SaleRingScreen._money(health.sick * Health.VET)]
+		if health.died > 0:
+			line += " %s died." % ("One" if health.died == 1 else str(health.died))
+		if health.poor > 0:
+			line += " %s never got over it: %s." % ["One" if health.poor == 1 else str(health.poor), "a poor doer" if health.poor == 1 else "poor doers"]
+		out.append(line)
+	elif health.died > 0:
+		out.append("%s died in %s." % ["One" if health.died == 1 else "%d head" % health.died, pen.name])
+	for ail: String in health.ailments:
+		out.append("%s in %s: %d treated." % [ail.substr(0, 1).to_upper() + ail.substr(1), pen.name, health.ailments[ail]])
+	return out
 
 
 ## A week of `pen` on its ration from `from_day` (a pasture: grazed): its gain and cost

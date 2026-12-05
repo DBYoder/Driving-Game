@@ -55,6 +55,13 @@ static func make(when: String, market: CattleMarket, seed_value: int) -> SaleDay
 		sale.lots[j] = swap
 	for i in sale.lots.size():
 		sale.lots[i].number = i + 1
+	# How the feeders have been looked after (item 19), off a roll of its own (so the lots are
+	# what they were before it came in).
+	var care := RandomNumberGenerator.new()
+	care.seed = seed_value + 19
+	for lot: Lot in sale.lots:
+		if lot.kind == CattleMarket.FEEDER:
+			Lot.look_after(lot, care, sale.day)
 	return sale
 
 
