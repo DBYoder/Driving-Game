@@ -31,8 +31,11 @@ extends RefCounted
 ## Money (item 21): your own money and an operating loan from the bank (Bank), all in `cash`:
 ## under zero, you're on the loan, and paying interest on it. The sale's budget is what's left
 ## on the line; over it, the banker calls. The barn takes its commission, yardage and the
-## checkoff on what it sells for you, and the cattle are trucked there and home, hired. The
-## save's item 22.
+## checkoff on what it sells for you, and the cattle are trucked there and home, hired.
+##
+## The career (item 22): the farm's saved (FarmSave) and goes on as long as you like. What
+## you're worth passes milestones (GOALS), as news; if the bank's sold you out and you still owe
+## more than your line, the farm's over (`lost`).
 
 const PENS := 4  ## drylot pens (`pens` has these first, then the pastures)
 const PASTURES := [["North pasture", 40.0], ["Creek pasture", 40.0]]  ## [name, acres], rented
@@ -54,6 +57,7 @@ const BEDDING := 0.2  ## $ a head a day: extra straw in the pens, in a cold or m
 const BED_COLD := 20.0  ## ...colder than this (°F, the week's average)...
 const BED_WARMTH := 10.0  ## ...where it's as good as this many °F warmer to them...
 const MUD_DOCK := 0.15  ## ...and mud, which takes this much off their gain (half, bedded)
+const GOALS := [100000.0, 250000.0, 500000.0, 1000000.0, 2000000.0]  ## what you're worth: milestones
 
 var date := ""  ## this Thursday ("2026-12-10")
 var day := 344  ## of the year
@@ -74,6 +78,13 @@ var process := true  ## vaccinate and deworm what you buy, as it comes home (Hea
 var died := 0  ## head you've lost
 var bedding := true  ## extra straw in the pens when it's cold or muddy (BEDDING)
 var weather := FarmWeather.new()
+var started := ""  ## the Thursday the farm started
+var weeks := 0  ## fed since
+var best_worth := CASH  ## the most you've been worth
+var goal := 0  ## the next of GOALS
+var lost := false  ## the bank's taken it all: the farm's over
+var sale_lot := 0  ## how far this Thursday's sale's got (the ring's next lot, plus one; 0: not started)
+var hay_lot := 0  ## and the hay sale
 var seed_value := 0
 var rng := RandomNumberGenerator.new()
 
@@ -87,6 +98,7 @@ static func start(when: String, market: CattleMarket, seed_ := 1) -> Farm:
 	farm.rng.seed = seed_
 	farm.weather.seed_value = seed_
 	farm.set_date(when)
+	farm.started = when
 	for i in PENS:
 		var pen := Pen.new()
 		pen.name = "Pen %d" % (i + 1)
@@ -477,8 +489,11 @@ func week() -> void:
 	var interest := bank.charge(cash)
 	cash -= bill + interest
 	set_date(shift(date, 7))
+	weeks += 1
 	to_sale = true
 	hay_to_sale = true
+	sale_lot = 0
+	hay_lot = 0
 	rain_chance = forecast()
 	var hay_news: Array[String] = []  # (first: the pens' news can wait)
 	if last_bought_in > 0.01:
@@ -499,6 +514,12 @@ func week() -> void:
 			" (the straw, %s)" % SaleRingScreen._money(straw) if straw > 0.0 else "",
 			"; interest on the loan, %s" % SaleRingScreen._money(interest) if interest >= 0.5 else ""])
 	var bank_notes := bank_news()
+	var worth := net_worth()
+	best_worth = maxf(best_worth, worth)
+	while goal < GOALS.size() and worth >= GOALS[goal]:
+		goal += 1
+		bank_notes.append("You're worth %s now: past %s.%s" % [SaleRingScreen._money(worth), SaleRingScreen._money(GOALS[goal - 1]),
+			" Next, %s." % SaleRingScreen._money(GOALS[goal]) if goal < GOALS.size() else ""])
 	for i in bank_notes.size():
 		notes.insert(i, bank_notes[i])
 
@@ -515,7 +536,10 @@ func bank_news() -> Array[String]:
 		bank.over_weeks = 0
 		return out
 	bank.over_weeks = Bank.CALL_WEEKS if bank.line <= 0.0 else bank.over_weeks + 1
-	if bank.calling():
+	if bank.calling() and head() == 0:
+		lost = true
+		out.append("The bank's taken it all: nothing's left to sell, and you're still %s over your line. The farm's over: start a new one off the barn's menu." % SaleRingScreen._money(over))
+	elif bank.calling():
 		sell_out()
 		out.append("%s's sending everything you've got to Thursday's sale, no floor, to pay down the loan: you're %s over your line." % [
 			Bank.BANKER, SaleRingScreen._money(over)])

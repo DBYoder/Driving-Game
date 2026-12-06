@@ -303,6 +303,8 @@ func next_lot() -> void:
 	if auction and auction.over() and not _settled:
 		_settle()
 	index += 1
+	if farm:
+		farm.sale_lot = index + 1  # (the save: a sale left midway, read back, is over)
 	if index >= sale.lots.size():
 		_finish()
 		return

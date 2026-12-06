@@ -289,6 +289,8 @@ func _ready() -> void:
 	menus = Menus.new()
 	add_child(menus)
 	menus.setup("" if _testing else RunTracker.SAVE_PATH)
+	if shooting:
+		menus.farm_save = ""  # (pictures: a farm of their own, not the player's)
 	menus.drive.connect(open_garage)
 	menus.challenge.connect(start_challenge)
 	menus.resume.connect(resume)
@@ -616,7 +618,7 @@ func _enter_store() -> bool:
 		add_child(store)
 		store.setup(world.landmarks.caseys)
 		menus.hub.moved.connect(func(id: String): store.frame(id))
-	store.refresh(menus.records_path)
+	store.refresh(menus.records_path, "", menus.farm_save)
 	store.visible = true
 	store.frame(menus.hub.selected_id(), true)
 	store.camera.make_current()

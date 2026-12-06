@@ -184,7 +184,7 @@ func _ready() -> void:
 		func():
 			var farm: Farm = main.menus.farm
 			var north := farm.pastures()[0] as Pasture
-			_expect(farm.date != _date and north.last_grazed > 0.0 and farm.head() == Farm.START[0],
+			_expect(farm.date != _date and north.last_grazed > 0.0 and farm.head() + farm.died == Farm.START[0],  # (the odd one can die)
 				"a week on the north pasture's winter grass: %.1f lb a day, %s" % [north.last_gain, north.describe_grass(farm.day)])
 			_expect((_cash >= 0.0) == (farm.bank.last_interest == 0.0), "the week's interest on the loan: $%.2f" % farm.bank.last_interest)
 			_press("menu_up", 3)
@@ -205,7 +205,7 @@ func _ready() -> void:
 			_press("menu_accept"),
 		func():
 			_expect(main.menus.farm_menu.visible and main.menus.farm_menu.selected_id() == "sell"
-				and main.menus.farm.selling() == Farm.START[0], "Done: back to the farm, the north pasture's to sell")
+				and main.menus.farm.selling() == Farm.START[0] - main.menus.farm.died, "Done: back to the farm, the north pasture's to sell")
 			_press("menu_down", 2)
 			_press("menu_accept"),
 		func():

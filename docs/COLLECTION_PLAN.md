@@ -549,8 +549,32 @@ current one.
   - **The bank's screen** shows your money or the loan, the line and what's left on it, the
     cattle and hay at this week's prices, and what you're worth now and at the last review.
     It also shows the year's interest and the fees by kind.
-  - **Still to come:** spending on facilities (a shed against the cold, more pens), and the
-    save (item 22) keeping the bank.
+  - **Still to come:** spending on facilities (a shed against the cold, more pens).
+- **Item 22 is the career save** (`FarmSave`; **Start a new farm** on the barn's menu).
+  - **Your farm's saved** whenever the farm's screen shows, beside the records file. It's
+    read back the next time you open Your farm (or the market report), so the career
+    outlasts the game. Tests and screenshots don't touch it.
+  - **What's kept:**
+    - the farm's own data: each pen and pasture with every head in it, the hay in the barn,
+      the hay ground, the bank and the latest market report
+    - the random number generator's state, and the weather's seed (the weeks come off it)
+    - read back, a farm carries on exactly as it would have (a test runs both six weeks on)
+  - **It's binary** (Godot's own variant format): the numbers come back exactly, and it never
+    makes objects out of the file. A save from another version, or one it can't read, is
+    ignored, and you get a new farm.
+  - **A sale left midway isn't kept.** Read back, the sale went on without you; whatever you'd
+    bought or sold by then stays. (Otherwise the ring would start over and sell you the same
+    lots again.) The same goes for the hay sale.
+  - **Start a new farm** asks once ("Press again…") and then starts over; the old one's gone.
+  - **The milestones:** what you're worth passing $100,000, $250,000, $500,000, $1 million and
+    $2 million is news, once each. The farm keeps your best.
+  - **Losing the farm:** if the banker's sold everything and you're still over your line,
+    the farm's over. Only the bank's screen still works; start a new one off the barn's
+    menu.
+  - **The records screen** shows your farm under the sale barn's records: how many weeks since
+    it started, what it's worth and your best (or that it was lost to the bank).
+  - **The Casey's board** now has your farm's next sale bill when you've a farm saved, and the
+    daily sale's otherwise.
 - **A new collection scene** boots into the hub. Each game is its own scene, entered from the
   hub and returning to it.
 - **Records and leaderboards are keyed by game.**
@@ -631,7 +655,7 @@ further down are rougher and will be re-planned once we get there.
 - [x] 19. Health
 - [x] 20. Weather and the seasons
 - [x] 21. Money: the loan, the banker, the fees
-- [ ] 22. The career save
+- [x] 22. The career save
 - [ ] 23. The cattle cycle and market events
 - [ ] 24. Fat cattle, grading and BQA
 - [ ] 25. Cow-calf

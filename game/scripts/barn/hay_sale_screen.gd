@@ -100,6 +100,7 @@ func next_lot() -> void:
 	if finished:
 		return
 	index += 1
+	farm.hay_lot = index + 1  # (the save: a hay sale left midway, read back, is over)
 	if index >= sale.lots.size():
 		_finish()
 		return

@@ -4,9 +4,9 @@ extends Node3D
 ## (docs/COLLECTION_PLAN.md §3): the counter with the pizza kitchen behind it, the heated
 ## pizza case, the donut case, the register and the lottery case on it; the coffee and
 ## fountain bar down the west wall and the lit cooler doors down the east wall; low aisles
-## of snacks; the road-map rack by the door and the community board beside it, with this
-## Thursday's sale bill from the sale barn game, the crop duster's flyer and the top scores
-## pinned in its corner.
+## of snacks; the road-map rack by the door and the community board beside it, with the
+## sale bill from the sale barn game (your farm's next sale, or the daily sale's), the crop
+## duster's flyer and the top scores pinned in its corner.
 ##
 ## Its camera stands behind the counter, looking out the front windows at the pumps and E
 ## Ave. As the hub's menu moves between lines it turns to that line's thing (`frame`).
@@ -129,14 +129,18 @@ func _place() -> void:
 	camera.fov = _fov
 
 
-## The board's papers: this Thursday's sale bill (the sale barn's daily sale), the flyer and
-## the best runs and sale (`records_path`: the records file, "" for none).
-func refresh(records_path: String, day := "") -> void:
+## The board's papers: the sale bill (your farm's next sale, if you've a farm saved: FarmSave;
+## else this Thursday's daily sale), the flyer and the best runs and sale (`records_path`:
+## the records file, and `farm_path` your farm's, "" for none).
+func refresh(records_path: String, day := "", farm_path := "") -> void:
 	if day == "":
 		day = Challenge.today()
-	if day != _bill_day:
-		_bill_day = day
-		_bill.text = sale_bill(SaleRingScreen.daily_sale(day, CattleMarket.new()))
+	var farm := FarmSave.load_farm(farm_path, CattleMarket.new())
+	var next := (farm.date if farm.to_sale else Farm.shift(farm.date, 7)) if farm else day
+	var key := "farm %d %s" % [farm.seed_value, next] if farm else day
+	if key != _bill_day:
+		_bill_day = key
+		_bill.text = sale_bill(farm.sale_on(next, farm.market) if farm else SaleRingScreen.daily_sale(day, CattleMarket.new()))
 	_scores.text = top_scores(records_path)
 
 

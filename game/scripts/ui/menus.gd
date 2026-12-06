@@ -19,6 +19,7 @@ signal quit
 const VERSION := "v0.9.15"
 const SELL_ROWS := 5  ## lots the sell screen lists (the most that fit)
 const HAY_ROWS := 5  ## stacks the hay screen lists
+const BARN_SUBTITLE := "Thursdays from 9: fat cattle, bred cows, feeders, then market cows"
 const SETTINGS := [["preset", "Graphics"], ["render_scale", "Resolution"], ["scenery", "Scenery"],
 	["shadows", "Shadows"], ["fullscreen", "Display"], ["master_volume", "Volume"], ["effects_volume", "Car and effects"],
 	["radio_volume", "Radio"], ["rumble", "Controller rumble"], ["shake", "Camera shake"], ["ghost", "Ghost car"], ["touch_controls", "Touch controls"]]
@@ -40,19 +41,22 @@ var hay_sale: HaySaleScreen  ## Thursday's 11 AM hay sale
 var sell_menu: Menu  ## what your pens and pastures send to the sale, and your floor
 var report_menu: Menu  ## the weekly market report
 var bank_menu: Menu  ## your money, the loan and the year's fees
-var farm: Farm  ## your farm, while the game's running (the career save is item 22)
+var farm: Farm  ## your farm (saved as the farm's screen shows: FarmSave; read back the first time it's wanted)
 var market := CattleMarket.new()  ## (the farm's prices)
 var barn: SaleRingScreen  ## the sale barn's ring
 var barn_records: Label  ## the sale barn's, on the records screen
 var challenge_day := ""  ## the day the daily challenge is for ("" = today, UTC; the menu QA picks one)
 var sale_day := ""  ## the day the daily sale is for ("" = today, UTC)
 var records_path := ""  ## where the records are kept ("" in tests: none)
+var farm_save := ""  ## where your farm's kept (FarmSave; beside the records, "" in tests and pictures: none)
 var _back_to: Menu  ## where the settings and records go back to
 var _move := Vector2i(-1, -1)  ## the move screen's: from and to (farm.pens' indexes; -1: none)
+var _new_asked := false  ## Start a new farm's been pressed once: again, and it's done
 
 
 func setup(path: String) -> void:
 	records_path = path
+	farm_save = FarmSave.path_for(path)
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
 	var route := Routes.info()
@@ -122,12 +126,16 @@ func setup(path: String) -> void:
 			_close(daily))
 	daily.closed.connect(func(): _close(daily))
 
-	barn_menu = _menu("KALONA SALES BARN", "Thursdays from 9: fat cattle, bred cows, feeders, then market cows", "left", 56, 6)
+	barn_menu = _menu("KALONA SALES BARN", BARN_SUBTITLE, "left", 56, 6)
 	for b: Array in [["sale", "Sale day"], ["daily", "Daily sale"], ["farm", "Your farm"], ["report", "Market report"],
-			["hub", "Back to Kalona"]]:
+			["new", "Start a new farm"], ["hub", "Back to Kalona"]]:
 		barn_menu.add_button(b[0], b[1])
 	barn_menu.set_footer("▲ ▼ choose     Enter / A: OK     Esc / B: back")
 	barn_menu.chosen.connect(_on_barn)
+	barn_menu.moved.connect(func(_id):
+		if _new_asked:
+			_new_asked = false
+			barn_menu.set_subtitle(BARN_SUBTITLE))
 	barn_menu.closed.connect(func():
 		barn_menu.close()
 		hub.open(_line(hub, "barn")))
@@ -276,6 +284,17 @@ func _on_barn(id: String) -> void:
 		"report":
 			barn_menu.close()
 			open_report()
+		"new":
+			if not _new_asked and (farm or FarmSave.exists(_farm_path())):
+				_new_asked = true
+				barn_menu.set_subtitle("Press again to start a new farm: the one you have is gone for good.")
+				return
+			_new_asked = false
+			barn_menu.set_subtitle(BARN_SUBTITLE)
+			FarmSave.erase(_farm_path())
+			farm = null
+			barn_menu.close()
+			open_farm()
 		"hub":
 			barn_menu.close()
 			hub.open(_line(hub, "barn"))
@@ -288,9 +307,16 @@ func open_farm(at := 0) -> void:
 	farm_menu.open(at)
 
 
+## Your farm: the one you had (saved), or a new one starting this Thursday.
 func _start_farm() -> void:
 	if farm == null:
+		farm = FarmSave.load_farm(_farm_path(), market)
+	if farm == null:
 		farm = Farm.start(SaleDay.thursday_from(Challenge.today()), market, randi() % 1000000 + 1)
+
+
+func _farm_path() -> String:
+	return farm_save
 
 
 ## The latest market report, in your farm's part of the world (its sales, its weeks).
@@ -354,6 +380,9 @@ static func report_card(report: MarketReport) -> Control:
 ## Your farm: the rations, moving cattle, what goes to the sale, the sale (once a week), on to
 ## next Thursday, or back to the barn's menu.
 func _on_farm(id: String) -> void:
+	if farm.lost and not id in ["bank", "back"]:
+		farm_menu.set_subtitle("The bank's taken the farm: start a new one off the barn's menu.")
+		return
 	match id:
 		"rations":
 			farm_menu.close()
@@ -395,6 +424,7 @@ func _on_farm(id: String) -> void:
 
 
 func _refresh_farm() -> void:
+	FarmSave.save(farm, _farm_path())
 	farm_menu.set_subtitle("%s  ·  %s  ·  %d head, room for %d in the pens" % [Challenge.describe_date(farm.date),
 		farm.money_text(), farm.head(), farm.room()])
 	var selling := farm.selling()
@@ -1095,8 +1125,20 @@ func _refresh_settings() -> void:
 		settings.set_value(s[0], Settings.describe(s[0]))
 
 
+## For the records screen: "\nYour farm: 14 weeks since Thursday, December 10, worth $63,200
+## (your best, $71,000)" ("" without one).
+func _farm_record() -> String:
+	var yours := farm if farm else FarmSave.load_farm(_farm_path(), CattleMarket.new())
+	if yours == null:
+		return ""
+	if yours.lost:
+		return "\nYour farm: lost to the bank after %d %s" % [yours.weeks, "week" if yours.weeks == 1 else "weeks"]
+	return "\nYour farm: %d %s since %s, worth %s (your best, %s)" % [yours.weeks, "week" if yours.weeks == 1 else "weeks",
+		Challenge.describe_date(yours.started), SaleRingScreen._money(yours.net_worth()), SaleRingScreen._money(yours.best_worth)]
+
+
 ## The records, game by game: the driving game's best score and time for every car in
-## every condition, and the sale barn's best day.
+## every condition, and the sale barn's best day and your farm.
 func _records_body() -> VBoxContainer:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 8)
@@ -1107,7 +1149,7 @@ func _records_body() -> VBoxContainer:
 	gap.custom_minimum_size = Vector2(0, 10)
 	box.add_child(gap)
 	box.add_child(CarSelect._label("KALONA SALES BARN", 18, Menu.GOLD))
-	barn_records = CarSelect._label(BarnRecords.describe(records_path), 18, Color.WHITE)
+	barn_records = CarSelect._label(BarnRecords.describe(records_path) + _farm_record(), 18, Color.WHITE)
 	box.add_child(barn_records)
 	return box
 
