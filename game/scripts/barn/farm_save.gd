@@ -104,7 +104,7 @@ static func unpack(data: Dictionary, market: CattleMarket) -> Farm:
 	farm.rng.seed = int(data.rng.seed)
 	farm.rng.state = int(data.rng.state)
 	if farm.to_sale and farm.sale_lot > 0:
-		farm.sale_over()
+		farm.sale_over(farm.sale_on(farm.date, market))
 	if farm.hay_to_sale and farm.hay_lot > 0:
 		farm.hay_to_sale = false
 	return farm

@@ -272,7 +272,7 @@ func new_sale() -> void:
 		sale = farm.sale_on(farm.date, market)
 		var mix := RandomNumberGenerator.new()
 		mix.seed = _seed + 1
-		sale.consign(farm.consign(market), mix)
+		sale.consign(farm.consign(market).filter(func(l: Lot): return sale.sells(l.kind)), mix)  # (Thanksgiving's: feeders only)
 	else:
 		_seed = daily_seed(daily) if daily != "" else int(_picker.randi())
 		sale = daily_sale(daily, market) if daily != "" else SaleDay.make(SaleDay.thursday_from(Challenge.today()), market, _seed)
@@ -291,7 +291,7 @@ func new_sale() -> void:
 	passed = 0
 	score = 0.0
 	finished = false
-	regulars = Regular.cast()  # (fresh, with all their money, and their orders to fill)
+	regulars = Regular.cast(sale.special)  # (fresh, with all their money, and their orders to fill)
 	for r: Regular in regulars:
 		r.start_day()
 	leader_line = ""
@@ -348,7 +348,8 @@ static func size_up(sale_: SaleDay, i: int, market_: CattleMarket, sale_seed: in
 	dice.seed = lot_seed(sale_seed, i)
 	var worth := market_.price(lot.kind, sale_.day, lot.quality, lot.weight, lot.sex, lot.holstein) * lot.care_price()
 	crowd_.number = 100 + dice.randi() % 300
-	crowd_.limit = worth * dice.randf_range(0.85, 0.97)
+	var crowd_goes := SaleDay.CROWD_SPECIAL if sale_.special != "" else SaleDay.CROWD
+	crowd_.limit = worth * dice.randf_range(crowd_goes.x, crowd_goes.y)
 	var auction_seed := dice.randi()
 	var mind := RandomNumberGenerator.new()
 	for r: Regular in regulars_:
@@ -585,7 +586,7 @@ func _settle_yours(lot: Lot) -> void:
 func _finish() -> void:
 	finished = true
 	if farm:  # (your farm's: no score, just what's in the pens now, and the week's report)
-		farm.sale_over()
+		farm.sale_over(sale)
 		farm.report = MarketReport.of(sale, prices)
 		var said: Array[String] = ["That's the sale."]
 		if head_bought > 0:
@@ -679,8 +680,9 @@ func _refresh() -> void:
 	if auction == null:
 		return
 	var lot := auction.lot
-	_when.text = "%s  ·  %s  ·  %s  ·  %s" % ["DAILY SALE" if daily != "" else "KALONA SALES BARN", sale.describe_date().to_upper(),
-		sale.clock(index), "SALE'S OVER" if finished else sale.segment(index).to_upper()]
+	var heading: String = "DAILY SALE" if daily != "" else (SaleDay.SPECIALS[sale.special].short if sale.special != "" else "KALONA SALES BARN")
+	_when.text = "%s  ·  %s  ·  %s  ·  %s" % [heading, sale.describe_date().to_upper(), sale.clock(index),
+		"SALE'S OVER" if finished else sale.segment(index).to_upper()]
 	if farm:
 		_order.text = "Buying for your farm: room for %d more head.\n%s to spend, with your line\nBought today: %d head  ·  on your plans: %s" % [
 			farm.room(), _money(money), head_bought, _signed(margin)]

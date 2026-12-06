@@ -34,8 +34,9 @@ var bid_on_lot := false  ## they've bid on the lot in the ring
 var lots_waited := 0  ## lots of their kind gone by with their order still to fill: they get keener
 
 
-## The day's regulars: made up, every one.
-static func cast() -> Array[Regular]:
+## The day's regulars: made up, every one. At the Thanksgiving feeder sale (`special`), Merle's
+## buying for more feedlots.
+static func cast(special := "") -> Array[Regular]:
 	var merle := _make("Merle", 14, "order buyer, for a feedlot out west", [CattleMarket.FEEDER], Style.STEADY)
 	merle.sexes = ["steer", "heifer"]
 	merle.weights = Vector2(500.0, 900.0)
@@ -44,6 +45,9 @@ static func cast() -> Array[Regular]:
 	merle.eye = 0.05
 	merle.margin = 0.02
 	merle.habit = "taps his pen on the rail"
+	if special == SaleDay.THANKSGIVING:
+		merle.order = 300
+		merle.money = 1200000.0
 	var doug := _make("Doug", 27, "packer buyer", [CattleMarket.FAT, CattleMarket.COW, CattleMarket.BULL], Style.BLUFF)
 	doug.money = 600000.0
 	doug.packer = true

@@ -23,6 +23,8 @@ var receipts := 0  ## head through the ring
 var rows := {}
 var tops: Array[String] = []  ## "Top steers: 8 Angus steers, 455#, $452.00"
 var next_date := ""  ## the next sale's
+var title := ""  ## a special sale's name and the day it's on ("": a Thursday's)
+var next_title := ""  ## the next sale's, if it's a special sale
 var early: Array[String] = []  ## its biggest lots, consigned early
 
 
@@ -31,6 +33,7 @@ var early: Array[String] = []  ## its biggest lots, consigned early
 static func of(sale: SaleDay, prices: Array) -> MarketReport:
 	var report := MarketReport.new()
 	report.date = sale.date
+	report.title = _title(sale) if sale.special != "" else ""
 	for i in sale.lots.size():
 		report.receipts += sale.lots[i].head
 	for section: Array in SECTIONS:
@@ -75,9 +78,20 @@ static func of(sale: SaleDay, prices: Array) -> MarketReport:
 	return report
 
 
+## "Day-After-Thanksgiving Feeder Sale, Friday, November 27"
+static func _title(sale: SaleDay) -> String:
+	return "%s, %s" % [sale.name(), sale.describe_date()]
+
+
+## The sale the early consignments are for: "Thursday, December 10" / "the Day-After-...".
+func early_title() -> String:
+	return "the " + next_title if next_title != "" else Challenge.describe_date(next_date)
+
+
 ## The next sale's early consignments: its biggest lots.
 func set_early(next_sale: SaleDay) -> void:
 	next_date = next_sale.date
+	next_title = _title(next_sale) if next_sale.special != "" else ""
 	early = []
 	var big := next_sale.lots.duplicate()
 	big.sort_custom(func(a: Lot, b: Lot): return a.head > b.head)
@@ -89,7 +103,7 @@ func set_early(next_sale: SaleDay) -> void:
 ## in the seats and not bidding: SaleRingScreen.size_up(), lot by lot): what each lot
 ## brought, or 0 for no sale.
 static func sold(sale: SaleDay, market: CattleMarket, sale_seed: int) -> Array:
-	var regulars := Regular.cast()
+	var regulars := Regular.cast(sale.special)
 	for r: Regular in regulars:
 		r.start_day()
 	var crowd := Bidder.new()
@@ -115,7 +129,7 @@ static func sold(sale: SaleDay, market: CattleMarket, sale_seed: int) -> Array:
 ## The report as the barn prints it: a line each.
 func lines() -> Array[String]:
 	var out: Array[String] = ["KALONA SALES BARN MARKET REPORT", "%s  ·  Receipts: %s head" % [
-		Challenge.describe_date(date), Hud._fmt(receipts)]]
+		title if title != "" else Challenge.describe_date(date), Hud._fmt(receipts)]]
 	for section: String in ORDER:
 		if not rows.has(section):
 			continue
@@ -128,7 +142,7 @@ func lines() -> Array[String]:
 		out.append_array(tops)
 	if not early.is_empty():
 		out.append("")
-		out.append("EARLY CONSIGNMENTS FOR %s" % Challenge.describe_date(next_date).to_upper())
+		out.append("EARLY CONSIGNMENTS FOR %s" % early_title().to_upper())
 		out.append_array(early)
 	return out
 

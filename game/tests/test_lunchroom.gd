@@ -117,7 +117,13 @@ func test_a_visit() -> void:
 	check(room.overheard().size() == Lunchroom.FIRST and room.lines.size() > Lunchroom.FIRST + 3 and room.more(), "%s" % [room.lines])
 	check(room.lines == Lunchroom.visit(sale, 12, regulars, farm, 99).lines, "the same visit, the same talk")
 	var small := Lunchroom.small_talk(sale.date)
-	check(not small.has(room.lines[0]) and small.has(room.lines[1]), "what matters first, then small talk")
+	check(not small.any(func(w: String): return room.lines[0].ends_with(": \"%s\"" % w))
+		and small.any(func(w: String): return room.lines[1].ends_with(": \"%s\"" % w)), "what matters first, then small talk")
+	for i in range(1, room.lines.size()):
+		if room.lines[i].get_slice(":", 0) == room.lines[i - 1].get_slice(":", 0) and small.any(func(w: String): return room.lines[i].contains(w)):
+			check(false, "the same one talking again: %s" % room.lines[i])
+			break
+	check(Lunchroom.special("2026-11-26") == "turkey sandwiches" and Lunchroom.pie("2026-11-26") == "pumpkin", "Thanksgiving's")
 	var paid := room.order("pie")
 	check(paid == 5.0 and room.overheard().size() == Lunchroom.FIRST + 1
 		and room.said == "You have %s pie with ice cream ($5.00)." % Lunchroom.pie(sale.date), room.said)

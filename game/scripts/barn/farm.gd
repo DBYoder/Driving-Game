@@ -104,6 +104,7 @@ static func start(when: String, market: CattleMarket, seed_ := 1) -> Farm:
 	farm.cycle.weather = farm.weather
 	farm.set_date(when)
 	farm.started = when
+	farm.hay_to_sale = SaleDay.special_on(when) != SaleDay.THANKSGIVING
 	market.set_week(farm.cycle.week(when))
 	for i in PENS:
 		var pen := Pen.new()
@@ -474,11 +475,13 @@ func sell_out() -> void:
 	floor_share = 0.0
 
 
-## The sale's over: what was marked to sell has sold, or come home.
-func sale_over() -> void:
+## The sale's over: what was marked to sell has sold, or come home. (Cattle `sale` didn't take,
+## at Thanksgiving's feeder sale, stay marked for next Thursday's.)
+func sale_over(sale: SaleDay = null) -> void:
 	to_sale = false
 	for pen: Pen in pens:
-		pen.sell = ""
+		if sale == null or not pen.cattle.any(func(a: Bovine): return not a.nursing and not sale.sells(a.sells_as())):
+			pen.sell = ""
 
 
 ## The week to next Thursday: each pen fed on its ration, day by day, and the pastures
@@ -527,7 +530,7 @@ func week() -> void:
 	market.set_week(market_week)
 	weeks += 1
 	to_sale = true
-	hay_to_sale = true
+	hay_to_sale = SaleDay.special_on(date) != SaleDay.THANKSGIVING  # (no hay sale on Thanksgiving)
 	sale_lot = 0
 	hay_lot = 0
 	rain_chance = forecast()
@@ -545,6 +548,7 @@ func week() -> void:
 	hay_news.append_array(Herd.week(self, w))
 	hay_news.append_array(weather_news)
 	hay_news.append_array(market_week.news)
+	hay_news.append_array(SaleDay.announce(date))  # (item 27: the special sales)
 	for i in hay_news.size():
 		notes.insert(i, hay_news[i])
 	if bill > 0.0:

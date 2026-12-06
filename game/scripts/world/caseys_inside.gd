@@ -148,6 +148,8 @@ func refresh(records_path: String, day := "", farm_path := "") -> void:
 static func sale_bill(sale: SaleDay) -> String:
 	var lines: Array[String] = ["KALONA SALES BARN", sale.describe_date(), "Cattle at 9:00 AM", "",
 		"EARLY CONSIGNMENTS"]
+	if sale.special != "":
+		lines.insert(2, sale.name())
 	var kinds := {}
 	for lot: Lot in sale.lots:
 		kinds[lot.kind] = kinds.get(lot.kind, []) + [lot]
@@ -157,7 +159,7 @@ static func sale_bill(sale: SaleDay) -> String:
 		for lot: Lot in some.slice(0, 4 if kind == CattleMarket.FEEDER else 2):
 			lines.append(lot.describe())
 	lines.append("")
-	lines.append("Hay sale at 11 · Lunchroom open")
+	lines.append("Lunchroom open" if sale.special == SaleDay.THANKSGIVING else "Hay sale at 11 · Lunchroom open")
 	return "\n".join(lines)
 
 

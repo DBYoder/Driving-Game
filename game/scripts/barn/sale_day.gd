@@ -4,6 +4,13 @@ extends RefCounted
 ## barn's real order of sale (fat cattle at 9:00, then bred cows and pairs, feeders, and
 ## market bulls and cows), and the order you've come to fill: so many head of feeders, of
 ## these weights, with this much to spend.
+##
+## Special sales (item 27): on Thanksgiving week, the barn's Day-After-Thanksgiving Feeder
+## Sale, on the Friday: feeders only, big uniform weaned lots, and buyers from all over (the
+## crowd goes further, CROWD_SPECIAL, and Merle's order's bigger: Regular.cast()). On the
+## second Thursday in November, a special bred cow sale (made up: the barn holds them "as
+## announced"), with the usual sale. A load of feeders (LOAD_LB) brings more anywhere
+## (Lot.care_price()).
 
 ## The order of sale: [the kinds, what the sale bill calls them].
 const SEGMENTS := [[[CattleMarket.FAT], "Fat cattle"], [[CattleMarket.BRED], "Bred cows & pairs"],
@@ -17,12 +24,30 @@ const MINUTES := Vector2(1.5, 0.12)  ## a lot takes this long through the ring: 
 const DRY_COWS := 4  ## in a drought (CattleMarket.drought), this many more lots of market cows: herds sold down...
 const DRY_LIGHT := 0.9  ## ...and the calves come early, this much lighter
 const SHORT := 50.0  ## $ a head your order's short at the end of the day: the pens sit empty
+const THANKSGIVING := "thanksgiving"
+const BRED_SALE := "bred"
+## The special sales: {id: {name, short (the ring's heading), lots (as LOTS), day_after (on the Friday)}}.
+const SPECIALS := {
+	THANKSGIVING: {"name": "Day-After-Thanksgiving Feeder Sale", "short": "THANKSGIVING FEEDER SALE",
+		"lots": {CattleMarket.FEEDER: 30}, "day_after": true},
+	BRED_SALE: {"name": "Fall Bred Cow Sale", "short": "BRED COW SALE",
+		"lots": {CattleMarket.FAT: 12, CattleMarket.BRED: 12, CattleMarket.FEEDER: 18, CattleMarket.BULL: 3, CattleMarket.COW: 8},
+		"day_after": false},
+}
+const BIG_LOTS := Vector2i(10, 80)  ## head in a Thanksgiving lot (the ones on your order: BIG_FITTING)
+const BIG_FITTING := Vector2i(10, 40)
+const DOUBLE_VACC := 0.7  ## of Thanksgiving's lots, double vacc (the rest have had one round), all weaned
+const CROWD := Vector2(0.85, 0.97)  ## how far the crowd goes on a lot, of what it's worth...
+const CROWD_SPECIAL := Vector2(0.9, 1.0)  ## ...at a special sale, with buyers from all over
+const LOAD_LB := 48000.0  ## a lot of feeders this heavy, all told, fills a truck...
+const LOAD_PREMIUM := 0.04  ## ...and brings this much more: a feedlot's buyer fills a load at once
 
 var date := ""  ## "2026-12-10"
 var day := 344  ## of the year
 var lots: Array[Lot] = []
 ## Your order: {sexes, weights (Vector2, lb), head, budget ($)}.
 var order := {}
+var special := ""  ## "" (a Thursday's), or one of SPECIALS
 
 
 ## The sale on `date` (a Thursday: the next one from today, for a sale day you play now).
@@ -30,6 +55,9 @@ static func make(when: String, market: CattleMarket, seed_value: int) -> SaleDay
 	var sale := SaleDay.new()
 	sale.date = when
 	sale.day = CattleMarket.day_of_year(when)
+	sale.special = special_on(when)
+	var counts: Dictionary = SPECIALS[sale.special].lots if sale.special != "" else LOTS
+	var big := sale.special == THANKSGIVING
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	var low := snappedf(rng.randf_range(400.0, 650.0), 50.0)
@@ -40,22 +68,25 @@ static func make(when: String, market: CattleMarket, seed_value: int) -> SaleDay
 	sale.order.budget = snappedf(sale.order.head * middle / 100.0 * price, 1000.0)
 	for segment: Array in SEGMENTS:
 		for kind: String in segment[0]:
-			for i in LOTS[kind]:
+			for i in counts.get(kind, 0):
 				var lot := Lot.of_kind(kind, rng, sale.lots.size() + 1)
 				if kind == CattleMarket.FEEDER and i < FITTING:  # (some that fit your order, wherever they come in the feeders)
 					lot.sex = sale.order.sexes[rng.randi() % sale.order.sexes.size()]
 					lot.weight = snappedf(rng.randf_range(sale.order.weights.x, sale.order.weights.y), 5.0)
-					lot.head = 4 + rng.randi() % 18
+					lot.head = rng.randi_range(BIG_FITTING.x, BIG_FITTING.y) if big else 4 + rng.randi() % 18
+				elif big:
+					lot.head = rng.randi_range(BIG_LOTS.x, BIG_LOTS.y)
 				sale.lots.append(lot)
 	# The feeders come through in no particular order.
-	var feeders := range(LOTS[CattleMarket.FAT] + LOTS[CattleMarket.BRED], LOTS[CattleMarket.FAT] + LOTS[CattleMarket.BRED] + LOTS[CattleMarket.FEEDER])
+	var before: int = counts.get(CattleMarket.FAT, 0) + counts.get(CattleMarket.BRED, 0)
+	var feeders := range(before, before + counts.get(CattleMarket.FEEDER, 0))
 	for i in range(feeders.size() - 1, 0, -1):
 		var j: int = feeders[rng.randi() % (i + 1)]
 		var a: int = feeders[i]
 		var swap := sale.lots[a]
 		sale.lots[a] = sale.lots[j]
 		sale.lots[j] = swap
-	if market.drought:  # (off a roll of its own: the rest of the sale's as it'd be)
+	if market.drought and sale.sells(CattleMarket.COW):  # (off a roll of its own: the rest of the sale's as it'd be)
 		var dry := RandomNumberGenerator.new()
 		dry.seed = seed_value + 23
 		for lot: Lot in sale.lots:
@@ -72,7 +103,45 @@ static func make(when: String, market: CattleMarket, seed_value: int) -> SaleDay
 	for lot: Lot in sale.lots:
 		if lot.kind == CattleMarket.FEEDER:
 			Lot.look_after(lot, care, sale.day)
+			if big:  # (Thanksgiving's: big, uniform, weaned lots off one farm)
+				lot.weaned = true
+				lot.vacc = 2 if care.randf() < DOUBLE_VACC else 1
+				lot.sources = 1
 	return sale
+
+
+## The special sale on Thursday `when` ("": a Thursday's): Thanksgiving's on the fourth
+## Thursday in November (the sale's the next day), the bred cow sale on the second.
+static func special_on(when: String) -> String:
+	if when.substr(5, 2) != "11":
+		return ""
+	var d := int(when.substr(8, 2))
+	return THANKSGIVING if d >= 22 and d <= 28 else (BRED_SALE if d >= 8 and d <= 14 else "")
+
+
+## Whether cattle of `kind` sell at this sale (Thanksgiving's: feeders only).
+func sells(kind: String) -> bool:
+	return (SPECIALS[special].lots if special != "" else LOTS).has(kind)
+
+
+## "Day-After-Thanksgiving Feeder Sale" ("": a Thursday's).
+func name() -> String:
+	return SPECIALS[special].name if special != "" else ""
+
+
+## The news about the special sale this week, or next (on your farm's week to `date`).
+static func announce(date_: String) -> Array[String]:
+	var out: Array[String] = []
+	var next := special_on(Farm.shift(date_, 7))
+	if next != "":
+		var sale := SaleDay.new()
+		sale.date = Farm.shift(date_, 7)
+		sale.special = next
+		out.append("Next week: the %s, %s.%s" % [sale.name(), sale.describe_date(),
+			" Big lots of weaned calves, and order buyers from all over." if next == THANKSGIVING else " Bred cows by the dozen, for herds being built."])
+	if special_on(date_) == THANKSGIVING:
+		out.append("This week's sale's the %s, on Friday: feeders only, and no hay sale. Cattle of yours that aren't feeders wait for next Thursday's." % SPECIALS[THANKSGIVING].name)
+	return out
 
 
 ## Your `yours` (Farm.consign()) into the sale: each lot in with its own part of the sale,
@@ -130,9 +199,9 @@ func clock(i: int) -> String:
 	return "%d:%02d %s" % [(h - 1) % 12 + 1, int(minutes) % 60, "AM" if h < 12 else "PM"]
 
 
-## "Thursday, December 10"
+## "Thursday, December 10" (Thanksgiving's: "Friday, November 27")
 func describe_date() -> String:
-	return Challenge.describe_date(date)
+	return Challenge.describe_date(Farm.shift(date, 1) if special != "" and SPECIALS[special].day_after else date)
 
 
 ## "40 head of 450–600# steers & heifers"

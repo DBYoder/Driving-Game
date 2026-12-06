@@ -90,14 +90,23 @@ static func visit(sale: SaleDay, index: int, regulars: Array[Regular], farm: Far
 	_shuffle(news, rng)
 	var small := small_talk(sale.date)
 	_shuffle(small, rng)
-	# What matters first, then small talk, then the rest: the pie's worth having.
+	# What matters first, then small talk, then the rest: the pie's worth having. (Small talk's
+	# from whoever didn't say the last thing.)
 	if not news.is_empty():
 		room.lines.append(news.pop_front())
 	if not small.is_empty():
-		room.lines.append(small.pop_front())
+		room.lines.append(room._from_someone(small.pop_front(), rng))
 	room.lines.append_array(news)
-	room.lines.append_array(small)
+	for what: String in small:
+		room.lines.append(room._from_someone(what, rng))
 	return room
+
+
+func _from_someone(what: String, rng: RandomNumberGenerator) -> String:
+	var who: String = WHO[rng.randi() % WHO.size()]
+	if not lines.is_empty() and lines[-1].begins_with(who + ":"):
+		who = WHO[(WHO.find(who) + 1) % WHO.size()]
+	return _say(who, what)
 
 
 ## What you've heard so far.
@@ -172,7 +181,7 @@ static func sale_talk(sale: SaleDay, index: int, regulars: Array[Regular]) -> Ar
 	var out: Array[String] = []
 	var left := sale.lots.slice(index)
 	var start := {}
-	for r: Regular in Regular.cast():
+	for r: Regular in Regular.cast(sale.special):
 		start[r.name] = r.money
 	for r: Regular in regulars:
 		if r.style == Regular.Style.ONLINE or not left.any(func(l: Lot): return l.kind in r.kinds):
@@ -197,25 +206,28 @@ static func season_talk(date_: String) -> Array[String]:
 	return out
 
 
+## What's said that isn't news (who says it: visit()).
 static func small_talk(date_: String) -> Array[String]:
 	var month := int(date_.substr(5, 2))
 	var out: Array[String] = []
-	var i := 0
 	for s: Array in SMALL_TALK:
 		var months: Array = s[0]
 		if months.is_empty() or month in months:
-			out.append(_say(WHO[i % WHO.size()], s[1] % pie(date_) if s[1].contains("%s") else s[1]))
-			i += 1
+			out.append(s[1] % pie(date_) if s[1].contains("%s") else s[1])
 	return out
 
 
-## The day's special.
+## The day's special (Thanksgiving's: what's left of the turkey).
 static func special(date_: String) -> String:
+	if SaleDay.special_on(date_) == SaleDay.THANKSGIVING:
+		return "turkey sandwiches"
 	return SPECIALS[posmod(hash("special " + date_), SPECIALS.size())]
 
 
-## The day's pie (one that's in season).
+## The day's pie (one that's in season; Thanksgiving's, pumpkin).
 static func pie(date_: String) -> String:
+	if SaleDay.special_on(date_) == SaleDay.THANKSGIVING:
+		return "pumpkin"
 	var month := int(date_.substr(5, 2))
 	var pies := PIES.filter(func(p: Array): return p[0].is_empty() or month in p[0])
 	return pies[posmod(hash("pie " + date_), pies.size())][1]

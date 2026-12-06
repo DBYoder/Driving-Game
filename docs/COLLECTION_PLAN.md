@@ -600,8 +600,8 @@ current one.
     hay bought in, the rations' costs, what your cattle and hay are worth, and corn's price
     on Feed and care and the market report. The daily sale's prices stay as they were, so
     everyone's daily sale is the same.
-  - **Still to come:** the Thanksgiving run softening prices (item 27). (The Lunchroom's
-    gossip ahead of the news came with item 26.)
+  - The Lunchroom's gossip ahead of the news came with item 26, and the special sales with
+    item 27.
 - **Item 24 is fat cattle, grading and BQA** (`Grading`, `Bqa`; **Beef Quality Assurance**
   on Feed and care).
   - **A feeder fed to 1,150# (a heifer, 1,050#) is fat cattle.** It sells with the fat cattle
@@ -676,6 +676,25 @@ current one.
     - **The seasons:** when calves, cows and hay are cheap and dear.
     - **Small talk.**
   - What matters is said first, then small talk: the pie's worth having.
+- **Item 27 is the special sales** (`SaleDay.SPECIALS`).
+  - **The Day-After-Thanksgiving Feeder Sale,** on Thanksgiving week (the fourth Thursday in
+    November), held on the Friday:
+    - Feeders only: 30 big lots (10 to 80 head; about 1,200 head in all, against the real
+      sale's 1,104), every one weaned and vaccinated (most twice) and off one farm.
+    - Buyers from all over: the crowd goes 90–100% of what a lot's worth (a Thursday's,
+      85–97%), and Merle's buying 300 head for more feedlots.
+    - No hay sale that week. Your cattle to sell that aren't feeders stay marked for the
+      next Thursday's.
+    - The ring, the market report, the store's board and the farm's screens say which sale
+      it is; the news says so the week before and the week of it. In the Lunchroom, it's
+      turkey sandwiches and pumpkin pie.
+  - **A load of feeders brings 4% more** at any sale: 48,000 lb or more all told (60 head of
+    800#), a truck's worth for a feedlot's buyer. The real sale's big, even lots brought
+    more than a Thursday's.
+  - **The Fall Bred Cow Sale,** the second Thursday in November (made up: the barn holds
+    special bred cow and feeder sales "as announced"): 12 lots of bred cows instead of 3,
+    with the usual sale. A herd-builder's chance to buy (item 25).
+  - **Still to come:** more sales "as announced", such as a spring sale of grass cattle.
 - **A new collection scene** boots into the hub. Each game is its own scene, entered from the
   hub and returning to it.
 - **Records and leaderboards are keyed by game.**
@@ -761,7 +780,7 @@ further down are rougher and will be re-planned once we get there.
 - [x] 24. Fat cattle, grading and BQA
 - [x] 25. Cow-calf
 - [x] 26. The Lunchroom and its gossip
-- [ ] 27. Special sales, starting with the Thanksgiving feeder sale
+- [x] 27. Special sales, starting with the Thanksgiving feeder sale
 
 **Later**
 - [ ] The sale barn built in town, and the cattle haul in the pickup and trailer

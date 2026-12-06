@@ -149,10 +149,16 @@ func sick_risk() -> float:
 
 
 ## What how they've been looked after's worth to buyers: a share of the week's price (fat
-## cattle off a farm without BQA: what the buyers who aren't packers give, Grading.NO_BQA).
+## cattle off a farm without BQA: what the buyers who aren't packers give, Grading.NO_BQA; a
+## load of feeders, more: SaleDay.LOAD_PREMIUM).
 func care_price() -> float:
 	return Health.price(kind, vacc, weaned, sources, weight) * (Grading.NO_BQA if kind == CattleMarket.FAT and not bqa else 1.0) \
-		* (1.0 + calf_share)
+		* (1.0 + calf_share) * (1.0 + SaleDay.LOAD_PREMIUM if truckload() else 1.0)
+
+
+## A load of feeders: enough, all told, to fill a truck (SaleDay.LOAD_LB).
+func truckload() -> bool:
+	return kind == CattleMarket.FEEDER and head * weight >= SaleDay.LOAD_LB
 
 
 ## Yours: you're selling them.

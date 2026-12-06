@@ -400,7 +400,7 @@ static func report_card(report: MarketReport) -> Control:
 				label.custom_minimum_size.y = 0
 				column.add_child(label)
 	if not report.early.is_empty():
-		box.add_child(CarSelect._label("EARLY CONSIGNMENTS FOR %s" % Challenge.describe_date(report.next_date).to_upper(), 14, Menu.GOLD))
+		box.add_child(CarSelect._label("EARLY CONSIGNMENTS FOR %s" % report.early_title().to_upper(), 14, Menu.GOLD))
 		var early := CarSelect._label("  ·  ".join(report.early), 14, Color.WHITE)
 		early.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		early.custom_minimum_size.x = 760
@@ -462,7 +462,9 @@ func _refresh_farm() -> void:
 	farm_menu.set_text("hay", ("Hay: %d bales" % Hay.count(farm.bales()) if not farm.hay.is_empty() else "Hay: none, buying it in")
 		+ (", ready to cut" if farm.hay_field.can_cut(farm.day) else ""))
 	farm_menu.set_text("sell", "Cattle to sell: %d head" % selling if selling > 0 else "Cattle to sell: none")
-	farm_menu.set_text("sale", "Go to the sale" if farm.to_sale else "Sale's over till next Thursday")
+	var special := SaleDay.special_on(farm.date)
+	farm_menu.set_text("sale", ("Go to the sale" + (": the %s" % SaleDay.SPECIALS[special].name if special != "" else "")) if farm.to_sale
+		else "Sale's over till next Thursday")
 	farm_menu.set_body(farm_card(farm, market))
 
 
@@ -489,7 +491,7 @@ func _on_hay(id: String) -> void:
 				hay_menu.close()
 				hay_sale.open(farm)
 			else:
-				hay_menu.set_subtitle("The hay sale's over till next Thursday.")
+				hay_menu.set_subtitle(_no_hay_sale() + ".")
 		"done":
 			_back_to_farm(hay_menu, "hay")
 
@@ -498,8 +500,13 @@ func _refresh_hay() -> void:
 	hay_menu.set_subtitle("%s  ·  This week's forecast: %s" % [Challenge.describe_date(farm.date), HayField.describe_forecast(farm.rain_chance)])
 	hay_menu.set_text("cut", "Cut the hay ground: about %d bales" % farm.hay_field.bales_now() if farm.hay_field.can_cut(farm.day)
 		else "Nothing to cut yet")
-	hay_menu.set_text("sale", "Go to the hay sale (11 AM)" if farm.hay_to_sale else "Hay sale's over till next Thursday")
+	hay_menu.set_text("sale", "Go to the hay sale (11 AM)" if farm.hay_to_sale else _no_hay_sale())
 	hay_menu.set_body(hay_card(farm))
+
+
+## Why there's no hay sale to go to.
+func _no_hay_sale() -> String:
+	return "No hay sale: it's Thanksgiving week" if SaleDay.special_on(farm.date) == SaleDay.THANKSGIVING else "Hay sale's over till next Thursday"
 
 
 ## Why there's nothing to cut.
