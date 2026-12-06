@@ -7,8 +7,8 @@ extends Pen
 ## do on it goes with the season (Growth's "grass"). Grazed down past RESIDUAL it's
 ## overgrazed: next year it grows less, till it's rested back.
 ##
-## The rain and the drought come with the weather (item 20); till then every year's an
-## average one.
+## The weather (item 20: FarmWeather) moves it: it grows with the rain that's soaked into the
+## ground (a drought summer's grass burns up), and slumps in the heat.
 
 ## lb of grass (dry matter) an acre grows a day, by month: Iowa's cool-season pasture
 ## (about 5,500 lb an acre a year).
@@ -59,10 +59,13 @@ static func growing(day: float) -> bool:
 	return Growth.temperature(day) > 45.0
 
 
-## A week of grazing from `from_day`: the cattle eat what there is (short of it, they eat less
-## and gain less), it grows (or weathers), and the rent and their keep are paid. Returns the
-## cost: the week's rent, and their keep.
-func graze(from_day: int) -> float:
+## A week of grazing from `from_day` in weather `w` (FarmWeather.week(); {}: an average week):
+## the cattle eat what there is (short of it, they eat less and gain less), it grows (or
+## weathers), and the rent and their keep are paid. Returns the cost: the week's rent, and
+## their keep.
+func graze(from_day: int, w := {}) -> float:
+	var temp: float = w.get("temp", NAN)
+	var weather := FarmWeather.grass(w)
 	var gained := 0.0
 	var cost := RENT * acres / 52.0
 	last_grazed = 0.0
@@ -76,11 +79,11 @@ func graze(from_day: int) -> float:
 		var there := maxf(grass - BARE, 0.0) * acres
 		var share := clampf(there / want, 0.0, 1.0) if want > 0.0 else 1.0
 		for a: Bovine in cattle:
-			var r := a.feed("grass", day, share)
+			var r := a.feed("grass", day, share, 1.0, Growth.HAY_IN, temp)
 			gained += r[0]
 			cost += r[1]
 		var eaten := want * share / acres
-		var grown := growth(day)
+		var grown := growth(day) * weather
 		grass = clampf(grass - eaten + grown, 0.0, MOST)
 		if not growing(day):
 			grass *= 1.0 - WEATHER

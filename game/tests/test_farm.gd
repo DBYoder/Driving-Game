@@ -90,6 +90,7 @@ func test_a_week() -> void:
 	var w := pen.weight()
 	var cash := farm.cash
 	var had := farm.bales()
+	farm.weather.set_week(farm.date, {"temp": 22.0, "rain": 0.1, "snow": 1.0})  # (a cold week, not a snap: no straw)
 	farm.to_sale = false
 	farm.week()
 	check(farm.date == "2026-12-17" and farm.day == 351 and farm.to_sale, "on to next Thursday, sale day again")
@@ -189,7 +190,7 @@ func test_the_farm_screen() -> void:
 	var rations := menus.rations_menu
 	check(rations.visible and not menus.farm_menu.visible, "Feed and care")
 	check(rations.items[0].text == "Pen 1 (32 Angus steers)" and rations.items[0].value == "Hay & corn", "pen 1, on hay & corn")
-	check(rations.items.size() == Farm.PENS + 2, "the pens (not the pastures: they're on grass), and the shots")
+	check(rations.items.size() == Farm.PENS + 3, "the pens (not the pastures: they're on grass), the shots and the straw")
 	var texts := QaMenus._texts(rations)
 	check(texts.has("Grass hay") and texts.any(func(t: String): return t.contains(" a lb")), "what each ration'd do for them")
 	rations.open(0)

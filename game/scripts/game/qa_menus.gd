@@ -112,6 +112,12 @@ func _ready() -> void:
 			_expect(not farm.process and main.menus.rations_menu.items[Farm.PENS].value == "Nothing", "▶: none")
 			_press("menu_left")
 			_expect(farm.process, "◀: back on")
+			_press("menu_down")
+			_expect(main.menus.rations_menu.selected_id() == "bedding" and farm.bedding, "▼ to the straw: in the cold and the mud")
+			_press("menu_right")
+			_expect(not farm.bedding and main.menus.rations_menu.items[Farm.PENS + 1].value == "No straw", "▶: none")
+			_press("menu_left")
+			_expect(farm.bedding, "◀: back on")
 			_press("menu_back"),
 		func():
 			_expect(main.menus.farm_menu.visible and main.menus.farm_menu.selected_id() == "rations", "Esc: back to the farm")

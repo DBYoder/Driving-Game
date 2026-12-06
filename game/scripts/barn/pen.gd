@@ -9,6 +9,7 @@ var ration := "grower"
 var cattle: Array[Bovine] = []
 var last_gain := 0.0  ## lb a head a day, the week just fed
 var last_cost := 0.0  ## $ the week just fed, the whole pen
+var last_straw := 0.0  ## $ of it the extra straw (Farm.bedding)
 var sell := ""  ## to the next sale (Farm.SELL): "" (kept home), "one" (as they are), "sorted"
 
 

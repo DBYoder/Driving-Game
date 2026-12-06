@@ -20,7 +20,13 @@ extends RefCounted
 ## Health (item 19): what you buy can come down with shipping fever in its first weeks home,
 ## the more so for the cheap, risky calves (Health); you can process them (vaccinate and
 ## deworm) as they come home. The sick are treated, some die and some turn poor doers; the
-## seasons bring pinkeye and foot rot. The weather, the loan and the save come item by item (§8).
+## seasons bring pinkeye and foot rot.
+##
+## The weather (item 20): each week's own (FarmWeather), off the farm's seed. The cold puts
+## their upkeep up and the heat puts them off their feed; rain on the pens when it isn't frozen
+## makes mud, and mud costs gain. The grass and the hay ground grow with the rain in the
+## ground, and a cold snap's hard on calves just home. Extra straw in the pens (`bedding`) when
+## it's cold or muddy keeps off some of it. The loan and the save come item by item (§8).
 
 const PENS := 4  ## drylot pens (`pens` has these first, then the pastures)
 const PASTURES := [["North pasture", 40.0], ["Creek pasture", 40.0]]  ## [name, acres], rented
@@ -36,6 +42,10 @@ const NO_SALE_FEE := 5.0  ## $ a head the barn charges on a lot that doesn't sel
 const START_HAY := [30, "grass", 0.55, 60.0]  ## the hay in the barn to start: [bales, kind, quality, $ a bale]
 const DELIVERY := 15.0  ## $ a bale over the week's price, hay bought in and delivered
 const HAY_LOW := 3.0  ## weeks of hay left: under this, it's news
+const BEDDING := 0.2  ## $ a head a day: extra straw in the pens, in a cold or muddy week...
+const BED_COLD := 20.0  ## ...colder than this (°F, the week's average)...
+const BED_WARMTH := 10.0  ## ...where it's as good as this many °F warmer to them...
+const MUD_DOCK := 0.15  ## ...and mud, which takes this much off their gain (half, bedded)
 
 var date := ""  ## this Thursday ("2026-12-10")
 var day := 344  ## of the year
@@ -52,6 +62,8 @@ var hay_to_sale := true  ## this Thursday's hay sale's still to go to
 var last_bought_in := 0.0  ## bales of hay bought in, the week just fed
 var process := true  ## vaccinate and deworm what you buy, as it comes home (Health.PROCESS a head)
 var died := 0  ## head you've lost
+var bedding := true  ## extra straw in the pens when it's cold or muddy (BEDDING)
+var weather := FarmWeather.new()
 var seed_value := 0
 var rng := RandomNumberGenerator.new()
 
@@ -62,6 +74,7 @@ static func start(when: String, market: CattleMarket, seed_ := 1) -> Farm:
 	var farm := Farm.new()
 	farm.seed_value = seed_
 	farm.rng.seed = seed_
+	farm.weather.seed_value = seed_
 	farm.set_date(when)
 	for i in PENS:
 		var pen := Pen.new()
@@ -82,8 +95,8 @@ static func start(when: String, market: CattleMarket, seed_ := 1) -> Farm:
 	farm.buy(lot, snappedf(price, 0.25))
 	farm.hay.append(Hay.of(START_HAY[1], START_HAY[0], START_HAY[2], START_HAY[3]))
 	farm.hay[0].made = true
-	farm.cash -= farm._feed(farm.pens[0], farm.day - 7)  # (a week on feed already)
-	farm.rain_chance = HayField.forecast(farm.day, farm.rng)
+	farm.cash -= farm._feed(farm.pens[0], farm.day - 7, farm.weather.week(shift(when, -7)))  # (a week on feed already)
+	farm.rain_chance = farm.forecast()
 	farm.notes = ["You've %d head of %s#-ish %s calves, bought last Thursday, on %s in %s." % [lot.head,
 		Hud._fmt(int(lot.weight)), lot.breed, Growth.RATIONS[farm.pens[0].ration].name, farm.pens[0].name]]
 	return farm
@@ -362,15 +375,17 @@ func sale_over() -> void:
 func week() -> void:
 	notes = []
 	var bill := 0.0
-	var cold := 0.0
 	last_bought_in = 0.0
 	var had := bales()
+	var w := weather.week(date)
+	var straw := 0.0
 	for pen: Pen in pens:
-		var health := Health.week(pen, day, rng)
+		var health := Health.week(pen, day, rng, w)
 		bill += health.vet
 		died += health.died
 		notes.append_array(health_news(pen, health))
-		bill += _feed(pen, day)
+		bill += _feed(pen, day, w)
+		straw += pen.last_straw
 		if pen is Pasture:
 			var p := pen as Pasture
 			var left := p.weeks_left(day + 7)
@@ -389,15 +404,14 @@ func week() -> void:
 			notes.append("%s's barely gaining on %s (%s a day, at $%.2f a lb)." % [pen.name, on, _lb(pen.last_gain), pen.cost_of_gain()])
 		if pen.flesh() > Growth.FLESHY:
 			notes.append("%s's getting fleshy (%.1f): feeder buyers will dock them." % [pen.name, pen.flesh()])
-	for d in 7:
-		cold += Growth.temperature(day + d) / 7.0
 	var ready := hay_field.can_cut(day)
-	bill += hay_field.grow(day)
+	bill += hay_field.grow(day, FarmWeather.grass(w))
+	var weather_news := weather_news(w, day)
 	cash -= bill
 	set_date(shift(date, 7))
 	to_sale = true
 	hay_to_sale = true
-	rain_chance = HayField.forecast(day, rng)
+	rain_chance = forecast()
 	var hay_news: Array[String] = []  # (first: the pens' news can wait)
 	if last_bought_in > 0.01:
 		hay_news.append("Out of hay: %d bales bought in, at %s delivered." % [Hay.count(last_bought_in),
@@ -409,13 +423,40 @@ func week() -> void:
 		hay_news.append("The hay ground's ready to cut: about %d bales standing." % hay_field.bales_now())
 	elif hay_field.can_cut(day) and hay_field.standing > HayField.PRIME + 1000.0:
 		hay_news.append("The hay ground's getting past its best: cut it soon.")
+	hay_news.append_array(weather_news)
 	for i in hay_news.size():
 		notes.insert(i, hay_news[i])
 	if bill > 0.0:
-		notes.append("The feed, their keep and the rent: %s.%s" % [SaleRingScreen._money(bill),
-			" A cold week (%d°F on average): upkeep's up." % roundi(cold) if cold < Growth.COLD else ""])
+		notes.append("The feed, their keep and the rent: %s%s." % [SaleRingScreen._money(bill),
+			" (the straw, %s)" % SaleRingScreen._money(straw) if straw > 0.0 else ""])
 	if cash < 0.0:
 		notes.push_front("You're overdrawn.")
+
+
+## What the week's weather `w` (from `from_day`) did, as news: a cold snap or a cold week, the
+## heat, mud in the pens, and the ground drying out in the growing season.
+func weather_news(w: Dictionary, from_day: int) -> Array[String]:
+	var out: Array[String] = []
+	var penned := drylots().filter(func(p: Pen): return not p.cattle.is_empty())
+	var home := pens.any(func(p: Pen): return p.cattle.any(func(a: Bovine): return a.days <= Health.WEEKS * 7 + 7 and a.sick_risk > 0.0))
+	if FarmWeather.snap(w):
+		out.append("A cold snap: %d°F on average, %d° under the usual. Upkeep's up%s." % [roundi(w.temp), roundi(w.normal - w.temp),
+			", and it's hard on calves just home" if home else ""])
+	elif w.temp < Growth.COLD:
+		out.append("A cold week (%d°F on average): upkeep's up." % roundi(w.temp))
+	elif FarmWeather.hot(w):
+		out.append("Hot: %d°F on average. They're off their feed." % roundi(w.temp))
+	if FarmWeather.muddy(w) and not penned.is_empty():
+		out.append("Mud in the pens (%.1f in of rain): they gained less%s." % [w.rain, ", even bedded" if bedding else ""])
+	if Pasture.growing(from_day) and w.soil < FarmWeather.DRY:
+		out.append("Dry: the grass and the hay are slowing (the ground's at %d%% of its usual moisture)." % roundi(w.soil * 100.0))
+	return out
+
+
+## This week's forecast: the chance rain catches hay that's down (the week's rain, as a
+## forecast sees it).
+func forecast() -> float:
+	return HayField.forecast(day, rng, FarmWeather.wetness(weather.week(date), day))
 
 
 ## What the week's `health` (Health.week()) in `pen` comes to, as news.
@@ -435,11 +476,23 @@ static func health_news(pen: Pen, health: Dictionary) -> Array[String]:
 	return out
 
 
-## A week of `pen` on its ration from `from_day` (a pasture: grazed): its gain and cost
-## kept, the cost returned.
-func _feed(pen: Pen, from_day: int) -> float:
+## A week of `pen` on its ration from `from_day` in weather `w` (FarmWeather.week()), a pasture
+## grazed: its gain and cost kept, the cost returned. In a cold or muddy week the pens get
+## extra straw (if you're bedding them).
+func _feed(pen: Pen, from_day: int, w := {}) -> float:
+	pen.last_straw = 0.0
 	if pen is Pasture:
-		return (pen as Pasture).graze(from_day)
+		return (pen as Pasture).graze(from_day, w)
+	var temp: float = w.get("temp", NAN)
+	var cold := temp < BED_COLD
+	var mud := FarmWeather.muddy(w)
+	if bedding and (cold or mud) and not pen.cattle.is_empty():
+		pen.last_straw = BEDDING * 7.0 * pen.cattle.size()
+		for a: Bovine in pen.cattle:
+			a.fed += BEDDING * 7.0
+		if cold:
+			temp += BED_WARMTH
+	var dock := MUD_DOCK * (0.5 if pen.last_straw > 0.0 else 1.0) if mud else 0.0
 	var gained := 0.0
 	var cost := 0.0
 	var lb := 0.0
@@ -450,13 +503,13 @@ func _feed(pen: Pen, from_day: int) -> float:
 	for a: Bovine in pen.cattle:
 		for d in 7:
 			eaten += Growth.eats(a.weight, pen.ration) * Growth.hay_share(pen.ration)
-			var r := a.feed(pen.ration, from_day + d, 1.0, drawn[1], drawn[2])
+			var r := a.feed(pen.ration, from_day + d, 1.0, drawn[1], drawn[2], temp, dock)
 			gained += r[0]
 			cost += r[1]
 	pen.last_gain = gained / (7.0 * pen.cattle.size()) if not pen.cattle.is_empty() else 0.0
-	pen.last_cost = cost
+	pen.last_cost = cost + pen.last_straw
 	# (The hay of your own was paid for when it was bought or made: what's in them, not the bill.)
-	return cost - (eaten * drawn[2] * drawn[0] / lb if lb > 0.0 else 0.0)
+	return cost + pen.last_straw - (eaten * drawn[2] * drawn[0] / lb if lb > 0.0 else 0.0)
 
 
 ## What all your cattle would bring this week, and what's in them.

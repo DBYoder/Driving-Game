@@ -168,11 +168,14 @@ func setup(path: String) -> void:
 	for i in Farm.PENS:
 		rations_menu.add_option("pen%d" % i, "Pen %d" % (i + 1), "")
 	rations_menu.add_option("care", "What you buy, as it comes home", "")
+	rations_menu.add_option("bedding", "In the cold and the mud", "")
 	rations_menu.add_button("done", "Done")
-	rations_menu.set_footer("▲ ▼ choose     ◀ ▶ a pen's ration (or the shots)     Enter / A: OK     Esc / B: back")
+	rations_menu.set_footer("▲ ▼ choose     ◀ ▶ change     Enter / A: OK     Esc / B: back")
 	rations_menu.adjusted.connect(func(id: String, step: int):
 		if id == "care":
 			farm.process = not farm.process
+		elif id == "bedding":
+			farm.bedding = not farm.bedding
 		else:
 			var pen := farm.pens[int(id.substr(3))]
 			pen.ration = Growth.next(pen.ration, step)
@@ -436,13 +439,15 @@ func _back_to_farm(menu: Menu, id: String) -> void:
 
 
 func _refresh_rations() -> void:
-	rations_menu.set_subtitle("%s  ·  %d°F on average this time of year" % [Challenge.describe_date(farm.date),
-		roundi(Growth.temperature(farm.day))])
+	var w := farm.weather.week(farm.date)
+	rations_menu.set_subtitle("%s  ·  This week: %s (%d°F's usual)" % [Challenge.describe_date(farm.date),
+		FarmWeather.describe(w), roundi(w.normal)])
 	for i in Farm.PENS:
 		var pen := farm.pens[i]
 		rations_menu.set_text("pen%d" % i, "%s (%s)" % [pen.name, pen.describe()])
 		rations_menu.set_value("pen%d" % i, Growth.RATIONS[pen.ration].name)
 	rations_menu.set_value("care", "Shots and wormer, $%d a head" % roundi(Health.PROCESS) if farm.process else "Nothing")
+	rations_menu.set_value("bedding", "Extra straw, $%.2f a head a day" % Farm.BEDDING if farm.bedding else "No straw")
 	rations_menu.set_body(rations_card(farm))
 
 
@@ -631,6 +636,11 @@ static func farm_card(farm_: Farm, market_: CattleMarket) -> Control:
 	var line := CarSelect._label("Grass:  " + "     ".join(grass), 15, Color.WHITE)
 	line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(line)
+	var w := farm_.weather.week(farm_.date)
+	var sky := CarSelect._label(("This week:  %s.  %s" % [FarmWeather.describe(w),
+		FarmWeather.describe_ground(w) if Pasture.growing(farm_.day) else ""]).strip_edges(), 15, Color.WHITE)
+	sky.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(sky)
 	for note: String in farm_.notes.slice(0, 4):  # (the most that fit: the overdraft, then the pens' news, first)
 		var label := CarSelect._label(note, 14, Menu.DIM)
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -669,9 +679,9 @@ static func rations_card(farm_: Farm) -> Control:
 		box.add_child(center)
 	var notes := "Grass hay holds them, and takes flesh off. Hay & corn grows a calf without fleshing it: for feeders going " \
 		+ "back through the ring. Corn & distillers puts on the most, and flesh with it: for finishing (feeder buyers dock a " \
-		+ "fleshy calf). A lb a day a head as they are now, on average hay bought in; on grass, the move screen.\n\n" \
-		+ "Shots as they come home take some of the shipping fever off (the more, the less they'd had), and they'll bring " \
-		+ "more as feeders: buyers pay for \"double vacc, weaned\"." \
+		+ "fleshy calf). A lb a day a head as they are now, on average hay bought in; on grass, the move screen.\n" \
+		+ "Shots as they come home take some of the shipping fever off, and buyers pay more for \"double vacc, weaned\". " \
+		+ "Straw, in a week under %d°F or in the mud, keeps off some of the cold and half of what the mud costs." % roundi(Farm.BED_COLD) \
 		+ (" You've lost %d head." % farm_.died if farm_.died > 0 else "")
 	var label := CarSelect._label(notes, 15, Menu.DIM)
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

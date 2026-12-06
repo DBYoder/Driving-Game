@@ -495,6 +495,33 @@ current one.
     turned poor doers, and when pinkeye or foot rot comes through.
   - **Still to come:** the weather (item 20) making it worse in the cold and wet, and pulling
     poor doers out to sell on their own.
+- **Item 20 is the weather and the seasons** (`FarmWeather`; the week's weather on the
+  farm's screen and Feed and care).
+  - **Each week has its own weather,** off the farm's seed and the year, so it's the same
+    whenever you look. Its temperature strays from Iowa's usual for the week (by 9°F in the
+    winter, 3.5°F in July) and carries on from the week before, so cold and hot spells last.
+    Its rain is the month's usual (about 36 inches a year) more or less: about one week in
+    five next to dry, now and then a soaker. Under freezing it's snow.
+  - **One year in eight is a drought:** May through September get under half their rain and
+    the summer runs 3°F hotter. One in eight is wet: April through July get half again more.
+  - **The cold puts their upkeep up** (it always did, on the months' averages; now it's the
+    week's), and **over 75°F they eat less**, down to 30% less.
+  - **Rain on the pens when it isn't frozen makes mud** (0.8 in or more in a week): they gain
+    15% less, and foot rot comes in any month. **Extra straw** ($0.20 a head a day, on unless
+    you turn it off on Feed and care) goes down in a week under 20°F or in the mud. It's as
+    good as 10°F warmer to them and halves what the mud costs.
+  - **A cold snap** (12°F or more under the usual) brings on half again as much shipping fever
+    in calves just home. **The heat** brings more pinkeye.
+  - **The grass and the hay ground grow with the rain soaked into the ground** (its moisture
+    a running share of the usual), and slump in a week over 85°F. A drought summer's grass
+    grows about half what it would.
+  - **The hay forecast is the coming week's rain** as a forecast sees it: the month's chance,
+    more for a wet week, give or take.
+  - **The week's notes:** a cold snap or a cold week, the heat, mud in the pens, and the
+    ground drying out in the growing season. The bill says what the straw cost.
+  - **Still to come:** the driving game's conditions showing the week outside the Casey's
+    windows, a drought pushing feeder prices down and hay prices up (with the market events,
+    item 23), and hauling in the weather.
 - **A new collection scene** boots into the hub. Each game is its own scene, entered from the
   hub and returning to it.
 - **Records and leaderboards are keyed by game.**
@@ -573,7 +600,7 @@ further down are rougher and will be re-planned once we get there.
 - [x] 17. Grass and pastures
 - [x] 18. Hay, and the 11 AM hay sale
 - [x] 19. Health
-- [ ] 20. Weather and the seasons
+- [x] 20. Weather and the seasons
 - [ ] 21. Money: the loan, the banker, the fees
 - [ ] 22. The career save
 - [ ] 23. The cattle cycle and market events

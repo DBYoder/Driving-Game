@@ -5,7 +5,8 @@ extends RefCounted
 ## for hay, three or four times a summer. When's your call. Cut it young and it's good hay, but
 ## not much of it; let it grow and there's more, but it's coarser past its bloom. And rain on
 ## hay that's down, before it's baled, takes the best of it: the week's forecast says how
-## likely that is (till the weather, item 20, brings the rain itself).
+## likely that is: it's the coming week's rain (item 20: FarmWeather). It grows with the
+## rain in the ground, like the pastures.
 ##
 ## The mowing and raking are by the acre and the baling by the bale (custom rates, hired);
 ## the bales come home to your barn (Hay) at what they cost to make.
@@ -23,8 +24,7 @@ const MOW := 28.0  ## $ an acre: mowing and raking, hired
 const BALING := 14.0  ## $ a bale: baling and hauling it home, hired
 const RENT := 180.0  ## $ an acre a year (Iowa hay ground, about)
 const WEATHER := 0.006  ## of what's standing, lost a day while it's not growing
-## The chance rain catches hay that's down, by month (the forecast's middle; the weather's
-## own comes with item 20).
+## The chance rain catches hay that's down in a week with the usual rain, by month.
 const RAIN := [0.2, 0.2, 0.25, 0.3, 0.35, 0.3, 0.2, 0.2, 0.25, 0.25, 0.2, 0.2]
 
 var name := "Hay ground"
@@ -34,14 +34,15 @@ var cuttings := 0  ## this year's
 var year_day := 0  ## (the day of the year it was last grown to: a new year starts the cuttings over)
 
 
-## A week of growing from `from_day` (or weathering, out of season). Returns the week's rent.
-func grow(from_day: int) -> float:
+## A week of growing from `from_day` (or weathering, out of season), `weather` as well as in an
+## average week (FarmWeather.grass()). Returns the week's rent.
+func grow(from_day: int, weather := 1.0) -> float:
 	for d in 7:
 		var day := posmod(from_day + d - 1, 365) + 1
 		if day < year_day:
 			cuttings = 0
 		year_day = day
-		standing += Pasture.rate(day) * YIELD
+		standing += Pasture.rate(day) * YIELD * weather
 		if not Pasture.growing(day):
 			standing = maxf(standing * (1.0 - WEATHER), STUBBLE)
 	return RENT * acres / 52.0
@@ -86,11 +87,12 @@ func cut(rained := false) -> Hay:
 	return hay
 
 
-## The week's chance of rain on hay that's down, `day` of the year, as forecast (`rng`: the
-## forecast's own; its middle's RAIN's).
-static func forecast(day: float, rng: RandomNumberGenerator) -> float:
+## The week's chance of rain on hay that's down, `day` of the year, as forecast: the month's
+## (RAIN), more in a week that's going to be wetter than usual (`wet`: its rain against the
+## usual, FarmWeather.wetness()), give or take what a forecast can't know (`rng`: its own).
+static func forecast(day: float, rng: RandomNumberGenerator, wet := 1.0) -> float:
 	var month := clampi(int(fposmod(day - 1.0, 365.0) / (365.0 / 12.0)), 0, 11)
-	return clampf(RAIN[month] + rng.randfn(0.0, 0.15), 0.05, 0.8)
+	return clampf(RAIN[month] * pow(maxf(wet, 0.0), 0.7) + rng.randfn(0.0, 0.08), 0.05, 0.8)
 
 
 ## "dry (10% chance of rain on hay that's down)" / "showers likely (55%...)"

@@ -11,6 +11,10 @@ extends RefCounted
 ## a few never get over it: poor doers, that gain less from then on. Processing what you buy
 ## when it comes home (vaccinating and deworming) takes some of the risk off. And the seasons
 ## bring their own: pinkeye on summer grass, foot rot in the spring mud of the pens.
+##
+## The weather (item 20: FarmWeather) makes it worse: a cold snap on calves just home brings
+## on more shipping fever, mud in the pens more foot rot (in any month it isn't frozen), and
+## the heat more pinkeye.
 
 const SHOTS := ["no shots", "vaccinated", "double vacc"]
 const WEANED_HOME := 30  ## days on your farm: off the cow long enough to count as weaned
@@ -45,6 +49,9 @@ const CARE_FADE := Vector2(550.0, 800.0)  ## lb: the full premium up to the firs
 ## The seasons' own: [name, months (1–12), on grass (true) or in the pens (false), chance a
 ## week, $ to treat, days off their gain].
 const AILMENTS := [["pinkeye", [6, 7, 8], true, 0.03, 15.0, 5], ["foot rot", [3, 4, 5], false, 0.015, 20.0, 7]]
+const SNAPPED := 1.5  ## a cold snap: this much more shipping fever
+const MUD_ROT := 2.5  ## mud in the pens: this much more foot rot (and in any month)
+const HEAT_EYE := 1.5  ## hot: this much more pinkeye
 
 
 ## The chance one of a `kind` lot at `weight` and looked after so comes down with shipping
@@ -75,16 +82,19 @@ static func expected(risk_: float) -> Vector2:
 	return Vector2(BACKGROUND * 26.0 + risk_ * MORTALITY, risk_ * VET)
 
 
-## A week of `pen`'s health from `from_day` (`rng`: the farm's): who comes down with what, is
-## treated, dies or turns a poor doer. The dead are out of the pen. Returns {"sick": n,
-## "died": n, "poor": n, "vet": $, "ailments": {name: n}}.
-static func week(pen: Pen, from_day: int, rng: RandomNumberGenerator) -> Dictionary:
+## A week of `pen`'s health from `from_day` in weather `w` (FarmWeather.week(); {}: an
+## average week; `rng`: the farm's): who comes down with what, is treated, dies or turns a
+## poor doer. The dead are out of the pen. Returns {"sick": n, "died": n, "poor": n, "vet": $,
+## "ailments": {name: n}}.
+static func week(pen: Pen, from_day: int, rng: RandomNumberGenerator, w := {}) -> Dictionary:
+	var stress := SNAPPED if FarmWeather.snap(w) else 1.0
+	var mud := FarmWeather.muddy(w) and not pen is Pasture
 	var out := {"sick": 0, "died": 0, "poor": 0, "vet": 0.0, "ailments": {}}
 	var month := clampi(int(fposmod(from_day - 1.0, 365.0) / (365.0 / 12.0)), 0, 11) + 1
 	var dead: Array[Bovine] = []
 	for a: Bovine in pen.cattle:
 		if a.sick_risk > 0.0 and a.days < WEEKS * 7:
-			if rng.randf() < 1.0 - pow(1.0 - a.sick_risk, 1.0 / WEEKS):
+			if rng.randf() < (1.0 - pow(1.0 - a.sick_risk, 1.0 / WEEKS)) * stress:
 				a.sick_risk = 0.0  # (they don't get it twice)
 				out.sick += 1
 				out.vet += VET
@@ -101,7 +111,12 @@ static func week(pen: Pen, from_day: int, rng: RandomNumberGenerator) -> Diction
 		elif a.sick_risk > 0.0:
 			a.sick_risk = 0.0  # (past the danger)
 		for ail: Array in AILMENTS:
-			if month in ail[1] and (pen is Pasture) == ail[2] and rng.randf() < ail[3]:
+			var chance: float = ail[3]
+			if ail[0] == "foot rot" and mud:
+				chance *= MUD_ROT
+			elif ail[0] == "pinkeye" and FarmWeather.hot(w):
+				chance *= HEAT_EYE
+			if (month in ail[1] or ail[0] == "foot rot" and mud) and (pen is Pasture) == ail[2] and rng.randf() < chance:
 				out.ailments[ail[0]] = out.ailments.get(ail[0], 0) + 1
 				out.vet += ail[4]
 				a.fed += ail[4]
