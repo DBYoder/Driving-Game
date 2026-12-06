@@ -39,6 +39,7 @@ var hay_menu: Menu  ## the hay in your barn, the hay ground, and off to the hay 
 var hay_sale: HaySaleScreen  ## Thursday's 11 AM hay sale
 var sell_menu: Menu  ## what your pens and pastures send to the sale, and your floor
 var report_menu: Menu  ## the weekly market report
+var bank_menu: Menu  ## your money, the loan and the year's fees
 var farm: Farm  ## your farm, while the game's running (the career save is item 22)
 var market := CattleMarket.new()  ## (the farm's prices)
 var barn: SaleRingScreen  ## the sale barn's ring
@@ -154,10 +155,10 @@ func setup(path: String) -> void:
 			barn_menu.open(_line(barn_menu, "daily" if barn.daily != "" else "sale")))
 
 	farm_menu = _menu("YOUR FARM", "", "center", 34, 6)
-	farm_menu.set_row_size(22)
 	farm_menu.set_row_size(20)
+	farm_menu.set_tight()
 	for b: Array in [["rations", "Feed and care"], ["move", "Move cattle"], ["hay", "Hay"], ["sell", "Cattle to sell"],
-			["sale", "Go to the sale"], ["week", "Feed to next Thursday"], ["back", "Back"]]:
+			["bank", "The bank"], ["sale", "Go to the sale"], ["week", "Feed to next Thursday"], ["back", "Back"]]:
 		farm_menu.add_button(b[0], b[1])
 	farm_menu.set_footer("▲ ▼ choose     Enter / A: OK     Esc / B: back")
 	farm_menu.chosen.connect(_on_farm)
@@ -214,6 +215,13 @@ func setup(path: String) -> void:
 	report_menu.add_button("back", "Back")
 	report_menu.chosen.connect(func(_id): _close_report())
 	report_menu.closed.connect(_close_report)
+
+	bank_menu = _menu("THE BANK", "", "center", 34, 6)
+	bank_menu.set_row_size(22)
+	bank_menu.add_button("done", "Done")
+	bank_menu.set_footer("Enter / A: OK     Esc / B: back")
+	bank_menu.chosen.connect(func(_id): _back_to_farm(bank_menu, "bank"))
+	bank_menu.closed.connect(func(): _back_to_farm(bank_menu, "bank"))
 
 	sell_menu = _menu("TO THE SALE", "", "center", 34, 6)
 	sell_menu.set_row_size(20)
@@ -363,6 +371,12 @@ func _on_farm(id: String) -> void:
 			farm_menu.close()
 			_refresh_sell()
 			sell_menu.open()
+		"bank":
+			farm_menu.close()
+			bank_menu.set_subtitle("%s  ·  Your banker: %s  ·  The yearly review: %s" % [Challenge.describe_date(farm.date), Bank.BANKER,
+				Challenge.describe_date(Bank.next_review(farm.date))])
+			bank_menu.set_body(bank_card(farm))
+			bank_menu.open()
 		"sale":
 			if farm.to_sale:
 				farm_menu.close()
@@ -370,6 +384,9 @@ func _on_farm(id: String) -> void:
 			else:
 				farm_menu.set_subtitle("You've been to this week's sale. Feed them on to next Thursday's.")
 		"week":
+			if farm.to_sale and farm.bank.calling() and farm.selling() > 0:
+				farm_menu.set_subtitle("%s's sending your cattle to this Thursday's sale: go to the sale first." % Bank.BANKER)
+				return
 			farm.week()
 			_refresh_farm()
 		"back":
@@ -378,8 +395,8 @@ func _on_farm(id: String) -> void:
 
 
 func _refresh_farm() -> void:
-	farm_menu.set_subtitle("%s  ·  %s in the bank  ·  %d head, room for %d in the pens" % [Challenge.describe_date(farm.date),
-		SaleRingScreen._money(farm.cash), farm.head(), farm.room()])
+	farm_menu.set_subtitle("%s  ·  %s  ·  %d head, room for %d in the pens" % [Challenge.describe_date(farm.date),
+		farm.money_text(), farm.head(), farm.room()])
 	var selling := farm.selling()
 	farm_menu.set_text("hay", ("Hay: %d bales" % Hay.count(farm.bales()) if not farm.hay.is_empty() else "Hay: none, buying it in")
 		+ (", ready to cut" if farm.hay_field.can_cut(farm.day) else ""))
@@ -525,6 +542,9 @@ func _on_sell(id: String, step: int) -> void:
 	if _sale_on():
 		sell_menu.set_subtitle("The sale's under way: too late to change what's in it.")
 		return
+	if farm.bank.calling():
+		sell_menu.set_subtitle("%s's sending them all to the sale, with no floor: it's not up to you." % Bank.BANKER)
+		return
 	if id == "floor":
 		farm.floor_share = Farm.FLOORS[posmod(Farm.FLOORS.find(farm.floor_share) + step, Farm.FLOORS.size())]
 	else:
@@ -594,8 +614,9 @@ static func sell_card(farm_: Farm, market_: CattleMarket) -> Control:
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		box.add_child(label)
 	var notes := "Buyers pay more for an even lot, and for numbers: fewer than %d feeders in a lot bring less. " % Lot.SMALL \
-		+ "The barn takes %s of what they bring and the checkoff $%d a head. Under your floor they come home, at $%d a head." % [
-		Notebook.commission(), roundi(Notebook.CHECKOFF), roundi(Farm.NO_SALE_FEE)]
+		+ ("The barn takes %s of what they bring, $%d a head yardage and the $%d checkoff; the trucking there's $%d a head. " \
+		+ "Under your floor they come home, at $%d a head and the trucking back.") % [Notebook.commission(), roundi(Farm.YARDAGE),
+		roundi(Notebook.CHECKOFF), roundi(Farm.TRUCKING), roundi(Farm.NO_SALE_FEE)]
 	if lots.is_empty():
 		notes = "Nothing to sell yet: ◀ ▶ on a pen to send it to the sale. " + notes
 	var label := CarSelect._label(notes, 15, Menu.DIM)
@@ -646,6 +667,52 @@ static func farm_card(farm_: Farm, market_: CattleMarket) -> Control:
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		label.custom_minimum_size.x = 720
 		box.add_child(label)
+	return box
+
+
+## Your money and the loan, what you're worth (and were at the last review), and what the
+## interest, the barn and the trucking have taken since.
+static func bank_card(farm_: Farm) -> Control:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 8)
+	var bank := farm_.bank
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 26)
+	grid.add_theme_constant_override("v_separation", 0)
+	var loan := Bank.loan(farm_.cash)
+	var rows: Array = [
+		["On the operating loan" if loan > 0.0 else "In the bank", SaleRingScreen._money(absf(farm_.cash))],
+		["Your line", "%s at %s%% a year: %s" % [SaleRingScreen._money(bank.line), ("%.1f" % (Bank.RATE * 100.0)).trim_suffix(".0"),
+			"%s over it" % SaleRingScreen._money(bank.over(farm_.cash)) if bank.over(farm_.cash) > 0.0
+			else "%s left on it" % SaleRingScreen._money(bank.line - loan)]],
+		["Your cattle, at this week's prices", SaleRingScreen._money(farm_.worth(farm_.market))],
+		["Your hay, at this week's prices", SaleRingScreen._money(farm_.hay_worth())],
+		["What you're worth", "%s (%s %s)" % [SaleRingScreen._money(farm_.net_worth()),
+			"at the review, " + Challenge.describe_date(bank.reviewed) if bank.reviewed != "" else "to start with",
+			SaleRingScreen._money(bank.worth_then)]],
+		["", ""],
+		["SINCE %s" % ("THE REVIEW" if bank.reviewed != "" else "YOU STARTED"), ""],
+		["Interest", SaleRingScreen._money(bank.interest)]]
+	for fee: String in Bank.FEES:
+		if bank.fees.get(fee, 0.0) > 0.0:
+			rows.append([Bank.FEE_NAMES[fee], SaleRingScreen._money(bank.fees[fee])])
+	for row: Array in rows:
+		for i in 2:
+			var label := CarSelect._label(row[i], 16, Menu.GOLD if row[0].begins_with("SINCE") or i == 0 else Color.WHITE)
+			label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if i == 0 else HORIZONTAL_ALIGNMENT_LEFT
+			grid.add_child(label)
+	var center := CenterContainer.new()
+	center.add_child(grid)
+	box.add_child(center)
+	var notes := CarSelect._label(("What you spend comes out of your own money first, then off the line; what comes in pays the loan " \
+		+ "down first. It's %s%% a year on the loan, and %d%% more on anything over the line. Over it, %s calls: nothing more bought " \
+		+ "till you're back under, and %d weeks over, he sends your cattle to the sale. Each February he goes over your year and sets " \
+		+ "the line for the next: %d times what you're worth, up to %s.") % [("%.1f" % (Bank.RATE * 100.0)).trim_suffix(".0"),
+		roundi(Bank.PENALTY * 100.0), Bank.BANKER, Bank.CALL_WEEKS, roundi(Bank.LEVERAGE), SaleRingScreen._money(Bank.MOST)], 15, Menu.DIM)
+	notes.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	notes.custom_minimum_size.x = 720
+	box.add_child(notes)
 	return box
 
 
@@ -803,7 +870,7 @@ func any_open() -> bool:
 
 func close_all() -> void:
 	for m: Menu in [hub, title, pause, settings, records, leaderboard, daily, barn_menu, barn_daily, farm_menu, sell_menu, report_menu, rations_menu, move_menu,
-			hay_menu]:
+			hay_menu, bank_menu]:
 		m.close()
 	barn.visible = false
 	hay_sale.visible = false

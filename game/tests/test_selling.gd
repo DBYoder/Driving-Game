@@ -86,12 +86,15 @@ func test_sold_and_no_sale() -> void:
 	var lots := farm.consign(market)
 	var cash := farm.cash
 	var fee := farm.no_sale(lots[0])
-	check(fee == Farm.NO_SALE_FEE * lots[0].head and farm.cash == cash - fee and farm.head() == Farm.START[0],
-		"no sale: they stay, at the barn's fee ($%d)" % fee)
+	check(is_equal_approx(fee, (Farm.NO_SALE_FEE + 2.0 * Farm.TRUCKING) * lots[0].head) and farm.cash == cash - fee and farm.head() == Farm.START[0],
+		"no sale: they stay, at the barn's fee and the trucking there and back ($%d)" % fee)
 	cash = farm.cash
 	var net := farm.sold(lots[1], 300.0)
 	var gross := 300.0 * lots[1].head * lots[1].weight / 100.0
-	check(is_equal_approx(net, gross * (1.0 - Notebook.COMMISSION) - Notebook.CHECKOFF * lots[1].head), "what they brought, less the commission and the checkoff")
+	check(is_equal_approx(net, gross * (1.0 - Notebook.COMMISSION) - (Notebook.CHECKOFF + Farm.YARDAGE + Farm.TRUCKING) * lots[1].head),
+		"what they brought, less the commission, the yardage, the checkoff and the trucking")
+	check(is_equal_approx(farm.bank.fees.commission, gross * Notebook.COMMISSION) and farm.bank.fees.yardage == Farm.YARDAGE * lots[1].head
+		and farm.bank.fees["no-sale"] == Farm.NO_SALE_FEE * lots[0].head, "the fees kept for the year: %s" % farm.bank.fees)
 	check(is_equal_approx(farm.cash, cash + net) and farm.head() == Farm.START[0] - lots[1].head
 		and not farm.pens[0].cattle.any(func(a): return a in lots[1].cattle), "out of the pens, the money in the bank")
 	farm.sale_over()
@@ -145,8 +148,9 @@ func test_selling_in_the_ring() -> void:
 			ring._process(1.0 / 20.0)
 			t += 1.0 / 20.0
 	check(ring.passed == 1 and farm.head() == head - (mine[1] as Lot).head, "the bottoms home again, the tops sold")
-	check(ring.head_sold == (mine[1] as Lot).head and is_equal_approx(farm.cash, cash + ring.sold_net - Farm.NO_SALE_FEE * (mine[0] as Lot).head),
-		"the tops' money in, the no-sale fee out")
+	check(ring.head_sold == (mine[1] as Lot).head
+		and is_equal_approx(farm.cash, cash + ring.sold_net - (Farm.NO_SALE_FEE + 2.0 * Farm.TRUCKING) * (mine[0] as Lot).head),
+		"the tops' money in, the no-sale fee and the trucking out")
 	check(ring.result.begins_with("Sold to "), ring.result)
 	while not ring.finished:
 		ring.skip_ahead()

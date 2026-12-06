@@ -7,7 +7,8 @@ extends RefCounted
 ## go back as steers); thin cows are fed up and go back fleshier. Fat cattle and market
 ## bulls are the packers', and bred cows wait for a cow herd. Buying for an order (a sale
 ## day, the daily sale), the plans are a feedlot's, at set costs; buying for your farm,
-## they're your rations' (Growth): how long they take and what they cost in this season.
+## they're your rations' (Growth): how long they take and what they cost in this season, and
+## the trucking home and back to the barn, and its yardage (Farm), count too.
 
 const ADG := {"steer": 2.5, "heifer": 2.3, "bull": 2.3}  ## lb a day on the ration (a cut bull's set back a while)
 const GROW := 300.0  ## the most to put on a feeder...
@@ -56,7 +57,7 @@ static func plan(lot: Lot, market: CattleMarket, day: float, quality: float, rat
 						p = _plan(lot, market, day, gains[i], ADG[lot.sex], COST_OF_GAIN, quality, sell_sex)
 					elif i < fed.size():  # (on a rich ration they come back fleshy, and are docked for it)
 						var flesh := Growth.flesh_after(Growth.FLESH_START, ration, fed[i][0])
-						p = _priced(lot, market, day, gains[i], fed[i][0], fed[i][1], quality - Growth.fleshy(flesh), sell_sex)
+						p = _priced(lot, market, day, gains[i], fed[i][0], fed[i][1], quality - Growth.fleshy(flesh), sell_sex, true)
 						p.ration = ration
 						p.flesh = flesh
 					if not p.is_empty() and (best.is_empty() or p.break_even > best.break_even):
@@ -72,7 +73,7 @@ static func plan(lot: Lot, market: CattleMarket, day: float, quality: float, rat
 			for ration: String in rations:
 				var fed := _fed(lot, ration, day, [COW_GAIN], true)
 				if not fed.is_empty():
-					var p := _priced(lot, market, day, COW_GAIN, fed[0][0], fed[0][1], sell_quality, lot.sex)
+					var p := _priced(lot, market, day, COW_GAIN, fed[0][0], fed[0][1], sell_quality, lot.sex, true)
 					p.ration = ration
 					if best.is_empty() or p.break_even > best.break_even:
 						best = p
@@ -102,9 +103,10 @@ static func _fed(lot: Lot, ration: String, day: float, gains: Array, cow: bool) 
 ## as `sell_sex`. A feeder's death loss and vet bill go with how risky they are (Health:
 ## their shots, weaning, weight and how many farms they're off), less for the shots you give
 ## them as they come home (and what that costs); sold again, they've been weaned and had
-## their shots, and bring more for it.
+## their shots, and bring more for it. For your `farm`, the trucking there and back and the
+## barn's yardage come off too.
 static func _priced(lot: Lot, market: CattleMarket, day: float, gain: float, days: float, feed: float,
-		sell_quality: float, sell_sex: String) -> Dictionary:
+		sell_quality: float, sell_sex: String, farm := false) -> Dictionary:
 	var sell_day := fposmod(day + days - 1.0, 365.0) + 1.0
 	var sell_weight := lot.weight + gain
 	var sell_price := market.price(lot.kind, sell_day, sell_quality, sell_weight, sell_sex, lot.holstein)
@@ -116,6 +118,8 @@ static func _priced(lot: Lot, market: CattleMarket, day: float, gain: float, day
 		sell_price *= Health.price(lot.kind, mini(lot.vacc + 1, 2), true, lot.sources, sell_weight)
 	var gross := sell_price * sell_weight / 100.0
 	var net: float = gross * (1.0 - death) * (1.0 - COMMISSION) - CHECKOFF - feed
+	if farm:
+		net -= 2.0 * Farm.TRUCKING + Farm.YARDAGE  # (trucked home, and back to the barn to sell)
 	var carry := lot.weight / 100.0 * (1.0 + INTEREST * days / 365.0)  # what each $/cwt you pay costs by then
 	return {"ok": true, "days": int(round(days)), "sell_day": sell_day, "sell_weight": sell_weight, "sell_price": sell_price,
 		"net": net, "carry": carry, "break_even": net / carry, "top": (net - PROFIT) / carry}

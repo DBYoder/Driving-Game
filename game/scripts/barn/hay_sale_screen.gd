@@ -112,7 +112,7 @@ func next_lot() -> void:
 
 ## Whether you can pay for the lot at what he's asking.
 func can_afford() -> bool:
-	return farm.cash >= auction.ask * auction.lot.head
+	return farm.spendable() >= auction.ask * auction.lot.head
 
 
 func bid() -> void:
@@ -198,8 +198,8 @@ func _refresh() -> void:
 	_when.text = "%s  ·  %s" % [Challenge.describe_date(sale.date), "%d lots" % sale.lots.size() if finished
 		else "Lot %d of %d" % [index + 1, sale.lots.size()]]
 	_result.text = result
-	_yours.text = "In your barn: %d bales, %s at what you're feeding.  %s in the bank." % [Hay.count(farm.bales()),
-		Pasture.weeks_text(farm.hay_weeks()).replace("it grows more than they eat", "none being fed"), SaleRingScreen._money(farm.cash)]
+	_yours.text = "In your barn: %d bales, %s at what you're feeding.  %s to spend, with your line." % [Hay.count(farm.bales()),
+		Pasture.weeks_text(farm.hay_weeks()).replace("it grows more than they eat", "none being fed"), SaleRingScreen._money(farm.spendable())]
 	_bid.disabled = finished or auction.over() or auction.high == you or not can_afford()
 	if finished:
 		_lot.text = "The hay's all sold."

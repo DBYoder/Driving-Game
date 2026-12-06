@@ -4,7 +4,7 @@ extends Node
 ##   HighwayOne --headless --fixed-fps 60 -- --qa-menus
 ## The Kalona hub (in the Casey's, its camera turning to each line's thing; on a route without
 ## it, its car drives itself, on runs that don't count) → the sale barn → its
-## ring (a bid) → the daily sale's card and its ring → your farm (a ration, a week's feeding,
+## ring (a bid) → the daily sale's card and its ring → your farm (a ration, the bank, a week's feeding,
 ## a pen to sell, sorted, with a floor; its sale, your lot through the ring) → the market
 ## report → the records,
 ## by game → the driving
@@ -165,17 +165,30 @@ func _ready() -> void:
 		func():
 			var farm: Farm = main.menus.farm
 			_expect(main.menus.farm_menu.visible and main.menus.farm_menu.selected_id() == "hay", "Esc: back to the farm")
+			_press("menu_down", 2)
+			_expect(main.menus.farm_menu.selected_id() == "bank", "▼ ▼ to The bank")
+			_press("menu_accept"),
+		func():
+			var bank: Menu = main.menus.bank_menu
+			_expect(bank.visible and _texts(bank).has("Your line") and _texts(bank).has("What you're worth"),
+				"the bank: your money or the loan, your line, what you're worth")
+			_press("menu_back"),
+		func():
+			var farm: Farm = main.menus.farm
+			_expect(main.menus.farm_menu.visible and main.menus.farm_menu.selected_id() == "bank", "Esc: back to the farm")
 			_date = farm.date
-			_press("menu_down", 3)
-			_expect(main.menus.farm_menu.selected_id() == "week", "▼ to Feed to next Thursday")
+			_cash = farm.cash
+			_press("menu_down", 2)
+			_expect(main.menus.farm_menu.selected_id() == "week", "▼ ▼ to Feed to next Thursday")
 			_press("menu_accept"),
 		func():
 			var farm: Farm = main.menus.farm
 			var north := farm.pastures()[0] as Pasture
 			_expect(farm.date != _date and north.last_grazed > 0.0 and farm.head() == Farm.START[0],
 				"a week on the north pasture's winter grass: %.1f lb a day, %s" % [north.last_gain, north.describe_grass(farm.day)])
-			_press("menu_up", 2)
-			_expect(main.menus.farm_menu.selected_id() == "sell", "▲ ▲ to Cattle to sell")
+			_expect((_cash >= 0.0) == (farm.bank.last_interest == 0.0), "the week's interest on the loan: $%.2f" % farm.bank.last_interest)
+			_press("menu_up", 3)
+			_expect(main.menus.farm_menu.selected_id() == "sell", "▲ ▲ ▲ to Cattle to sell")
 			_press("menu_accept"),
 		func():
 			var sell: Menu = main.menus.sell_menu
@@ -193,7 +206,7 @@ func _ready() -> void:
 		func():
 			_expect(main.menus.farm_menu.visible and main.menus.farm_menu.selected_id() == "sell"
 				and main.menus.farm.selling() == Farm.START[0], "Done: back to the farm, the north pasture's to sell")
-			_press("menu_down")
+			_press("menu_down", 2)
 			_press("menu_accept"),
 		func():
 			var ring: SaleRingScreen = main.menus.barn

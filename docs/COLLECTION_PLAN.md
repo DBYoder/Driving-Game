@@ -522,6 +522,35 @@ current one.
   - **Still to come:** the driving game's conditions showing the week outside the Casey's
     windows, a drought pushing feeder prices down and hay prices up (with the market events,
     item 23), and hauling in the weather.
+- **Item 21 is money** (`Bank`; **The bank** on the farm's screen).
+  - **Your own money and an operating loan:** you start with $50,000 of your own (it was
+    $150,000) and a line from the bank of three times that. What you spend comes out of your
+    money first, then off the line; what comes in pays the loan down first. The loan's 8% a
+    year, charged weekly.
+  - **The sale's budget is what's left on the line.** The ring and the hay sale let you bid up
+    to your money and the line; in the ring that counts the trucking and the shots on what
+    you'd bring home.
+  - **Over the line, the banker calls** (Roger, made up). He charges 4% more on what's over,
+    and nothing more is bought till you're under. After four weeks over, he sends everything
+    you've got to the sale with no floor.
+  - **The yearly review, the first Thursday in February:**
+    - He adds up what you're worth: your money less the loan, plus the cattle and the hay at
+      that week's prices.
+    - He says how the year went.
+    - He sets the next year's line: three times what you're worth, in $5,000 steps, up to
+      $500,000.
+    - If you're worth less than nothing, he calls the loan.
+  - **The fees.** Besides the commission (2.5%) and the checkoff ($1 a head):
+    - the barn takes $2 a head yardage on what it sells for you (a typical rate)
+    - hired trucking is $5 a head each way, till you haul your own
+    - a no-sale costs the $5 fee plus the trucking there and back
+    - the notebook's plans for your farm count the trucking and the yardage, and your own
+      lots' break-even in the ring counts them all
+  - **The bank's screen** shows your money or the loan, the line and what's left on it, the
+    cattle and hay at this week's prices, and what you're worth now and at the last review.
+    It also shows the year's interest and the fees by kind.
+  - **Still to come:** spending on facilities (a shed against the cold, more pens), and the
+    save (item 22) keeping the bank.
 - **A new collection scene** boots into the hub. Each game is its own scene, entered from the
   hub and returning to it.
 - **Records and leaderboards are keyed by game.**
@@ -601,7 +630,7 @@ further down are rougher and will be re-planned once we get there.
 - [x] 18. Hay, and the 11 AM hay sale
 - [x] 19. Health
 - [x] 20. Weather and the seasons
-- [ ] 21. Money: the loan, the banker, the fees
+- [x] 21. Money: the loan, the banker, the fees
 - [ ] 22. The career save
 - [ ] 23. The cattle cycle and market events
 - [ ] 24. Fat cattle, grading and BQA

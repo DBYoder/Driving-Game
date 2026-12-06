@@ -15,6 +15,7 @@ const DIM := Color(0.85, 0.87, 0.9)
 
 var selected := 0
 var row_size := 26  ## the lines' font size
+var tight := false  ## the lines without the buttons' padding above and below (a menu with a lot on it)
 var items: Array[Dictionary] = []  ## {id, text, option: bool, value: String}
 var _rows: Array[Button] = []
 var _panel: PanelContainer
@@ -69,6 +70,19 @@ func set_row_size(size: int) -> void:
 	row_size = size
 	for b: Button in _rows:
 		b.add_theme_font_size_override("font_size", size)
+
+
+## The lines without the buttons' padding above and below them, for a menu with a lot on it.
+func set_tight() -> void:
+	tight = true
+	for b: Button in _rows:
+		_tighten(b)
+
+
+func _tighten(b: Button) -> void:
+	var none := StyleBoxEmpty.new()
+	for state in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
+		b.add_theme_stylebox_override(state, none)
 
 
 ## How much the panel hides what's behind it (0 to 1; 0.82 unless set).
@@ -192,6 +206,8 @@ func _add_row() -> void:
 	b.add_theme_font_size_override("font_size", row_size)
 	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		b.add_theme_color_override(state, Color.WHITE)
+	if tight:
+		_tighten(b)
 	b.mouse_entered.connect(func():
 		if visible and selected != i:
 			selected = i

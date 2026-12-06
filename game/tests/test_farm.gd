@@ -61,7 +61,8 @@ func test_the_farm_starts() -> void:
 	check(farm.head() == Farm.START[0] and farm.room() == Farm.PENS * Pen.ROOM - Farm.START[0], "and room for more")
 	var w := farm.pens[0].weight()
 	check(w > 560.0 and w < 600.0, "a week on feed already: %.0f#" % w)
-	check(farm.cash < Farm.CASH - 150000.0 * 0.0 and farm.cash > Farm.CASH - 80000.0, "paid for out of the bank: %s left" % farm.cash)
+	check(farm.cash < 0.0 and farm.cash > Farm.CASH - 80000.0, "paid for, some of it on the loan: %s" % farm.cash)
+	check(farm.bank.line == Bank.LEVERAGE * Farm.CASH and farm.spendable() > 100000.0, "a line of %s on your own money" % farm.bank.line)
 	check(farm.pens[0].describe() == "32 Angus steers" and not farm.notes.is_empty(), "%s: %s" % [farm.pens[0].describe(), farm.notes])
 
 
@@ -74,7 +75,7 @@ func test_buying_into_the_pens() -> void:
 	var paid := 0.0
 	for a: Bovine in farm.pens[1].cattle:
 		paid += a.paid
-	check_near(farm.cash, cash - paid - Health.PROCESS * 20, 0.01, "paid for, and processed as they came home")
+	check_near(farm.cash, cash - paid - (Health.PROCESS + Farm.TRUCKING) * 20, 0.01, "paid for, trucked home and processed as they came home")
 	check(paid > 20 * 4.5 * 380.0 * 0.9 and paid < 20 * 4.5 * 380.0 * 1.1, "about 20 × 450# × $380 (%.0f)" % paid)
 	check(farm.buy(_lot(Pen.ROOM, 500.0), 350.0) == Pen.ROOM and farm.pens[2].cattle.size() == Pen.ROOM, "a pen's worth, into the next empty one")
 	check(farm.buy(_lot(Pen.ROOM, 500.0), 350.0) == Pen.ROOM, "and another")
@@ -99,7 +100,10 @@ func test_a_week() -> void:
 	var rent := Pasture.RENT * 80.0 / 52.0 + HayField.RENT * farm.hay_field.acres / 52.0
 	var own_hay := (had - farm.bales()) * float(Farm.START_HAY[3])  # (paid for already)
 	check(own_hay > 0.0 and farm.last_bought_in == 0.0, "fed out of your own hay (%.1f bales)" % (had - farm.bales()))
-	check_near(farm.cash, cash - pen.last_cost + own_hay - rent, 5.0, "and the feed's paid for (%.0f, with your own hay), and the rent" % pen.last_cost)
+	var interest := -cash * Bank.RATE * 7.0 / 365.0
+	check(interest > 0.0 and is_equal_approx(farm.bank.last_interest, interest), "a week's interest on the loan: $%.2f" % interest)
+	check_near(farm.cash, cash - pen.last_cost + own_hay - rent - interest, 5.0,
+		"and the feed's paid for (%.0f, with your own hay), the rent and the interest" % pen.last_cost)
 	check(pen.cost_of_gain() > 0.7 and pen.cost_of_gain() < 1.2, "$%.2f a lb" % pen.cost_of_gain())
 	check(not farm.notes.any(func(n: String): return n.begins_with("Pen 1")), "a pen doing well's no news: %s" % [farm.notes])
 	check(Farm.shift("2026-12-31", 7) == "2027-01-07", "a week on, into the new year")
@@ -141,7 +145,7 @@ func test_the_ring_for_your_farm() -> void:
 	ring.setup(12)
 	var farm := Farm.start("2026-12-10", market, 7)
 	ring.open("", farm)
-	check(ring.farm == farm and ring.sale.date == farm.date and ring.money == farm.cash, "this Thursday's sale, on your bank")
+	check(ring.farm == farm and ring.sale.date == farm.date and ring.money == farm.spendable(), "this Thursday's sale, on your line")
 	check(ring._order.text.begins_with("Buying for your farm: room for %d" % farm.room()), ring._order.text)
 	ring.next_lot()
 	ring.close()
@@ -163,7 +167,7 @@ func test_the_ring_for_your_farm() -> void:
 		ring._process(1.0 / 30.0)
 		t += 1.0 / 30.0
 	check(a.high == ring.you and farm.head() == head + a.lot.head, "yours, and into your pens (%d head)" % farm.head())
-	check(ring.money == farm.cash and ring.result.ends_with("They're in your pens."), ring.result)
+	check(ring.money == farm.spendable() and ring.result.ends_with("They're in your pens."), ring.result)
 	farm.pens[0].cattle.resize(0)
 	for pen: Pen in farm.pens:  # (full up)
 		while pen.room() > 0:

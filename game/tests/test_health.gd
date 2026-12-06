@@ -42,7 +42,7 @@ func test_the_risk() -> void:
 	cow.kind = CattleMarket.COW
 	check(cow.sick_risk() == Health.OTHER and cow.care() == "", "a cow: just the odd one")
 	var death := Health.expected(risky.sick_risk())
-	check(death.x > 0.035 and death.x < 0.05 and death.y > 20.0, "the risky ones: about 4% die, $%.0f a head of vet" % death.y)
+	check(death.x > 0.035 and death.x < 0.05 and death.y > 20.0, "the risky ones: about 4%% die, $%.0f a head of vet" % death.y)
 	check(Health.expected(clean.sick_risk()).x < 0.015, "the clean ones: about 1%")
 
 

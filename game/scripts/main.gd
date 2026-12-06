@@ -16,7 +16,7 @@ extends Node3D
 ##                        --route says otherwise, and goes to the garage's route for the driving game)
 ##   --menu=<id>          and open settings, records, hub (the Kalona games), barn (the sale ring), barn-daily
 ##                        (the daily sale's card), farm (your farm's week), farm-rations, farm-move,
-##                        farm-hay (its rations; moving pen 1 out to grass; its hay), farm-haysale (the
+##                        farm-hay, farm-bank (its rations; moving pen 1 out to grass; its hay; the bank), farm-haysale (the
 ##                        hay sale, on its first lot), farm-sale (its sale), farm-sell
 ##                        (pen 1 to the sale, sorted, at a floor), farm-selling (and in the ring, on its
 ##                        first lot), report (the market report) or pause
@@ -367,14 +367,14 @@ func _ready() -> void:
 			open_title(true)
 			menus.close_all()
 			menus.open_report()
-		"farm", "farm-rations", "farm-move", "farm-hay", "farm-haysale", "farm-sale", "farm-feeders", "farm-sell", "farm-selling":
+		"farm", "farm-rations", "farm-move", "farm-hay", "farm-bank", "farm-haysale", "farm-sale", "farm-feeders", "farm-sell", "farm-selling":
 			open_title(true)  # (the hub's view behind it)
 			menus.close_all()
 			menus.open_farm()
 			if args.menu in ["farm-sell", "farm-selling"]:
 				menus.farm.pens[0].sell = "sorted"
 				menus.farm.floor_share = 0.95
-			if args.menu in ["farm-sell", "farm-rations", "farm-move", "farm-hay"]:
+			if args.menu in ["farm-sell", "farm-rations", "farm-move", "farm-hay", "farm-bank"]:
 				menus._on_farm(args.menu.trim_prefix("farm-"))
 			elif args.menu == "farm-haysale":
 				menus._on_farm("hay")

@@ -26,19 +26,27 @@ extends RefCounted
 ## their upkeep up and the heat puts them off their feed; rain on the pens when it isn't frozen
 ## makes mud, and mud costs gain. The grass and the hay ground grow with the rain in the
 ## ground, and a cold snap's hard on calves just home. Extra straw in the pens (`bedding`) when
-## it's cold or muddy keeps off some of it. The loan and the save come item by item (§8).
+## it's cold or muddy keeps off some of it.
+##
+## Money (item 21): your own money and an operating loan from the bank (Bank), all in `cash`:
+## under zero, you're on the loan, and paying interest on it. The sale's budget is what's left
+## on the line; over it, the banker calls. The barn takes its commission, yardage and the
+## checkoff on what it sells for you, and the cattle are trucked there and home, hired. The
+## save's item 22.
 
 const PENS := 4  ## drylot pens (`pens` has these first, then the pastures)
 const PASTURES := [["North pasture", 40.0], ["Creek pasture", 40.0]]  ## [name, acres], rented
 const START_GRASS := 1400.0  ## lb an acre standing on them in December (the fall's regrowth, weathering)
 const PLACES := 6  ## pens and pastures
-const CASH := 150000.0  ## $ to start with
+const CASH := 50000.0  ## $ of your own to start with (the bank lends on it: Bank)
 const START := [32, 560.0, "steer", "Angus"]  ## the calves you start with, bought the Thursday before
 const ALERT_GAIN := 1.0  ## lb a day: under this, a pen's barely gaining
 const SELL := ["", "one", "sorted"]  ## how a pen goes to the sale: kept home, as they are, sorted by weight
 const SELL_NAMES := {"": "Keep them", "one": "Sell as they are", "sorted": "Sell, sorted"}
 const FLOORS := [0.0, 0.9, 0.95, 1.0]  ## your floor: a share of what they're worth that week (0: none)
 const NO_SALE_FEE := 5.0  ## $ a head the barn charges on a lot that doesn't sell
+const YARDAGE := 2.0  ## $ a head the barn charges on what it sells for you (pens, feed and water on sale day)
+const TRUCKING := 5.0  ## $ a head each way, hired: the few miles between your farm and the barn
 const START_HAY := [30, "grass", 0.55, 60.0]  ## the hay in the barn to start: [bales, kind, quality, $ a bale]
 const DELIVERY := 15.0  ## $ a bale over the week's price, hay bought in and delivered
 const HAY_LOW := 3.0  ## weeks of hay left: under this, it's news
@@ -49,7 +57,9 @@ const MUD_DOCK := 0.15  ## ...and mud, which takes this much off their gain (hal
 
 var date := ""  ## this Thursday ("2026-12-10")
 var day := 344  ## of the year
-var cash := CASH
+var cash := CASH  ## (under zero: on the loan)
+var bank := Bank.opened(CASH)
+var market: CattleMarket  ## (the prices the farm's worth at)
 var pens: Array[Pen] = []  ## the drylot pens, then the pastures
 var to_sale := true  ## this Thursday's sale's still to go to
 var notes: Array[String] = []  ## what happened the week just fed
@@ -72,6 +82,7 @@ var rng := RandomNumberGenerator.new()
 ## pastures and a pen of calves already on feed.
 static func start(when: String, market: CattleMarket, seed_ := 1) -> Farm:
 	var farm := Farm.new()
+	farm.market = market
 	farm.seed_value = seed_
 	farm.rng.seed = seed_
 	farm.weather.seed_value = seed_
@@ -98,7 +109,9 @@ static func start(when: String, market: CattleMarket, seed_ := 1) -> Farm:
 	farm.cash -= farm._feed(farm.pens[0], farm.day - 7, farm.weather.week(shift(when, -7)))  # (a week on feed already)
 	farm.rain_chance = farm.forecast()
 	farm.notes = ["You've %d head of %s#-ish %s calves, bought last Thursday, on %s in %s." % [lot.head,
-		Hud._fmt(int(lot.weight)), lot.breed, Growth.RATIONS[farm.pens[0].ration].name, farm.pens[0].name]]
+		Hud._fmt(int(lot.weight)), lot.breed, Growth.RATIONS[farm.pens[0].ration].name, farm.pens[0].name],
+		"You started with %s of your own, and %s at the bank lent you a line of %s on it." % [SaleRingScreen._money(CASH),
+		Bank.BANKER, SaleRingScreen._money(farm.bank.line)]]
 	return farm
 
 
@@ -141,7 +154,7 @@ func move(from: Pen, to: Pen) -> int:
 	return n
 
 
-## `lot` bought at `price` ($/cwt, or a head): paid for, and into the pens: an empty one if
+## `lot` bought at `price` ($/cwt, or a head): paid for, trucked home, and into the pens: an empty one if
 ## there is one (a lot's kept to itself: cattle off different farms mixed get sick), else
 ## the one with the most room if they all fit, else spread over the pens with room. Returns
 ## the head put in (none, without room for them all).
@@ -162,7 +175,9 @@ func buy(lot: Lot, price: float) -> int:
 		while left > 0 and pen.room() > 0:
 			var a := Bovine.from_lot(lot, price, rng)
 			pen.cattle.append(a)
-			cash -= a.paid
+			cash -= a.paid + TRUCKING
+			a.fed += TRUCKING
+			bank.pay("trucking", TRUCKING)
 			if process:
 				a.fed += Health.PROCESS
 				cash -= Health.PROCESS
@@ -345,10 +360,15 @@ static func sort_out(cattle: Array, by_weight: bool) -> Array:
 	return out
 
 
-## Your `lot` sold at `price`: out of the pens, and what it brought, less the barn's commission
-## and the checkoff, in the bank. Returns that.
+## Your `lot` sold at `price`: out of the pens, and what it brought, less the barn's commission,
+## its yardage and the checkoff, and the trucking there, in the bank. Returns that.
 func sold(lot: Lot, price: float) -> float:
-	var net := lot.total(price) * (1.0 - Notebook.COMMISSION) - Notebook.CHECKOFF * lot.head
+	var gross := lot.total(price)
+	var net := gross * (1.0 - Notebook.COMMISSION) - selling_fees() * lot.head
+	bank.pay("commission", gross * Notebook.COMMISSION)
+	bank.pay("yardage", YARDAGE * lot.head)
+	bank.pay("checkoff", Notebook.CHECKOFF * lot.head)
+	bank.pay("trucking", TRUCKING * lot.head)
 	for pen: Pen in pens:
 		for a: Bovine in lot.cattle:
 			pen.cattle.erase(a)
@@ -356,11 +376,58 @@ func sold(lot: Lot, price: float) -> float:
 	return net
 
 
-## Your `lot` didn't sell: home again, at the barn's fee (returned).
+## Your `lot` didn't sell: home again, at the barn's fee and the trucking there and back
+## (returned).
 func no_sale(lot: Lot) -> float:
-	var fee := NO_SALE_FEE * lot.head
+	var fee := (NO_SALE_FEE + 2.0 * TRUCKING) * lot.head
+	bank.pay("no-sale", NO_SALE_FEE * lot.head)
+	bank.pay("trucking", 2.0 * TRUCKING * lot.head)
 	cash -= fee
 	return fee
+
+
+## $ a head that comes off what one of yours brings besides the commission: the yardage, the
+## checkoff and the trucking to the barn.
+static func selling_fees() -> float:
+	return YARDAGE + Notebook.CHECKOFF + TRUCKING
+
+
+## What `lot` at `price` costs you to get home: what you pay, the trucking, and the shots if
+## you give them.
+func cost_home(lot: Lot, price: float) -> float:
+	return lot.total(price) + lot.head * (TRUCKING + (Health.PROCESS if process else 0.0))
+
+
+## $ you can spend: your own money and what's left on the line (under zero: over it).
+func spendable() -> float:
+	return cash + bank.line
+
+
+## What you're worth: your money (less the loan), the cattle at what they'd bring this week
+## and the hay at this week's prices.
+func net_worth() -> float:
+	return cash + worth(market) + hay_worth()
+
+
+func hay_worth() -> float:
+	var total := 0.0
+	for h: Hay in hay:
+		total += h.bales * CattleMarket.hay_price(h.kind, day, h.quality)
+	return total
+
+
+## "$12,000 in the bank" / "$8,500 on the loan"
+func money_text() -> String:
+	return "%s %s" % [SaleRingScreen._money(absf(cash)), "in the bank" if cash >= 0.0 else "on the loan"]
+
+
+## The banker's had enough: everything with cattle in it goes to the sale, as it is, with no
+## floor.
+func sell_out() -> void:
+	for pen: Pen in pens:
+		if not pen.cattle.is_empty():
+			pen.sell = "one"
+	floor_share = 0.0
 
 
 ## The sale's over: what was marked to sell has sold, or come home.
@@ -407,7 +474,8 @@ func week() -> void:
 	var ready := hay_field.can_cut(day)
 	bill += hay_field.grow(day, FarmWeather.grass(w))
 	var weather_news := weather_news(w, day)
-	cash -= bill
+	var interest := bank.charge(cash)
+	cash -= bill + interest
 	set_date(shift(date, 7))
 	to_sale = true
 	hay_to_sale = true
@@ -427,10 +495,35 @@ func week() -> void:
 	for i in hay_news.size():
 		notes.insert(i, hay_news[i])
 	if bill > 0.0:
-		notes.append("The feed, their keep and the rent: %s%s." % [SaleRingScreen._money(bill),
-			" (the straw, %s)" % SaleRingScreen._money(straw) if straw > 0.0 else ""])
-	if cash < 0.0:
-		notes.push_front("You're overdrawn.")
+		notes.append("The feed, their keep and the rent: %s%s%s." % [SaleRingScreen._money(bill),
+			" (the straw, %s)" % SaleRingScreen._money(straw) if straw > 0.0 else "",
+			"; interest on the loan, %s" % SaleRingScreen._money(interest) if interest >= 0.5 else ""])
+	var bank_notes := bank_news()
+	for i in bank_notes.size():
+		notes.insert(i, bank_notes[i])
+
+
+## The bank's week: the yearly review if it's this Thursday, and whether you're over the line
+## (and if you've been over it too long, the banker sends your cattle to the sale). As news, to
+## come first.
+func bank_news() -> Array[String]:
+	var out: Array[String] = []
+	if Bank.review_on(date):
+		out.append(bank.review(net_worth(), date))
+	var over := bank.over(cash)
+	if over < 0.5:
+		bank.over_weeks = 0
+		return out
+	bank.over_weeks = Bank.CALL_WEEKS if bank.line <= 0.0 else bank.over_weeks + 1
+	if bank.calling():
+		sell_out()
+		out.append("%s's sending everything you've got to Thursday's sale, no floor, to pay down the loan: you're %s over your line." % [
+			Bank.BANKER, SaleRingScreen._money(over)])
+	else:
+		out.append("%s at the bank called: you're %s over your line. Nothing more bought till you're back under it: sell some cattle. %s" % [
+			Bank.BANKER, SaleRingScreen._money(over), "Next week he'll send them all to the sale." if bank.over_weeks == Bank.CALL_WEEKS - 1
+			else "In %d weeks he'll send them all to the sale." % (Bank.CALL_WEEKS - bank.over_weeks)])
+	return out
 
 
 ## What the week's weather `w` (from `from_day`) did, as news: a cold snap or a cold week, the
