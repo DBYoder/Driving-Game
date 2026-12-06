@@ -118,6 +118,19 @@ func _ready() -> void:
 			_expect(not farm.bedding and main.menus.rations_menu.items[Farm.PENS + 1].value == "No straw", "▶: none")
 			_press("menu_left")
 			_expect(farm.bedding, "◀: back on")
+			_press("menu_down")
+			_expect(main.menus.rations_menu.selected_id() == "bqa" and main.menus.rations_menu.items[Farm.PENS + 2].text.ends_with("take the quiz"),
+				"▼ to Beef Quality Assurance: not certified")
+			_press("menu_accept"),
+		func():
+			var farm: Farm = main.menus.farm
+			var quiz: Menu = main.menus.bqa_menu
+			_expect(quiz.visible and quiz._subtitle.text.begins_with("Question 1 of %d" % Bqa.ASK), "the BQA quiz: %s" % quiz._subtitle.text)
+			for i in Bqa.ASK:
+				_press("menu_down", main.menus._quiz.right_one())
+				_press("menu_accept")
+			_expect(main.menus.rations_menu.visible and farm.bqa == farm.date and main.menus.rations_menu._subtitle.text.begins_with("You passed, 5 of 5"),
+				"all %d right: %s" % [Bqa.ASK, main.menus.rations_menu._subtitle.text])
 			_press("menu_back"),
 		func():
 			_expect(main.menus.farm_menu.visible and main.menus.farm_menu.selected_id() == "rations", "Esc: back to the farm")

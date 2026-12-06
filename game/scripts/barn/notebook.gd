@@ -8,7 +8,9 @@ extends RefCounted
 ## bulls are the packers', and bred cows wait for a cow herd. Buying for an order (a sale
 ## day, the daily sale), the plans are a feedlot's, at set costs; buying for your farm,
 ## they're your rations' (Growth): how long they take and what they cost in this season, and
-## the trucking home and back to the barn, and its yardage (Farm), count too.
+## the trucking home and back to the barn, and its yardage (Farm), count too; and on the
+## finisher, a plan can take them on to fat cattle (item 24: Grading), graded on how long
+## they'd be on corn and their breed.
 
 const ADG := {"steer": 2.5, "heifer": 2.3, "bull": 2.3}  ## lb a day on the ration (a cut bull's set back a while)
 const GROW := 300.0  ## the most to put on a feeder...
@@ -27,6 +29,7 @@ const DEATH_LOSS := {CattleMarket.FEEDER: 0.015, CattleMarket.COW: 0.01}  ## of 
 const COMMISSION := 0.025  ## of what they sell for (the barn doesn't publish its rates: a typical one)
 const CHECKOFF := 1.0  ## $ a head when they sell (the federal beef checkoff)
 const PROFIT := 40.0  ## $ a head you want out of it: your top bid leaves this
+const FINISH_DAYS := 300.0  ## finishing (your farm's), no calves that'd take longer than this
 
 
 ## "2.5%"
@@ -62,6 +65,10 @@ static func plan(lot: Lot, market: CattleMarket, day: float, quality: float, rat
 						p.flesh = flesh
 					if not p.is_empty() and (best.is_empty() or p.break_even > best.break_even):
 						best = p
+			if "finisher" in rations:
+				var p := _finish(lot, market, day, sell_sex)
+				if not p.is_empty() and (best.is_empty() or p.break_even > best.break_even):
+					best = p
 			return best if not best.is_empty() else {"ok": false, "why": "Nothing on your rations puts weight on these."}
 		CattleMarket.COW:
 			if quality > COW_THIN:
@@ -85,6 +92,25 @@ static func plan(lot: Lot, market: CattleMarket, day: float, quality: float, rat
 	return {"ok": false, "why": "For a cow herd: that comes later."}
 
 
+## Finishing them on your farm: on the finisher to Grading.FINISH past fat, sold as fat cattle
+## on the packers' grid ({} for those that'd take longer than FINISH_DAYS).
+static func _finish(lot: Lot, market: CattleMarket, day: float, sell_sex: String) -> Dictionary:
+	var target: float = Grading.FAT_FROM["heifer" if sell_sex == "heifer" else "steer"] + Grading.FINISH
+	var gain := target - lot.weight
+	if gain < LEAST:
+		return {}
+	var fed := _fed(lot, "finisher", day, [gain], false, market.corn)
+	if fed.is_empty() or fed[0][0] > FINISH_DAYS:
+		return {}
+	var days: float = fed[0][0]
+	var choice := Grading.choice(days, Grading.marbling(lot.breed))
+	var p := _priced(lot, market, day, gain, days, fed[0][1], Grading.grid(choice, Grading.yield_grade(days, sell_sex), target),
+		sell_sex, true, CattleMarket.FAT)
+	p.ration = "finisher"
+	p.choice = choice
+	return p
+
+
 ## Putting `gain` lb on them at `adg` a day and `cost` a lb, and selling them at
 ## `sell_quality` as `sell_sex`.
 static func _plan(lot: Lot, market: CattleMarket, day: float, gain: float, adg: float, cost: float,
@@ -105,18 +131,19 @@ static func _fed(lot: Lot, ration: String, day: float, gains: Array, cow: bool, 
 ## their shots, weaning, weight and how many farms they're off), less for the shots you give
 ## them as they come home (and what that costs); sold again, they've been weaned and had
 ## their shots, and bring more for it. For your `farm`, the trucking there and back and the
-## barn's yardage come off too.
+## barn's yardage come off too. `sell_kind`: what they sell as ("": what they are).
 static func _priced(lot: Lot, market: CattleMarket, day: float, gain: float, days: float, feed: float,
-		sell_quality: float, sell_sex: String, farm := false) -> Dictionary:
+		sell_quality: float, sell_sex: String, farm := false, sell_kind := "") -> Dictionary:
 	var sell_day := fposmod(day + days - 1.0, 365.0) + 1.0
 	var sell_weight := lot.weight + gain
-	var sell_price := market.price(lot.kind, sell_day, sell_quality, sell_weight, sell_sex, lot.holstein)
+	var kind := sell_kind if sell_kind != "" else lot.kind
+	var sell_price := market.price(kind, sell_day, sell_quality, sell_weight, sell_sex, lot.holstein)
 	var death: float = DEATH_LOSS[lot.kind]
 	if lot.kind == CattleMarket.FEEDER:
 		var health := Health.expected(lot.sick_risk() * Health.PROCESSED[clampi(lot.vacc, 0, 2)])
 		death = health.x
 		feed += health.y + Health.PROCESS
-		sell_price *= Health.price(lot.kind, mini(lot.vacc + 1, 2), true, lot.sources, sell_weight)
+		sell_price *= Health.price(kind, mini(lot.vacc + 1, 2), true, lot.sources, sell_weight)
 	var gross := sell_price * sell_weight / 100.0
 	var net: float = gross * (1.0 - death) * (1.0 - COMMISSION) - CHECKOFF - feed
 	if farm:

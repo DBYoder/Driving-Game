@@ -84,6 +84,7 @@ var weeks := 0  ## fed since
 var best_worth := CASH  ## the most you've been worth
 var goal := 0  ## the next of GOALS
 var lost := false  ## the bank's taken it all: the farm's over
+var bqa := ""  ## the Thursday you were BQA certified ("": never): the packers buy your fat cattle (item 24: Bqa)
 var sale_lot := 0  ## how far this Thursday's sale's got (the ring's next lot, plus one; 0: not started)
 var hay_lot := 0  ## and the hay sale
 var seed_value := 0
@@ -341,10 +342,12 @@ func consign(market: CattleMarket) -> Array[Lot]:
 		for i in groups.size():
 			var lot := Lot.of_cattle(groups[i])
 			lot.from = pen.name
-			if pen.sell == "sorted" and i + 1 < groups.size() and groups[i + 1][0].kind == lot.kind and groups[i + 1][0].sex == lot.sex:
+			if pen.sell == "sorted" and i + 1 < groups.size() and groups[i + 1][0].sells_as() == lot.kind and groups[i + 1][0].sex == lot.sex:
 				lot.cut = "bottoms"
-			elif pen.sell == "sorted" and i > 0 and groups[i - 1][0].kind == lot.kind and groups[i - 1][0].sex == lot.sex:
+			elif pen.sell == "sorted" and i > 0 and groups[i - 1][0].sells_as() == lot.kind and groups[i - 1][0].sex == lot.sex:
 				lot.cut = "tops"
+			if lot.kind == CattleMarket.FAT:
+				lot.bqa = bqa_ok()
 			if floor_share > 0.0:
 				var worth := market.price(lot.kind, day, lot.quality, lot.weight, lot.sex, lot.holstein)
 				lot.floor = snappedf(floor_share * worth, 5.0 if CattleMarket.per_head(lot.kind) else 0.25)
@@ -352,14 +355,15 @@ func consign(market: CattleMarket) -> Array[Lot]:
 	return lots
 
 
-## `cattle` sorted into lots: each kind apart, and steers apart from heifers (in the order of
-## sale, steers first); `by_weight`, each of those split again, the lighter half (the
-## bottoms) from the heavier (the tops).
+## `cattle` sorted into lots: each kind apart (a feeder fed heavy enough's fat cattle), and
+## steers apart from heifers (in the order of sale, steers first); `by_weight`, each of those
+## split again, the lighter half (the bottoms) from the heavier (the tops).
 static func sort_out(cattle: Array, by_weight: bool) -> Array:
 	var groups := {}
 	for a: Bovine in cattle:
-		var sexed := a.kind == CattleMarket.FEEDER or a.kind == CattleMarket.FAT
-		var key := CattleMarket.KINDS.find(a.kind) * 10 + (CattleMarket.SEXES.find(a.sex) if sexed else 0)
+		var kind := a.sells_as()
+		var sexed := kind == CattleMarket.FEEDER or kind == CattleMarket.FAT
+		var key := CattleMarket.KINDS.find(kind) * 10 + (CattleMarket.SEXES.find(a.sex) if sexed else 0)
 		if not groups.has(key):
 			groups[key] = []
 		groups[key].append(a)
@@ -480,6 +484,7 @@ func week() -> void:
 			if p.hurt:
 				notes.append("%s's overgrazed: it'll grow less next year, till it's rested." % p.name)
 		if pen.cattle.is_empty():
+			fat_news(pen)  # (none: it starts over)
 			continue
 		# (Just the news: how each pen's doing is on the farm screen.)
 		var on := String(Growth.RATIONS[pen.ration].name).to_lower()
@@ -487,8 +492,9 @@ func week() -> void:
 			notes.append("%s's losing weight on %s (%s a day)." % [pen.name, on, _lb(pen.last_gain)])
 		elif pen.last_gain < ALERT_GAIN:
 			notes.append("%s's barely gaining on %s (%s a day, at $%.2f a lb)." % [pen.name, on, _lb(pen.last_gain), pen.cost_of_gain()])
-		if pen.flesh() > Growth.FLESHY:
+		if pen.flesh() > Growth.FLESHY and pen.finished().size() < pen.cattle.size():
 			notes.append("%s's getting fleshy (%.1f): feeder buyers will dock them." % [pen.name, pen.flesh()])
+		notes.append_array(fat_news(pen))
 	var ready := hay_field.can_cut(day)
 	bill += hay_field.grow(day, FarmWeather.grass(w))
 	var weather_news := weather_news(w, day)
@@ -557,6 +563,34 @@ func bank_news() -> Array[String]:
 			Bank.BANKER, SaleRingScreen._money(over), "Next week he'll send them all to the sale." if bank.over_weeks == Bank.CALL_WEEKS - 1
 			else "In %d weeks he'll send them all to the sale." % (Bank.CALL_WEEKS - bank.over_weeks)])
 	return out
+
+
+## Fat cattle (item 24): `pen`'s first finished (sold as fat cattle, to the packers), and
+## getting past it (the packers docking them), once each.
+func fat_news(pen: Pen) -> Array[String]:
+	var out: Array[String] = []
+	var fat := pen.finished()
+	if fat.is_empty():
+		pen.fat_said = false
+		pen.over_said = false
+		return out
+	var g := pen.grades()
+	if not pen.fat_said:
+		pen.fat_said = true
+		out.append("%s's finished: %s over %s#, about %s. They sell with the fat cattle at 9, to the packers%s." % [pen.name,
+			"all of them" if fat.size() == pen.cattle.size() else "%d head" % fat.size(),
+			Hud._fmt(int(Grading.FAT_FROM["heifer" if fat[0].sex == "heifer" else "steer"])), Grading.describe(g.x, g.y),
+			"" if bqa_ok() else ", who want you BQA certified (Feed and care)"])
+	elif not pen.over_said and (g.y >= 4.0 or g.z > Grading.HEAVY):
+		pen.over_said = true
+		out.append("%s's past finished (%s, %s#): the packers dock them over yield grade 3 and %s#." % [pen.name,
+			Grading.describe(g.x, g.y), Hud._fmt(int(g.z)), Hud._fmt(int(Grading.HEAVY))])
+	return out
+
+
+## Whether you're BQA certified this week (Bqa: the packers buy your fat cattle).
+func bqa_ok() -> bool:
+	return Bqa.current(bqa, date)
 
 
 ## What the week's weather `w` (from `from_day`) did, as news: a cold snap or a cold week, the

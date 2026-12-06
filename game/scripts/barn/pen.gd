@@ -10,6 +10,8 @@ var cattle: Array[Bovine] = []
 var last_gain := 0.0  ## lb a head a day, the week just fed
 var last_cost := 0.0  ## $ the week just fed, the whole pen
 var last_straw := 0.0  ## $ of it the extra straw (Farm.bedding)
+var fat_said := false  ## the news has said they're finished (item 24)...
+var over_said := false  ## ...and getting past it
 var sell := ""  ## to the next sale (Farm.SELL): "" (kept home), "one" (as they are), "sorted"
 
 
@@ -66,6 +68,20 @@ func describe() -> String:
 		what = Lot.SEX_WORDS.get(sexes.keys()[0], ["", "cattle"])[int(cattle.size() > 1)]
 	var fat := "fat " if kinds.size() == 1 and kinds.has(CattleMarket.FAT) else ""
 	return "%d %s%s %s" % [cattle.size(), fat, breeds[0] if breeds.size() == 1 else "mixed", what]
+
+
+## Those of them fed heavy enough to sell as fat cattle (Bovine.finished()).
+func finished() -> Array[Bovine]:
+	return cattle.filter(func(a: Bovine): return a.finished())
+
+
+## The finished ones' average chance of Choice, yield grade and weight.
+func grades() -> Vector3:
+	var fat := finished()
+	var out := Vector3.ZERO
+	for a: Bovine in fat:
+		out += Vector3(a.choice(), a.yield_grade(), a.weight) / fat.size()
+	return out
 
 
 ## What they'd bring this week, and what's in them (paid, and fed since).

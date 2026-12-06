@@ -691,13 +691,15 @@ func _refresh() -> void:
 	_guide.text = "This week, most cattle like these bring %s to %s." % [_price(snappedf(low, 1.0)), _price(snappedf(high, 1.0))]
 	if lot.mine():
 		var each := lot.into() / lot.head
-		_plan_text.text = "In them: %s a head, what you paid and the feed since. They break even at %s, after the commission (%s), and the yardage, the checkoff and the trucking ($%d a head).%s" % [
+		_plan_text.text = "In them: %s a head, what you paid and the feed since. They break even at %s, after the commission (%s), and the yardage, the checkoff and the trucking ($%d a head).%s%s" % [
 			_money(each), _price(snappedf(break_even(lot), 0.25)), Notebook.commission(), roundi(Farm.selling_fees()),
-			"\nBuyers see an uneven lot." if lot.uneven() else ""]
+			"\nBuyers see an uneven lot." if lot.uneven() else "", _grid_text(lot)]
 		_top.text = "Your floor:  %s" % _price(lot.floor) if lot.floor > 0.0 else "No floor: they'll sell"
 	elif plan.ok:
 		var on := " on %s" % String(Growth.RATIONS[plan.ration].name).to_lower() if plan.has("ration") else ""
 		var fleshy := " (fleshy: docked)" if plan.get("flesh", 0.0) > Growth.FLESHY else ""
+		if plan.has("choice"):
+			fleshy = " as fat cattle, about %d%% Choice" % roundi(plan.choice * 100.0)
 		_plan_text.text = "Feed them%s to %s#: %d days, back through the ring about %s.\nThey'd bring about %s then%s, %s a head after the feed, losses and selling.\nBreak-even today: %s" % [
 			on, Hud._fmt(int(plan.sell_weight)), plan.days, Notebook.date(plan.sell_day), _price(plan.sell_price), fleshy,
 			_money(plan.net), _price(plan.break_even)]
@@ -761,6 +763,14 @@ static func price_text(p: float, kind: String) -> String:
 	if CattleMarket.per_head(kind):
 		return "$%s a head" % Hud._fmt(int(round(p)))
 	return "$%.2f" % p
+
+
+## Your fat cattle on the packers' grid (item 24: Grading), and whether the packers will bid.
+static func _grid_text(lot: Lot) -> String:
+	if lot.kind != CattleMarket.FAT or not lot.mine():
+		return ""
+	return "\nOn the packers' grid: %s.%s" % [Grading.describe(lot.choice, lot.yield_grade),
+		"" if lot.bqa else " You're not BQA certified: the packers won't bid, and the rest give less."]
 
 
 ## "$1,234" / "−$560"

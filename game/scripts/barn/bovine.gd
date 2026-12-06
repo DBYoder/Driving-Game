@@ -1,7 +1,9 @@
 class_name Bovine
 extends RefCounted
 ## One of your cattle (docs/COLLECTION_PLAN.md §4.4): what they are, what they weigh, what
-## they cost you, and the knack for gaining you can't see till they're on feed.
+## they cost you, and the knack for gaining you can't see till they're on feed. A feeder fed
+## heavy enough sells as fat cattle (item 24: Grading), graded on its days on corn and its
+## knack for marbling.
 
 var kind := CattleMarket.FEEDER
 var breed := "Angus"
@@ -21,6 +23,9 @@ var weaned := true  ## weaned a while when they came
 var origin := 0  ## the farm they came off (a lot put together from several: one of theirs)
 var sick_risk := 0.0  ## the chance of shipping fever in their first weeks home (0: past it)
 var poor := false  ## a poor doer: never got over being sick
+## Fat cattle (item 24: Grading).
+var marbling := 0.0  ## their knack for grading Choice, log-odds (hidden: the breed's, and their own)
+var corn_days := 0.0  ## days on corn: the finisher ration (the grower's count half)
 
 
 ## One of `lot`'s, bought at `price` ($/cwt, or a head): about the lot's weight, with a
@@ -39,6 +44,9 @@ static func from_lot(lot: Lot, price: float, rng: RandomNumberGenerator) -> Bovi
 	a.weaned = lot.weaned
 	a.origin = lot.get_instance_id() * 8 + rng.randi() % clampi(lot.sources, 1, 8)
 	a.sick_risk = lot.sick_risk()
+	var own := RandomNumberGenerator.new()  # (off what's drawn already: the lot's draws are as they were)
+	own.seed = hash([a.weight, a.potential, a.origin])
+	a.marbling = Grading.marbling(lot.breed) + own.randfn(0.0, Grading.KNACK)
 	if a.kind == CattleMarket.FEEDER and a.sex == "bull":  # (cut on the way home: a steer, set back a while)
 		a.sex = "steer"
 		a.setback = Growth.CUT
@@ -60,6 +68,7 @@ func feed(ration: String, day: float, share := 1.0, hay := 1.0, hay_cost := Grow
 	weight += g
 	fed += cost
 	days += 1
+	corn_days += 1.0 if ration == "finisher" else (Grading.GROWER if ration == "grower" else 0.0)
 	if kind == CattleMarket.FEEDER:
 		flesh = Growth.flesh_after(flesh, ration, 1.0)
 	if kind == CattleMarket.COW:  # (what a cow puts on is flesh: she moves up the cows' range)
@@ -68,11 +77,33 @@ func feed(ration: String, day: float, share := 1.0, hay := 1.0, hay_cost := Grow
 
 
 ## What one brings this week (`day` of the year), at the market's prices (a fleshy feeder,
-## docked).
+## docked; a fed one, as fat cattle on the packers' grid).
 func worth(market: CattleMarket, day: float) -> float:
-	return market.value(kind, day, looks(), weight, sex, holstein)
+	return market.value(sells_as(), day, looks(), weight, sex, holstein)
 
 
-## Where buyers would put one in the week's range: its quality, less a fleshy feeder's dock.
+## Where buyers would put one in the week's range: its quality, less a fleshy feeder's dock; a
+## feeder fed heavy enough, the packers' grid (Grading).
 func looks() -> float:
+	if finished():
+		return Grading.grid(choice(), yield_grade(), weight)
 	return quality - (Growth.fleshy(flesh) if kind == CattleMarket.FEEDER else 0.0)
+
+
+## What they sell as: a feeder fed heavy enough's fat cattle.
+func sells_as() -> String:
+	return CattleMarket.FAT if finished() else kind
+
+
+## A feeder fed heavy enough to sell as fat cattle.
+func finished() -> bool:
+	return kind == CattleMarket.FEEDER and Grading.fat(weight, sex)
+
+
+## The chance they'd grade Choice now.
+func choice() -> float:
+	return Grading.choice(corn_days, marbling)
+
+
+func yield_grade() -> float:
+	return Grading.yield_grade(corn_days, sex)

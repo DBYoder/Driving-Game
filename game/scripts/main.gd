@@ -369,7 +369,7 @@ func _ready() -> void:
 			open_title(true)
 			menus.close_all()
 			menus.open_report()
-		"farm", "farm-rations", "farm-move", "farm-hay", "farm-bank", "farm-haysale", "farm-sale", "farm-feeders", "farm-sell", "farm-selling":
+		"farm", "farm-rations", "farm-bqa", "farm-move", "farm-hay", "farm-bank", "farm-haysale", "farm-sale", "farm-feeders", "farm-sell", "farm-selling":
 			open_title(true)  # (the hub's view behind it)
 			menus.close_all()
 			menus.open_farm()
@@ -378,6 +378,9 @@ func _ready() -> void:
 				menus.farm.floor_share = 0.95
 			if args.menu in ["farm-sell", "farm-rations", "farm-move", "farm-hay", "farm-bank"]:
 				menus._on_farm(args.menu.trim_prefix("farm-"))
+			elif args.menu == "farm-bqa":
+				menus._on_farm("rations")
+				menus._start_quiz()
 			elif args.menu == "farm-haysale":
 				menus._on_farm("hay")
 				menus._on_hay("sale")

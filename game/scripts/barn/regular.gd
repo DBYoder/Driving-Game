@@ -27,6 +27,7 @@ var margin := 0.03  ## what they need under what they reckon it's worth
 var style := Style.STEADY
 var habit := ""  ## what they do near their limit ("taps his pen on the rail")
 var interest := 1.0  ## the chance they're after any one lot of their kind
+var packer := false  ## a packer's buyer: no fat cattle off a farm without BQA (item 24)
 var grudge := 0.0  ## how much further they'll go against you, once you've outbid them
 var sore := false  ## you've outbid them
 var bid_on_lot := false  ## they've bid on the lot in the ring
@@ -45,6 +46,7 @@ static func cast() -> Array[Regular]:
 	merle.habit = "taps his pen on the rail"
 	var doug := _make("Doug", 27, "packer buyer", [CattleMarket.FAT, CattleMarket.COW, CattleMarket.BULL], Style.BLUFF)
 	doug.money = 600000.0
+	doug.packer = true
 	doug.eye = 0.05
 	doug.margin = 0.03
 	var jolene := _make("Jolene", 33, "backgrounder, buys calves to grow", [CattleMarket.FEEDER], Style.GRUDGE)
@@ -86,6 +88,8 @@ static func _make(who: String, number_: int, what: String, buys: Array, how: Sty
 ## Whether it's their kind of lot at all (and they've still got an order to fill, if they came with one).
 func wants(lot: Lot) -> bool:
 	if not lot.kind in kinds or lot.head > most_head or (order > 0 and wanted <= 0):
+		return false
+	if packer and lot.kind == CattleMarket.FAT and not lot.bqa:  # (item 24: Grading)
 		return false
 	if lot.kind == CattleMarket.FEEDER:
 		return lot.sex in sexes and lot.weight >= weights.x and lot.weight <= weights.y

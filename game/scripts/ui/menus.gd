@@ -41,6 +41,8 @@ var hay_sale: HaySaleScreen  ## Thursday's 11 AM hay sale
 var sell_menu: Menu  ## what your pens and pastures send to the sale, and your floor
 var report_menu: Menu  ## the weekly market report
 var bank_menu: Menu  ## your money, the loan and the year's fees
+var bqa_menu: Menu  ## the BQA quiz (item 24: Bqa)
+var _quiz: Bqa
 var farm: Farm  ## your farm (saved as the farm's screen shows: FarmSave; read back the first time it's wanted)
 var market := CattleMarket.new()  ## (the farm's prices)
 var barn: SaleRingScreen  ## the sale barn's ring
@@ -174,10 +176,12 @@ func setup(path: String) -> void:
 
 	rations_menu = _menu("FEED AND CARE", "", "center", 34, 6)
 	rations_menu.set_row_size(22)
+	rations_menu.set_tight()
 	for i in Farm.PENS:
 		rations_menu.add_option("pen%d" % i, "Pen %d" % (i + 1), "")
 	rations_menu.add_option("care", "What you buy, as it comes home", "")
 	rations_menu.add_option("bedding", "In the cold and the mud", "")
+	rations_menu.add_button("bqa", "Beef Quality Assurance")
 	rations_menu.add_button("done", "Done")
 	rations_menu.set_footer("▲ ▼ choose     ◀ ▶ change     Enter / A: OK     Esc / B: back")
 	rations_menu.adjusted.connect(func(id: String, step: int):
@@ -189,8 +193,20 @@ func setup(path: String) -> void:
 			var pen := farm.pens[int(id.substr(3))]
 			pen.ration = Growth.next(pen.ration, step)
 		_refresh_rations())
-	rations_menu.chosen.connect(func(_id): _back_to_farm(rations_menu, "rations"))
+	rations_menu.chosen.connect(func(id: String):
+		if id == "bqa":
+			_start_quiz()
+		else:
+			_back_to_farm(rations_menu, "rations"))
 	rations_menu.closed.connect(func(): _back_to_farm(rations_menu, "rations"))
+
+	bqa_menu = _menu("BEEF QUALITY ASSURANCE", "", "center", 34, 6)
+	bqa_menu.set_row_size(22)
+	for i in 3:
+		bqa_menu.add_button("a%d" % i, "")
+	bqa_menu.set_footer("▲ ▼ choose     Enter / A: answer     Esc / B: leave it")
+	bqa_menu.chosen.connect(_on_quiz)
+	bqa_menu.closed.connect(func(): _back_to_rations(""))
 
 	move_menu = _menu("MOVE CATTLE", "", "center", 34, 6)
 	move_menu.set_row_size(22)
@@ -496,7 +512,54 @@ func _refresh_rations() -> void:
 		rations_menu.set_value("pen%d" % i, Growth.RATIONS[pen.ration].name)
 	rations_menu.set_value("care", "Shots and wormer, $%d a head" % roundi(Health.PROCESS) if farm.process else "Nothing")
 	rations_menu.set_value("bedding", "Extra straw, $%.2f a head a day" % Farm.BEDDING if farm.bedding else "No straw")
+	rations_menu.set_text("bqa", "Beef Quality Assurance:   %s" % ("certified through %s" % Bqa.until_text(farm.bqa)
+		if farm.bqa_ok() else "take the quiz"))
 	rations_menu.set_body(rations_card(farm))
+
+
+## The BQA quiz (item 24: Bqa), from Feed and care.
+func _start_quiz() -> void:
+	_quiz = Bqa.quiz(randi())
+	rations_menu.close()
+	_show_quiz()
+	bqa_menu.open()
+
+
+func _show_quiz() -> void:
+	bqa_menu.set_subtitle(_quiz.question())
+	var answers := _quiz.answers()
+	for i in answers.size():
+		bqa_menu.set_text("a%d" % i, answers[i])
+	var note := _quiz.said if _quiz.said != "" else ("The packers buy fat cattle only from BQA-certified producers. Get %d of these %d right "
+		+ "and you're certified for %d years.") % [Bqa.PASS, Bqa.ASK, Bqa.YEARS]
+	var label := CarSelect._label(note, 15, Menu.DIM)
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.custom_minimum_size.x = 720
+	bqa_menu.set_body(label)
+
+
+## An answer: on to the next question, or back to Feed and care with how it went.
+func _on_quiz(id: String) -> void:
+	_quiz.answer(int(id.substr(1)))
+	if not _quiz.done():
+		_show_quiz()
+		bqa_menu.open()
+		return
+	if _quiz.passed():
+		farm.bqa = farm.date
+		_back_to_rations("You passed, %d of %d: BQA certified through %s. The packers will buy your fat cattle." % [_quiz.right,
+			Bqa.ASK, Bqa.until_text(farm.bqa)])
+	else:
+		_back_to_rations("%d of %d right, and it takes %d: take it again any time. (%s)" % [_quiz.right, Bqa.ASK, Bqa.PASS, _quiz.said])
+
+
+func _back_to_rations(said: String) -> void:
+	bqa_menu.close()
+	_refresh_rations()
+	if said != "":
+		rations_menu.set_subtitle(said)
+	rations_menu.open(_line(rations_menu, "bqa"))
+	FarmSave.save(farm, _farm_path())
 
 
 ## The move screen's first pick: the first pen with cattle in it (a drylot's first), out to
@@ -670,8 +733,10 @@ static func farm_card(farm_: Farm, market_: CattleMarket) -> Control:
 	for pen: Pen in farm_.pens:
 		if pen.cattle.is_empty():
 			continue
+		var fat := pen.finished().size()
 		rows.append([pen.name, "%s#" % Hud._fmt(int(pen.weight())), Farm._lb(pen.last_gain) if pen.last_gain != 0.0 else "—",
-			"$%.2f" % pen.cost_of_gain() if pen.cost_of_gain() > 0.0 else "—", "%.1f" % pen.flesh(),
+			"$%.2f" % pen.cost_of_gain() if pen.cost_of_gain() > 0.0 else "—",
+			"%.1f" % pen.flesh() if fat == 0 else "Fat: %d%% Choice" % roundi(pen.grades().x * 100.0),
 			SaleRingScreen._money(pen.worth(market_, farm_.day)), SaleRingScreen._money(pen.into())])
 	for r in rows.size():
 		for text: String in rows[r]:
@@ -897,12 +962,12 @@ static func move_card(farm_: Farm, from: Pen, to: Pen) -> Control:
 func any_open() -> bool:
 	return hub.visible or title.visible or pause.visible or settings.visible or records.visible or leaderboard.visible \
 		or daily.visible or barn_menu.visible or barn_daily.visible or barn.visible or farm_menu.visible or sell_menu.visible \
-		or report_menu.visible or rations_menu.visible or move_menu.visible or hay_menu.visible or hay_sale.visible
+		or report_menu.visible or rations_menu.visible or move_menu.visible or hay_menu.visible or hay_sale.visible or bqa_menu.visible
 
 
 func close_all() -> void:
 	for m: Menu in [hub, title, pause, settings, records, leaderboard, daily, barn_menu, barn_daily, farm_menu, sell_menu, report_menu, rations_menu, move_menu,
-			hay_menu, bank_menu]:
+			hay_menu, bank_menu, bqa_menu]:
 		m.close()
 	barn.visible = false
 	hay_sale.visible = false

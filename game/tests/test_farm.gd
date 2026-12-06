@@ -194,7 +194,7 @@ func test_the_farm_screen() -> void:
 	var rations := menus.rations_menu
 	check(rations.visible and not menus.farm_menu.visible, "Feed and care")
 	check(rations.items[0].text == "Pen 1 (32 Angus steers)" and rations.items[0].value == "Hay & corn", "pen 1, on hay & corn")
-	check(rations.items.size() == Farm.PENS + 3, "the pens (not the pastures: they're on grass), the shots and the straw")
+	check(rations.items.size() == Farm.PENS + 4, "the pens (not the pastures: they're on grass), the shots, the straw and BQA")
 	var texts := QaMenus._texts(rations)
 	check(texts.has("Grass hay") and texts.any(func(t: String): return t.contains(" a lb")), "what each ration'd do for them")
 	rations.open(0)

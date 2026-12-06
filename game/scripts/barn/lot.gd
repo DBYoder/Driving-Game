@@ -28,6 +28,9 @@ var cut := ""  ## ...and, sorted, which half: "tops" (the heavier), "bottoms"
 var floor := 0.0  ## (yours) no sale under this, $/cwt (or a head); 0: none
 var spread := 0.0  ## (yours) their weights' span, as a share of the average
 var hay: Hay  ## a hay lot's (kind CattleMarket.HAY, `head` its bales): what hay it is
+var bqa := true  ## fat cattle off a BQA-certified farm (yours: Farm.bqa_ok()); the packers buy no others
+var choice := 0.0  ## (your fat cattle) the share that'd grade Choice...
+var yield_grade := 0.0  ## ...and their yield grade (Grading)
 ## How they've been looked after (item 19: a feeder lot's; Health): what the sale bill says.
 var vacc := 1  ## their shots: 0 none, 1 vaccinated, 2 double vacc (boostered)
 var weaned := true  ## weaned a while (45 days or more), not fresh off the cow
@@ -82,7 +85,7 @@ static func of_cattle(cattle_: Array, number_ := 1) -> Lot:
 	var first: Bovine = cattle_[0]
 	lot.number = number_
 	lot.cattle = cattle_
-	lot.kind = first.kind
+	lot.kind = first.sells_as()
 	lot.sex = first.sex
 	lot.holstein = first.holstein
 	lot.head = cattle_.size()
@@ -104,6 +107,10 @@ static func of_cattle(cattle_: Array, number_ := 1) -> Lot:
 	if lot.kind == CattleMarket.FEEDER:
 		q += BIG_BONUS * clampf((lot.head - 10.0) / (BIG - 10.0), 0.0, 1.0) - SMALL_DOCK * maxi(SMALL - lot.head, 0)
 	lot.quality = clampf(q, 0.0, 1.0)
+	if lot.kind == CattleMarket.FAT:
+		for a: Bovine in cattle_:
+			lot.choice += a.choice() / lot.head
+			lot.yield_grade += a.yield_grade() / lot.head
 	var origins := {}
 	lot.vacc = 2
 	for a: Bovine in cattle_:
@@ -139,9 +146,10 @@ func sick_risk() -> float:
 	return Health.risk(kind, weight, vacc, weaned, sources)
 
 
-## What how they've been looked after's worth to buyers: a share of the week's price.
+## What how they've been looked after's worth to buyers: a share of the week's price (fat
+## cattle off a farm without BQA: what the buyers who aren't packers give, Grading.NO_BQA).
 func care_price() -> float:
-	return Health.price(kind, vacc, weaned, sources, weight)
+	return Health.price(kind, vacc, weaned, sources, weight) * (Grading.NO_BQA if kind == CattleMarket.FAT and not bqa else 1.0)
 
 
 ## Yours: you're selling them.

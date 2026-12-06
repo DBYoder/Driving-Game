@@ -219,7 +219,7 @@ seconds. The weekly farm turn is a single screen: alerts, pens, fields, the bank
 | **Health** | Shipping fever after the sale, worse for calves that are unvaccinated, unweaned, light or mixed from many farms. Plus pinkeye in summer, foot rot in mud, poor doers and death loss. | Vaccinate, treat (vet bills), pull sick ones, cull poor doers | Cheap, risky calves vs dear, "double vacc, LTW" ones: **a real bidding trade-off** |
 | **Weather** | A seasonal Iowa year: cold snaps, mud in spring, heat in summer, and drought years. It reuses the driving game's conditions for the look. | Shelter, bedding, when to haul | Gain, health and grass all move with it |
 | **Cow-calf** (later) | Bred cows calve in Feb–April, calf survival in the cold, weaning in the fall, breeding back | Buy bred cows and pairs, keep heifers, sell old cows | The bred cow, pairs and market cow parts of the sale |
-| **Fat cattle** (later) | Finish to 1,300–1,500 lb. The Choice vs Select grade depends on days on feed and genetics. Needs the BQA certificate. | When to sell (every extra week costs more and adds less) | The 9 AM fat cattle segment, against the packer buyers |
+| **Fat cattle** | Finish to 1,300–1,500 lb. The Choice vs Select grade depends on days on feed and genetics. Needs the BQA certificate. | When to sell (every extra week costs more and adds less) | The 9 AM fat cattle segment, against the packer buyers |
 | **The market** | A multi-year cattle cycle, **seasonal patterns** for each class (cheap calves in the fall run, dear grass cattle in spring), weekly noise, and supply (a big Thanksgiving run softens prices). Plus events: a drought sells off cows; dear corn pushes feeder prices down. | When to buy, when to sell, what kind | Each week's prices in the ring, and every buyer's limits |
 | **Money** | Cash, an operating loan from the bank with interest, a yearly review with the banker, commission, yardage, checkoff, trucking | Borrow, pay down, spend on facilities | Your budget on sale day: overspend and the banker calls |
 | **Hauling** (later) | Your pickup and gooseneck trailer (about 20 calves or 8 fats a load) or hired trucking. Weight lost on the way, and bruising. | Haul it yourself or hire it | Cattle that arrive gaunt or bruised bring less. And see §4.6. |
@@ -602,6 +602,42 @@ current one.
     everyone's daily sale is the same.
   - **Still to come:** the Lunchroom's gossip ahead of the news (item 26), and the
     Thanksgiving run softening prices (item 27).
+- **Item 24 is fat cattle, grading and BQA** (`Grading`, `Bqa`; **Beef Quality Assurance**
+  on Feed and care).
+  - **A feeder fed to 1,150# (a heifer, 1,050#) is fat cattle.** It sells with the fat cattle
+    at 9, and the farm's news says so once per pen. (Before, a 1,300# steer was still priced
+    as a 900–1,000# feeder.)
+  - **The packers buy on a grid:**
+    - **The grade:** the chance each one grades Choice, not Select. That comes with days on
+      corn (the finisher ration; the grower counts half) and the breed's knack for marbling
+      (Angus most, then red Angus, Simm-Angus and black white-face, Hereford, and Charolais
+      least), plus a hidden knack of their own. An average one's even odds at 120 days.
+    - **The yield grade:** one grade for every 100 days on corn, from 1 (a heifer sooner).
+      Over 3, they're docked.
+    - **The weight:** over 1,550#, they're docked too.
+    - So each week past finished costs more and adds less. The news says when a pen's past
+      it.
+  - **The farm screen** shows a finished pen's share of Choice. In the ring, your fat lot
+    shows its grade and yield grade.
+  - **BQA:** the packers buy fat cattle only from BQA-certified producers.
+    - The quiz is 5 of 10 questions on the real BQA practices:
+      - shots in the neck, and under the skin where the label allows
+      - withdrawal times
+      - 10 mL a site
+      - bent needles
+      - off-label use only with a vet
+      - treatment records
+      - quiet handling
+      - the feed ban
+      - not hauling a downer
+    - 4 right certifies you for three years. Each answer says why.
+    - Without it, the packer buyer stays out of your fat cattle, and the rest pay 10% less.
+  - **The notebook** can plan to finish a feeder on your farm: on corn & distillers to
+    1,300# (1,200# for heifers), sold as fat cattle at the grid it'd likely make. It picks
+    that plan when it pays best. At late 2026's prices, feeders are dear against fat cattle,
+    so it seldom does, but the cycle and the seasons can turn that round.
+  - **Still to come:** selling on the grid straight to the packer (not through the ring),
+    and the Holsteins' own grid.
 - **A new collection scene** boots into the hub. Each game is its own scene, entered from the
   hub and returning to it.
 - **Records and leaderboards are keyed by game.**
@@ -684,7 +720,7 @@ further down are rougher and will be re-planned once we get there.
 - [x] 21. Money: the loan, the banker, the fees
 - [x] 22. The career save
 - [x] 23. The cattle cycle and market events
-- [ ] 24. Fat cattle, grading and BQA
+- [x] 24. Fat cattle, grading and BQA
 - [ ] 25. Cow-calf
 - [ ] 26. The Lunchroom and its gossip
 - [ ] 27. Special sales, starting with the Thanksgiving feeder sale
