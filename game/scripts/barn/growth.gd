@@ -16,6 +16,9 @@ extends RefCounted
 ## Weights are in lb, energy in Mcal, feed in lb of dry matter. The weather (item 20:
 ## FarmWeather) is the week's on the farm: the cold puts their upkeep up, and in the heat they
 ## eat less. The plans (project(): the notebook's) go on the months' averages.
+##
+## Corn (item 23: MarketCycle) moves the rations' grain: the part of what a ration costs that
+## isn't hay is mostly corn (GRAIN_CORN), and costs that much more when corn's dear.
 
 ## The rations: what a lb of it is worth to them (net energy for upkeep and for gain, Mcal
 ## a kg of dry matter), how much of their weight they eat a day, what a lb costs (buying the
@@ -27,6 +30,7 @@ const RATIONS := {
 	"grass": {"name": "Grass", "nem": 1.4, "neg": 0.8, "intake": 0.025, "cost": 0.0, "hay": 0.0},  # (nem, neg: the month's, GRASS)
 }
 const HAY_IN := 0.08  ## $ a lb of hay (dry matter) in the rations' costs: average grass hay, bought in
+const GRAIN_CORN := 0.8  ## of the rations' grain (what isn't hay), what moves with corn's price
 ## Grass's net energy for upkeep and gain, by month (Mcal a kg of dry matter): cool-season
 ## pasture through the year.
 const GRASS := [[1.05, 0.5], [1.05, 0.5], [1.1, 0.55], [1.5, 0.92], [1.55, 0.96], [1.45, 0.86], [1.3, 0.72], [1.28, 0.7],
@@ -105,11 +109,13 @@ static func hay_share(ration: String) -> float:
 
 
 ## $ a day one costs at `weight` on `ration`: the feed and the yardage (on grass, their keep),
-## its hay at `hay_cost` $ a lb (dry matter, eaten).
-static func day_cost(weight: float, ration: String, hay_cost := HAY_IN) -> float:
+## its hay at `hay_cost` $ a lb (dry matter, eaten), corn at `corn` × its usual.
+static func day_cost(weight: float, ration: String, hay_cost := HAY_IN, corn := 1.0) -> float:
 	if ration == "grass":
 		return GRASS_KEEP
-	return eats(weight, ration) * (float(RATIONS[ration].cost) + hay_share(ration) * (hay_cost - HAY_IN)) + YARDAGE
+	var cost := float(RATIONS[ration].cost)
+	var grain := cost - hay_share(ration) * HAY_IN
+	return eats(weight, ration) * (cost + hay_share(ration) * (hay_cost - HAY_IN) + grain * GRAIN_CORN * (corn - 1.0)) + YARDAGE
 
 
 ## °F on `day` of the year: the months' averages, straight between their middles.
@@ -123,7 +129,7 @@ static func temperature(day: float) -> float:
 ## put on each of `gains` (lb, rising): [[days, $], ...], one for each, as far as it gets
 ## in a year (a gain it never gets to is left off the end).
 static func project(weight: float, sex: String, ration: String, day: float, gains: Array, potential := 1.0,
-		setback := 0, cow := false) -> Array:
+		setback := 0, cow := false, corn := 1.0) -> Array:
 	var out := []
 	var w := weight
 	var cost := 0.0
@@ -132,7 +138,7 @@ static func project(weight: float, sex: String, ration: String, day: float, gain
 		var g := day_gain(w, sex, ration, day + days, potential, cow)
 		if days < setback:
 			g *= 0.5
-		cost += day_cost(w, ration)
+		cost += day_cost(w, ration, HAY_IN, corn)
 		w += g
 		days += 1
 		while out.size() < gains.size() and w - weight >= float(gains[out.size()]) - 0.001:

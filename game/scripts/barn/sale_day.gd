@@ -14,6 +14,8 @@ const LOTS := {CattleMarket.FAT: 12, CattleMarket.BRED: 3, CattleMarket.FEEDER: 
 const FITTING := 7  ## of the feeders, at least this many lots fit your order
 const START := 9 * 60  ## the sale starts at 9:00 (minutes)
 const MINUTES := Vector2(1.5, 0.12)  ## a lot takes this long through the ring: so long, plus so long a head
+const DRY_COWS := 4  ## in a drought (CattleMarket.drought), this many more lots of market cows: herds sold down...
+const DRY_LIGHT := 0.9  ## ...and the calves come early, this much lighter
 const SHORT := 50.0  ## $ a head your order's short at the end of the day: the pens sit empty
 
 var date := ""  ## "2026-12-10"
@@ -53,6 +55,14 @@ static func make(when: String, market: CattleMarket, seed_value: int) -> SaleDay
 		var swap := sale.lots[a]
 		sale.lots[a] = sale.lots[j]
 		sale.lots[j] = swap
+	if market.drought:  # (off a roll of its own: the rest of the sale's as it'd be)
+		var dry := RandomNumberGenerator.new()
+		dry.seed = seed_value + 23
+		for lot: Lot in sale.lots:
+			if lot.kind == CattleMarket.FEEDER and not sale.fits(lot):
+				lot.weight = snappedf(lot.weight * DRY_LIGHT, 5.0)
+		for i in DRY_COWS:
+			sale.lots.append(Lot.of_kind(CattleMarket.COW, dry, sale.lots.size() + 1))
 	for i in sale.lots.size():
 		sale.lots[i].number = i + 1
 	# How the feeders have been looked after (item 19), off a roll of its own (so the lots are

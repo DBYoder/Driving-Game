@@ -48,14 +48,15 @@ static func from_lot(lot: Lot, price: float, rng: RandomNumberGenerator) -> Bovi
 ## A day on `ration` (`day` of the year), getting `share` of what they'd eat, its hay worth
 ## `hay` to them (Hay.feed_value()) and costing `hay_cost` $ a lb, at `temp` °F (NAN: the
 ## usual), `dock` of its gain lost (the mud): returns [lb gained, $ it cost].
-func feed(ration: String, day: float, share := 1.0, hay := 1.0, hay_cost := Growth.HAY_IN, temp := NAN, dock := 0.0) -> Array:
+func feed(ration: String, day: float, share := 1.0, hay := 1.0, hay_cost := Growth.HAY_IN, temp := NAN, dock := 0.0,
+		corn := 1.0) -> Array:
 	var g := Growth.day_gain(weight, sex, ration, day, potential, kind != CattleMarket.FEEDER, share, hay, temp)
 	if g > 0.0:
 		g *= 1.0 - dock
 	if setback > 0:
 		g *= 0.5
 		setback -= 1
-	var cost := Growth.day_cost(weight, ration, hay_cost)
+	var cost := Growth.day_cost(weight, ration, hay_cost, corn)
 	weight += g
 	fed += cost
 	days += 1

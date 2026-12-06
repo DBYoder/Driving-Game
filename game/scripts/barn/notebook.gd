@@ -50,7 +50,7 @@ static func plan(lot: Lot, market: CattleMarket, day: float, quality: float, rat
 				gains.append(gain)
 				gain += GAIN_STEP
 			for ration: String in rations if not rations.is_empty() else [""]:
-				var fed := _fed(lot, ration, day, gains, false) if ration != "" else []
+				var fed := _fed(lot, ration, day, gains, false, market.corn) if ration != "" else []
 				for i in gains.size():
 					var p := {}
 					if ration == "":
@@ -71,7 +71,7 @@ static func plan(lot: Lot, market: CattleMarket, day: float, quality: float, rat
 				return _plan(lot, market, day, COW_GAIN, COW_ADG, COW_COST_OF_GAIN, sell_quality, lot.sex)
 			var best := {}
 			for ration: String in rations:
-				var fed := _fed(lot, ration, day, [COW_GAIN], true)
+				var fed := _fed(lot, ration, day, [COW_GAIN], true, market.corn)
 				if not fed.is_empty():
 					var p := _priced(lot, market, day, COW_GAIN, fed[0][0], fed[0][1], sell_quality, lot.sex, true)
 					p.ration = ration
@@ -93,10 +93,11 @@ static func _plan(lot: Lot, market: CattleMarket, day: float, gain: float, adg: 
 
 
 ## How long (`days`) and what it costs a head (`feed`, $) to put each of `gains` on one of
-## `lot`'s on `ration` from `day`: Growth.project()'s, for an average one.
-static func _fed(lot: Lot, ration: String, day: float, gains: Array, cow: bool) -> Array:
+## `lot`'s on `ration` from `day`: Growth.project()'s, for an average one (corn at `corn` × its
+## usual, as it is now).
+static func _fed(lot: Lot, ration: String, day: float, gains: Array, cow: bool, corn := 1.0) -> Array:
 	return Growth.project(lot.weight, "steer" if lot.sex == "bull" else lot.sex, ration, day, gains, 1.0,
-		Growth.CUT if lot.sex == "bull" and not cow else 0, cow)
+		Growth.CUT if lot.sex == "bull" and not cow else 0, cow, corn)
 
 
 ## Putting `gain` lb on them in `days`, `feed` $ a head, and selling them at `sell_quality`

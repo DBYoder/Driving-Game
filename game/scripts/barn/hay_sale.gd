@@ -14,6 +14,7 @@ var date := ""
 var day := 0  ## of the year
 var lots: Array[Lot] = []
 var seed_value := 0
+var level := 1.0  ## hay against its usual this week (CattleMarket.hay_level: on your farm, the drought's)
 
 
 ## The hay sale on `when` (its lots are the same whenever you look).
@@ -48,7 +49,7 @@ static func make(when: String, seed_: int) -> HaySale:
 
 ## What lot `i`'s worth this week, $ a bale.
 func worth(i: int) -> float:
-	return CattleMarket.hay_price(lots[i].hay.kind, day, lots[i].quality)
+	return CattleMarket.hay_price(lots[i].hay.kind, day, lots[i].quality) * level
 
 
 ## The hay buyers in the seats for lot `i`, and the crowd: how high each'll go on it.

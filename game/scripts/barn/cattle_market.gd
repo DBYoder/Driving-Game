@@ -22,9 +22,13 @@ const HAY := "hay"  ## the 11 AM hay sale's round bales (not cattle: a lot's hea
 const HAY_REPORT_DAY := 337  ## (Dec 3: MarketData.HAY's)
 const SEXES := ["steer", "heifer", "bull"]  ## (a feeder's)
 
-## The whole market against late 2026 (when the reports are from), for the cattle cycle
-## and the news to move later.
+## The whole market against late 2026 (when the reports are from): on your farm, the cattle
+## cycle's (item 23: MarketCycle, set_week()); 1 for a sale day and the daily sale.
 var level := 1.0
+var factors := {}  ## a class → × on it this week (the news; corn, on feeders), 1 if it's not here
+var corn := 1.0  ## corn against its usual price (MarketCycle.CORN): the rations' grain goes with it (Growth.day_cost())
+var hay_level := 1.0  ## hay against its usual (hay())
+var drought := false  ## a drought's on: more cows at the sale, the calves lighter (SaleDay.make())
 
 static var _quantiles := {}  ## class ("fat", "fat_holstein", "cow", "bull") -> its prices, sorted (de-seasoned)
 static var _feeders := {}  ## "steer"/"heifer" -> [[weight, low, high]...] by weight (de-seasoned)
@@ -47,7 +51,21 @@ func price(kind: String, day: float, quality: float, weight := 550.0, sex := "st
 			base = lerpf(_bred.x, _bred.y, q)
 		FAT, COW, BULL:
 			base = _quantile("fat_holstein" if kind == FAT and holstein else kind, q)
-	return base * season(kind, day, weight) * level
+	return base * season(kind, day, weight) * level * float(factors.get(kind, 1.0))
+
+
+## The week's market (MarketCycle.week()).
+func set_week(w: Dictionary) -> void:
+	level = w.level
+	factors = w.factors.duplicate()
+	corn = w.corn / MarketCycle.CORN
+	hay_level = w.hay
+	drought = w.get("drought", false)
+
+
+## $ a bale of hay this week (hay_price(), and how this market's moved it).
+func hay(kind: String, day: float, quality: float) -> float:
+	return hay_price(kind, day, quality) * hay_level
 
 
 ## What one animal brings, in dollars.

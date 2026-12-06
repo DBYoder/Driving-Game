@@ -78,6 +78,7 @@ var process := true  ## vaccinate and deworm what you buy, as it comes home (Hea
 var died := 0  ## head you've lost
 var bedding := true  ## extra straw in the pens when it's cold or muddy (BEDDING)
 var weather := FarmWeather.new()
+var cycle := MarketCycle.new()  ## the market over the years (item 23): the week's goes to `market`
 var started := ""  ## the Thursday the farm started
 var weeks := 0  ## fed since
 var best_worth := CASH  ## the most you've been worth
@@ -97,8 +98,11 @@ static func start(when: String, market: CattleMarket, seed_ := 1) -> Farm:
 	farm.seed_value = seed_
 	farm.rng.seed = seed_
 	farm.weather.seed_value = seed_
+	farm.cycle.seed_value = seed_
+	farm.cycle.weather = farm.weather
 	farm.set_date(when)
 	farm.started = when
+	market.set_week(farm.cycle.week(when))
 	for i in PENS:
 		var pen := Pen.new()
 		pen.name = "Pen %d" % (i + 1)
@@ -246,7 +250,7 @@ func hay_weeks() -> float:
 
 ## $ a bale hay costs bought in this week: average grass hay at the week's price, delivered.
 func hay_in_price() -> float:
-	return CattleMarket.hay_price("grass", day, 0.5) + DELIVERY
+	return market.hay("grass", day, 0.5) + DELIVERY
 
 
 ## Bales of hay out of the barn for `lb` of it (dry matter, eaten), the first stack first:
@@ -301,7 +305,9 @@ func buy_hay(lot: Lot, price: float) -> void:
 
 ## The 11 AM hay sale on `when`, in your farm's part of the world.
 func hay_sale_on(when: String) -> HaySale:
-	return HaySale.make(when, Challenge._fnv("farm hay %d %s" % [seed_value, when]))
+	var sale := HaySale.make(when, Challenge._fnv("farm hay %d %s" % [seed_value, when]))
+	sale.level = market.hay_level
+	return sale
 
 
 ## The date `days` on from `when`.
@@ -424,7 +430,7 @@ func net_worth() -> float:
 func hay_worth() -> float:
 	var total := 0.0
 	for h: Hay in hay:
-		total += h.bales * CattleMarket.hay_price(h.kind, day, h.quality)
+		total += h.bales * market.hay(h.kind, day, h.quality)
 	return total
 
 
@@ -489,6 +495,8 @@ func week() -> void:
 	var interest := bank.charge(cash)
 	cash -= bill + interest
 	set_date(shift(date, 7))
+	var market_week := cycle.week(date)
+	market.set_week(market_week)
 	weeks += 1
 	to_sale = true
 	hay_to_sale = true
@@ -507,6 +515,7 @@ func week() -> void:
 	elif hay_field.can_cut(day) and hay_field.standing > HayField.PRIME + 1000.0:
 		hay_news.append("The hay ground's getting past its best: cut it soon.")
 	hay_news.append_array(weather_news)
+	hay_news.append_array(market_week.news)
 	for i in hay_news.size():
 		notes.insert(i, hay_news[i])
 	if bill > 0.0:
@@ -620,7 +629,7 @@ func _feed(pen: Pen, from_day: int, w := {}) -> float:
 	for a: Bovine in pen.cattle:
 		for d in 7:
 			eaten += Growth.eats(a.weight, pen.ration) * Growth.hay_share(pen.ration)
-			var r := a.feed(pen.ration, from_day + d, 1.0, drawn[1], drawn[2], temp, dock)
+			var r := a.feed(pen.ration, from_day + d, 1.0, drawn[1], drawn[2], temp, dock, market.corn)
 			gained += r[0]
 			cost += r[1]
 	pen.last_gain = gained / (7.0 * pen.cattle.size()) if not pen.cattle.is_empty() else 0.0

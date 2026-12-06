@@ -520,8 +520,7 @@ current one.
   - **The week's notes:** a cold snap or a cold week, the heat, mud in the pens, and the
     ground drying out in the growing season. The bill says what the straw cost.
   - **Still to come:** the driving game's conditions showing the week outside the Casey's
-    windows, a drought pushing feeder prices down and hay prices up (with the market events,
-    item 23), and hauling in the weather.
+    windows, and hauling in the weather. (A drought's prices came with item 23.)
 - **Item 21 is money** (`Bank`; **The bank** on the farm's screen).
   - **Your own money and an operating loan:** you start with $50,000 of your own (it was
     $150,000) and a line from the bank of three times that. What you spend comes out of your
@@ -557,7 +556,8 @@ current one.
   - **What's kept:**
     - the farm's own data: each pen and pasture with every head in it, the hay in the barn,
       the hay ground, the bank and the latest market report
-    - the random number generator's state, and the weather's seed (the weeks come off it)
+    - the random number generator's state, and the weather's and the market's seeds (the
+      weeks come off them)
     - read back, a farm carries on exactly as it would have (a test runs both six weeks on)
   - **It's binary** (Godot's own variant format): the numbers come back exactly, and it never
     makes objects out of the file. A save from another version, or one it can't read, is
@@ -575,6 +575,33 @@ current one.
     it started, what it's worth and your best (or that it was lost to the bank).
   - **The Casey's board** now has your farm's next sale bill when you've a farm saved, and the
     daily sale's otherwise.
+- **Item 23 is the cattle cycle and market events** (`MarketCycle`). Each week's market on
+  your farm comes off its seed and its weather, so it's the same whenever you look, and the
+  save only needs the seed.
+  - **The cattle cycle:** about ten years round (give or take one, per farm), up and down 15%
+    of its middle. Late 2026, where the reports' prices are, is near its top, so the next
+    five or six years run down most of a third before herds are rebuilt and prices climb
+    again. Prices also wander a little week to week, carrying on from the week before.
+  - **Corn** wanders round $4.30 a bushel (within half and twice that). It moves the rations'
+    grain: 80% of what isn't hay in a ration's cost goes with it, so dear corn costs corn &
+    distillers most, hay & corn less and grass hay nothing. The notebook's plans count it, so
+    a regular pays less for calves to feed dear corn. **Feeder prices go down 4% for each $1
+    corn's over its usual,** and up when it's under.
+  - **A drought year** on your farm (item 20's weather) is news from July. Through the next
+    March, market cows are 15% off, bulls 10%, bred cows 12% and feeders 5%, while hay's 35%
+    up and corn 25%. The sale has four more lots of market cows (herds sold down), and the
+    calves come lighter.
+  - **The news,** a few times in ten years:
+    - the border closed to Mexican feeders (16 weeks, feeders 8% up)
+    - a packing plant burned (8 weeks, fat cattle 10% down, cows 5%)
+    - a trade deal opening exports (20 weeks, fat cattle 6% up, cows 3%)
+    None come the first year; each is in the week's notes as it starts.
+  - **Where it shows:** your Thursday's prices and every buyer's limits, the hay sale and the
+    hay bought in, the rations' costs, what your cattle and hay are worth, and corn's price
+    on Feed and care and the market report. The daily sale's prices stay as they were, so
+    everyone's daily sale is the same.
+  - **Still to come:** the Lunchroom's gossip ahead of the news (item 26), and the
+    Thanksgiving run softening prices (item 27).
 - **A new collection scene** boots into the hub. Each game is its own scene, entered from the
   hub and returning to it.
 - **Records and leaderboards are keyed by game.**
@@ -656,7 +683,7 @@ further down are rougher and will be re-planned once we get there.
 - [x] 20. Weather and the seasons
 - [x] 21. Money: the loan, the banker, the fees
 - [x] 22. The career save
-- [ ] 23. The cattle cycle and market events
+- [x] 23. The cattle cycle and market events
 - [ ] 24. Fat cattle, grading and BQA
 - [ ] 25. Cow-calf
 - [ ] 26. The Lunchroom and its gossip

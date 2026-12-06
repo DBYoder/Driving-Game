@@ -323,7 +323,8 @@ func _farm_path() -> String:
 func open_report() -> void:
 	_start_farm()
 	var report := farm.market_report(market)
-	report_menu.set_subtitle("%s  ·  Receipts: %s head" % [Challenge.describe_date(report.date), Hud._fmt(report.receipts)])
+	report_menu.set_subtitle("%s  ·  Receipts: %s head  ·  Corn: %s" % [Challenge.describe_date(report.date), Hud._fmt(report.receipts),
+		MarketCycle.corn_text(farm.market.corn)])
 	report_menu.set_body(report_card(report))
 	report_menu.open()
 
@@ -763,7 +764,7 @@ static func rations_card(farm_: Farm) -> Control:
 		var a: Bovine = pen.cattle[0]
 		for r: String in Growth.ORDER:
 			var gain := Growth.day_gain(pen.weight(), a.sex, r, farm_.day, 1.0, a.kind != CattleMarket.FEEDER)
-			row.append("%s, $%.2f a lb" % [Farm._lb(gain), Growth.day_cost(pen.weight(), r) / gain] if gain > 0.05 else Farm._lb(gain))
+			row.append("%s, $%.2f a lb" % [Farm._lb(gain), Growth.day_cost(pen.weight(), r, Growth.HAY_IN, farm_.market.corn) / gain] if gain > 0.05 else Farm._lb(gain))
 		rows.append(row)
 	for r in rows.size():
 		for text: String in rows[r]:
@@ -776,7 +777,8 @@ static func rations_card(farm_: Farm) -> Control:
 		box.add_child(center)
 	var notes := "Grass hay holds them, and takes flesh off. Hay & corn grows a calf without fleshing it: for feeders going " \
 		+ "back through the ring. Corn & distillers puts on the most, and flesh with it: for finishing (feeder buyers dock a " \
-		+ "fleshy calf). A lb a day a head as they are now, on average hay bought in; on grass, the move screen.\n" \
+		+ "fleshy calf). A lb a day a head as they are now, on average hay bought in and corn at %s; on grass, the move screen.\n" \
+			% MarketCycle.corn_text(farm_.market.corn) \
 		+ "Shots as they come home take some of the shipping fever off, and buyers pay more for \"double vacc, weaned\". " \
 		+ "Straw, in a week under %d°F or in the mud, keeps off some of the cold and half of what the mud costs." % roundi(Farm.BED_COLD) \
 		+ (" You've lost %d head." % farm_.died if farm_.died > 0 else "")
@@ -799,7 +801,7 @@ static func hay_card(farm_: Farm) -> Control:
 	var rows: Array = [["In your barn", "Bales", "Feeds like", "Cost a bale", "Worth today"]]
 	for h: Hay in farm_.hay.slice(0, HAY_ROWS):
 		rows.append([h.describe_kind(), str(Hay.count(h.bales)), "%d%%" % roundi(h.feed_value() * 100.0),
-			"$%d" % roundi(h.cost), "$%d" % roundi(CattleMarket.hay_price(h.kind, farm_.day, h.quality))])
+			"$%d" % roundi(h.cost), "$%d" % roundi(farm_.market.hay(h.kind, farm_.day, h.quality))])
 	for r in rows.size():
 		for text: String in rows[r]:
 			var label := CarSelect._label(text, 14 if r == 0 else 16, Menu.GOLD if r == 0 else Color.WHITE)

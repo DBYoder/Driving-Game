@@ -6,7 +6,7 @@ extends RefCounted
 ##
 ## What's kept is the farm's own data: its scalars, each pen and pasture with its cattle, the
 ## hay in the barn, the hay ground, the bank, the latest market report, the random number
-## generator's state and the weather's seed (its weeks come off that). A sale left midway isn't:
+## generator's state and the weather's and the market cycle's seeds (their weeks come off them). A sale left midway isn't:
 ## read back, the sale went on without you (what you'd bought or sold by then stays).
 
 const VERSION := 1
@@ -67,7 +67,7 @@ static func pack(farm: Farm) -> Dictionary:
 		pens.append({"pasture": pen is Pasture, "vars": _vars(pen), "cattle": pen.cattle.map(func(a: Bovine): return _vars(a))})
 	return {"version": VERSION, "farm": _vars(farm), "pens": pens, "hay": farm.hay.map(func(h: Hay): return _vars(h)),
 		"hay_field": _vars(farm.hay_field), "bank": _vars(farm.bank), "weather": _vars(farm.weather),
-		"report": _vars(farm.report) if farm.report else {}, "market": _vars(farm.market),
+		"report": _vars(farm.report) if farm.report else {}, "market": _vars(farm.market), "cycle": _vars(farm.cycle),
 		"rng": {"seed": farm.rng.seed, "state": farm.rng.state}}
 
 
@@ -94,6 +94,10 @@ static func unpack(data: Dictionary, market: CattleMarket) -> Farm:
 	_set_vars(farm.hay_field, data.hay_field)
 	_set_vars(farm.bank, data.bank)
 	_set_vars(farm.weather, data.weather)
+	farm.cycle.seed_value = farm.seed_value  # (a save from before item 23)
+	_set_vars(farm.cycle, data.get("cycle", {}))
+	farm.cycle.weather = farm.weather
+	market.set_week(farm.cycle.week(farm.date))
 	if not data.report.is_empty():
 		farm.report = MarketReport.new()
 		_set_vars(farm.report, data.report)

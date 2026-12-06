@@ -24,7 +24,8 @@ const GREEN := Color(0.45, 0.95, 0.5)
 const FAST := 10.0  ## how much faster the lots you're not after go by
 const PAUSE := 2.0  ## seconds between a lot selling and the next coming in (live; fast: a fifth of it)
 
-var market := CattleMarket.new()
+var market := CattleMarket.new()  ## the sale's: your farm's, or a plain one (_plain)
+var _plain := market
 var daily := ""  ## the day of the daily sale in the ring ("": a sale of your own)
 var farm: Farm  ## buying for your farm, this Thursday (null: buying for an order)
 var leader_line := ""  ## where the daily sale placed on the leaderboard (or that it's on its way)
@@ -261,6 +262,7 @@ func close() -> void:
 ## This Thursday's sale (the next one from today), and a new order to fill; or the daily
 ## sale again.
 func new_sale() -> void:
+	market = farm.market if farm and farm.market else _plain  # (your farm's: the cattle cycle's, item 23)
 	if farm:
 		_seed = farm.sale_seed(farm.date)
 		sale = farm.sale_on(farm.date, market)

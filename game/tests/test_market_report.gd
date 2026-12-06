@@ -76,11 +76,12 @@ func test_the_report_screen() -> void:
 	var menus := Menus.new()
 	(Engine.get_main_loop() as SceneTree).root.add_child(menus)
 	menus.setup("")
+	seed(4)  # (the farm's seed is random: one whose sale had 500–600# steers)
 	menus.barn_menu.open(Menus._line(menus.barn_menu, "report"))
 	menus.barn_menu.accept()
 	var report := menus.farm.report
 	check(menus.report_menu.visible and not menus.barn_menu.visible and report != null, "Market report")
-	check(menus.report_menu._subtitle.text == "%s  ·  Receipts: %s head" % [Challenge.describe_date(report.date), Hud._fmt(report.receipts)],
+	check(menus.report_menu._subtitle.text == "%s  ·  Receipts: %s head  ·  Corn: $4.30 a bushel" % [Challenge.describe_date(report.date), Hud._fmt(report.receipts)],
 		menus.report_menu._subtitle.text)
 	var texts := QaMenus._texts(menus.report_menu)
 	check(texts.has("FAT CATTLE") and texts.has("FEEDER STEERS & BULLS") and texts.has("500–600#"), "laid out like the barn's")
