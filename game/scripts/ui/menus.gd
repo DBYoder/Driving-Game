@@ -43,6 +43,8 @@ var report_menu: Menu  ## the weekly market report
 var bank_menu: Menu  ## your money, the loan and the year's fees
 var bqa_menu: Menu  ## the BQA quiz (item 24: Bqa)
 var _quiz: Bqa
+var lunch_menu: Menu  ## the Lunchroom, stepped out to from the ring (item 26: Lunchroom)
+var lunch: Lunchroom
 var farm: Farm  ## your farm (saved as the farm's screen shows: FarmSave; read back the first time it's wanted)
 var market := CattleMarket.new()  ## (the farm's prices)
 var barn: SaleRingScreen  ## the sale barn's ring
@@ -163,6 +165,18 @@ func setup(path: String) -> void:
 			open_farm(_line(farm_menu, "week"))
 		else:
 			barn_menu.open(_line(barn_menu, "daily" if barn.daily != "" else "sale")))
+	barn.stepped_out.connect(open_lunch)
+
+	lunch_menu = _menu("THE LUNCHROOM", "", "center", 34, 8)
+	lunch_menu.set_row_size(20)
+	lunch_menu.set_tight()
+	lunch_menu.set_backdrop(0.94)
+	for m: Array in Lunchroom.MENU:
+		lunch_menu.add_button(m[0], "")
+	lunch_menu.add_button("back", "Back to the ring")
+	lunch_menu.set_footer("▲ ▼ choose     Enter / A: have it     Esc / B: back to the ring")
+	lunch_menu.chosen.connect(_on_lunch)
+	lunch_menu.closed.connect(func(): _on_lunch("back"))
 
 	farm_menu = _menu("YOUR FARM", "", "center", 34, 6)
 	farm_menu.set_row_size(20)
@@ -515,6 +529,48 @@ func _refresh_rations() -> void:
 	rations_menu.set_text("bqa", "Beef Quality Assurance:   %s" % ("certified through %s" % Bqa.until_text(farm.bqa)
 		if farm.bqa_ok() else "take the quiz"))
 	rations_menu.set_body(rations_card(farm))
+
+
+## Out of the ring to the Lunchroom (item 26: Lunchroom), the rest of that part of the sale
+## gone by.
+func open_lunch() -> void:
+	lunch = Lunchroom.visit(barn.sale, barn.index, barn.regulars, barn.farm, barn.lunch_seed())
+	_show_lunch()
+	lunch_menu.open(_line(lunch_menu, "back"))
+
+
+func _show_lunch() -> void:
+	var next := "The sale's over." if barn.finished else "%s, and the %s are next in the ring." % [barn.sale.clock(barn.index),
+		barn.sale.segment(barn.index).to_lower()]
+	lunch_menu.set_subtitle("Pancakes, cinnamon rolls, sandwiches, the daily special and homemade pie. " + next)
+	for m: Array in Lunchroom.MENU:
+		lunch_menu.set_text(m[0], "%s   $%.2f" % [lunch.item_name(m[0]), m[2]])
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 8)
+	for line: String in lunch.overheard():
+		var label := CarSelect._label(line, 17, Color.WHITE)
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		label.custom_minimum_size.x = 760
+		box.add_child(label)
+	if lunch.said != "":
+		var label := CarSelect._label(lunch.said, 15, Menu.DIM)
+		label.custom_minimum_size.x = 760
+		box.add_child(label)
+	lunch_menu.set_body(box)
+
+
+## Something off the board (paid for, out of your farm's cash, and you hear a little more), or
+## back to the ring.
+func _on_lunch(id: String) -> void:
+	if id == "back":
+		lunch_menu.close()
+		barn.back_in()
+		return
+	var paid := lunch.order(id)
+	if barn.farm:
+		barn.farm.cash -= paid
+	_show_lunch()
 
 
 ## The BQA quiz (item 24: Bqa), from Feed and care.
@@ -962,12 +1018,13 @@ static func move_card(farm_: Farm, from: Pen, to: Pen) -> Control:
 func any_open() -> bool:
 	return hub.visible or title.visible or pause.visible or settings.visible or records.visible or leaderboard.visible \
 		or daily.visible or barn_menu.visible or barn_daily.visible or barn.visible or farm_menu.visible or sell_menu.visible \
-		or report_menu.visible or rations_menu.visible or move_menu.visible or hay_menu.visible or hay_sale.visible or bqa_menu.visible
+		or report_menu.visible or rations_menu.visible or move_menu.visible or hay_menu.visible or hay_sale.visible or bqa_menu.visible \
+		or lunch_menu.visible
 
 
 func close_all() -> void:
 	for m: Menu in [hub, title, pause, settings, records, leaderboard, daily, barn_menu, barn_daily, farm_menu, sell_menu, report_menu, rations_menu, move_menu,
-			hay_menu, bank_menu, bqa_menu]:
+			hay_menu, bank_menu, bqa_menu, lunch_menu]:
 		m.close()
 	barn.visible = false
 	hay_sale.visible = false

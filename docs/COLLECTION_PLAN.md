@@ -600,8 +600,8 @@ current one.
     hay bought in, the rations' costs, what your cattle and hay are worth, and corn's price
     on Feed and care and the market report. The daily sale's prices stay as they were, so
     everyone's daily sale is the same.
-  - **Still to come:** the Lunchroom's gossip ahead of the news (item 26), and the
-    Thanksgiving run softening prices (item 27).
+  - **Still to come:** the Thanksgiving run softening prices (item 27). (The Lunchroom's
+    gossip ahead of the news came with item 26.)
 - **Item 24 is fat cattle, grading and BQA** (`Grading`, `Bqa`; **Beef Quality Assurance**
   on Feed and care).
   - **A feeder fed to 1,150# (a heifer, 1,050#) is fat cattle.** It sells with the fat cattle
@@ -659,6 +659,23 @@ current one.
     calves").
   - **Still to come:** buying pairs (the sale's bred lots are cows only), and a bull of your
     own.
+- **Item 26 is the Lunchroom** (`Lunchroom`). From the ring, ◀ (or the Lunchroom button) steps
+  out to it, unless you've the bid. The rest of that part of the sale sells without you, and the
+  next part's first lot is in the ring when you're back.
+  - **The board:** pancakes, a cinnamon roll, the day's special and the day's pie (in season:
+    rhubarb in May and June, pumpkin from October), at made-up prices. You overhear two
+    things sitting down, and one more for each thing you have; on your farm it comes out of
+    your cash.
+  - **What's said:**
+    - **Ahead of the news,** on your farm's sale: the border closing, a packing plant in
+      trouble or a trade deal, up to three weeks before it's in the week's notes. A dry spring
+      before a drought sells the cows off in July. Corn going up or down over the next month,
+      and the cattle cycle over the next half year.
+    - **Today's sale:** which regular's filled an order and won't bid again, who's still got
+      most of one to buy, and who's about spent out.
+    - **The seasons:** when calves, cows and hay are cheap and dear.
+    - **Small talk.**
+  - What matters is said first, then small talk: the pie's worth having.
 - **A new collection scene** boots into the hub. Each game is its own scene, entered from the
   hub and returning to it.
 - **Records and leaderboards are keyed by game.**
@@ -743,7 +760,7 @@ further down are rougher and will be re-planned once we get there.
 - [x] 23. The cattle cycle and market events
 - [x] 24. Fat cattle, grading and BQA
 - [x] 25. Cow-calf
-- [ ] 26. The Lunchroom and its gossip
+- [x] 26. The Lunchroom and its gossip
 - [ ] 27. Special sales, starting with the Thanksgiving feeder sale
 
 **Later**

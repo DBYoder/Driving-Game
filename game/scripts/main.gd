@@ -19,7 +19,8 @@ extends Node3D
 ##                        farm-hay, farm-bank (its rations; moving pen 1 out to grass; its hay; the bank), farm-haysale (the
 ##                        hay sale, on its first lot), farm-sale (its sale), farm-sell
 ##                        (pen 1 to the sale, sorted, at a floor), farm-selling (and in the ring, on its
-##                        first lot), report (the market report) or pause
+##                        first lot), farm-lunch (stepped out of its sale to the Lunchroom, with pie),
+##                        report (the market report) or pause
 ##                        (screenshots)
 ##   --barn-skip          and in the sale ring, skip to the first lot on your order
 ##   --hub-line=<id>      and on the hub, open on that line (driving, barn, duster, records, settings, quit)
@@ -369,7 +370,7 @@ func _ready() -> void:
 			open_title(true)
 			menus.close_all()
 			menus.open_report()
-		"farm", "farm-rations", "farm-bqa", "farm-move", "farm-hay", "farm-bank", "farm-haysale", "farm-sale", "farm-feeders", "farm-sell", "farm-selling":
+		"farm", "farm-rations", "farm-bqa", "farm-move", "farm-hay", "farm-bank", "farm-haysale", "farm-sale", "farm-feeders", "farm-sell", "farm-selling", "farm-lunch":
 			open_title(true)  # (the hub's view behind it)
 			menus.close_all()
 			menus.open_farm()
@@ -384,8 +385,11 @@ func _ready() -> void:
 			elif args.menu == "farm-haysale":
 				menus._on_farm("hay")
 				menus._on_hay("sale")
-			elif args.menu in ["farm-sale", "farm-feeders", "farm-selling"]:
+			elif args.menu in ["farm-sale", "farm-feeders", "farm-selling", "farm-lunch"]:
 				menus._on_farm("sale")
+			if args.menu == "farm-lunch":
+				menus.barn.step_out()
+				menus._on_lunch("pie")
 			while args.menu == "farm-selling" and not menus.barn.finished and not menus.barn.auction.lot.mine():
 				menus.barn.skip_ahead()
 			while args.menu == "farm-feeders" and not menus.barn.finished and menus.barn.auction.lot.kind != CattleMarket.FEEDER:

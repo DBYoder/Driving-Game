@@ -18,6 +18,7 @@ extends CanvasLayer
 ## them). Played to the end, its score goes on the shared leaderboard.
 
 signal closed
+signal stepped_out  ## to the Lunchroom (item 26)
 
 const YOU := 52  ## your buyer number
 const GREEN := Color(0.45, 0.95, 0.5)
@@ -92,6 +93,7 @@ var _name_edit: LineEdit
 var _bid: Button
 var _next: Button
 var _skip: Button
+var _lunch: Button
 var _viewport: SubViewport
 
 
@@ -175,6 +177,8 @@ func setup(seed_value := 0) -> void:
 	_next.pressed.connect(func(): _again() if finished else next_lot())
 	_skip = _button(row, "Skip to your next lot", 20)
 	_skip.pressed.connect(skip_ahead)
+	_lunch = _button(row, "Lunchroom", 20)
+	_lunch.pressed.connect(step_out)
 	_button(row, "Back", 20).pressed.connect(close)
 	_seats = _add(column, 15, Menu.DIM)
 	add_child(_notebook())
@@ -230,7 +234,7 @@ func _notebook() -> Control:
 	_top = _add(notes, 24, Menu.GOLD)
 	_over = _add(notes, 16, Color(1.0, 0.45, 0.4))
 	notes.add_child(HSeparator.new())
-	var keys := CarSelect._label("Enter / Space / A: bid\n→: skip to your next lot\nEsc / B: back", 13, Color(0.7, 0.72, 0.75))
+	var keys := CarSelect._label("Enter / Space / A: bid\n→: skip to your next lot\n←: step out to the Lunchroom\nEsc / B: back", 13, Color(0.7, 0.72, 0.75))
 	notes.add_child(keys)
 	for label: Label in [_order, _guide, _plan_text]:
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -422,6 +426,43 @@ func skip_ahead() -> void:
 	_refresh()
 
 
+## Whether you can step out to the Lunchroom: not with the bid on the lot in the ring.
+func can_step_out() -> bool:
+	return not finished and auction != null and (auction.over() or auction.high != you)
+
+
+## Out to the Lunchroom (item 26: Lunchroom): the rest of this part of the sale sells without
+## you, and the next part's first lot is in when you're back (back_in()).
+func step_out() -> void:
+	if not can_step_out():
+		return
+	var part := sale.segment(index)
+	while true:
+		var steps := 0
+		while not auction.over() and steps < 20000:
+			auction.tick(0.05)
+			steps += 1
+		if index + 1 >= sale.lots.size() or sale.segment(index + 1) != part:
+			break
+		next_lot()
+	next_lot()
+	visible = false
+	voice.hush()
+	yeller.hush()
+	stepped_out.emit()
+
+
+## Back in from the Lunchroom.
+func back_in() -> void:
+	visible = true
+	_refresh()
+
+
+## What's said in the Lunchroom, on a visit now.
+func lunch_seed() -> int:
+	return _seed + 1000 * (index + 1)
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible or event.is_echo():
 		return
@@ -436,6 +477,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			bid()
 	elif event.is_action_pressed("menu_right"):
 		skip_ahead()
+	elif event.is_action_pressed("menu_left"):
+		step_out()
 	elif event.is_action_pressed("menu_back"):
 		close()
 	else:
@@ -655,6 +698,8 @@ func _refresh() -> void:
 	_next.visible = finished or auction.over()
 	_next.text = ("Back to the farm" if farm else ("New sale" if daily == "" else "Bid it again")) if finished else "Next lot"
 	_skip.visible = not finished
+	_lunch.visible = not finished
+	_lunch.disabled = not can_step_out()
 	if finished:
 		for label: Label in [_lot, _looks, _chant, _who, _tell, _fit, _guide, _plan_text, _top, _over]:
 			label.text = ""

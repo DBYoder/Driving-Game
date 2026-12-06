@@ -5,7 +5,7 @@ extends Node
 ## The Kalona hub (in the Casey's, its camera turning to each line's thing; on a route without
 ## it, its car drives itself, on runs that don't count) → the sale barn → its
 ## ring (a bid) → the daily sale's card and its ring → your farm (a ration, the bank, a week's feeding,
-## a pen to sell, sorted, with a floor; its sale, your lot through the ring) → the market
+## a pen to sell, sorted, with a floor; its sale, your lot through the ring, out to the Lunchroom for pie) → the market
 ## report → the records,
 ## by game → the driving
 ## game's title screen → Settings (High
@@ -244,6 +244,23 @@ func _ready() -> void:
 			var sold := ring.result.begins_with("Sold to ")
 			_expect((sold and main.menus.farm.cash > _cash) or (ring.result.begins_with("No sale") and main.menus.farm.cash < _cash),
 				ring.result)
+			_press("menu_left"),
+		func():
+			var lunch: Menu = main.menus.lunch_menu
+			var ring: SaleRingScreen = main.menus.barn
+			_expect(lunch.visible and not ring.visible and _texts(lunch).has(main.menus.lunch.lines[0]),
+				"◀: out to the Lunchroom, the rest of the feeders sold (%s)" % main.menus.lunch.lines[0])
+			_cash = main.menus.farm.cash
+			_press("menu_up")
+			_expect(lunch.selected_id() == "pie", "▲ to the pie (%s)" % lunch.items[lunch.selected].text)
+			_press("menu_accept")
+			_expect(is_equal_approx(main.menus.farm.cash, _cash - 5.0) and main.menus.lunch.overheard().size() == Lunchroom.FIRST + 1,
+				"pie: $5, and one more thing overheard")
+			_press("menu_back"),
+		func():
+			var ring: SaleRingScreen = main.menus.barn
+			_expect(ring.visible and not main.menus.lunch_menu.visible and (ring.finished or ring.sale.segment(ring.index) != "Feeder cattle"),
+				"Esc: back in the ring, %s" % ("the sale's over" if ring.finished else "on to the %s" % ring.sale.segment(ring.index).to_lower()))
 			_press("menu_back"),
 		func():
 			_expect(main.menus.farm_menu.visible, "Esc: back to the farm")
