@@ -38,7 +38,7 @@ func _init(name_ := "Pasture", acres_ := 40.0) -> void:
 
 
 func room() -> int:
-	return maxi(int(acres / ACRES_A_HEAD) - cattle.size(), 0)
+	return maxi(int(acres / ACRES_A_HEAD) - head(), 0)
 
 
 ## lb an acre it grows a day (`day` of the year): the months' rates, straight between their

@@ -26,6 +26,14 @@ var poor := false  ## a poor doer: never got over being sick
 ## Fat cattle (item 24: Grading).
 var marbling := 0.0  ## their knack for grading Choice, log-odds (hidden: the breed's, and their own)
 var corn_days := 0.0  ## days on corn: the finisher ration (the grower's count half)
+## The cow herd (item 25: Herd).
+var tag := 0  ## a cow's ear tag, once she's calved (her calf's `dam`)
+var age := 0.0  ## a cow's, years (0: not one of the herd's)
+var due := ""  ## a bred cow's due date
+var suckling := false  ## a cow with her calf at side
+var exposed := false  ## the bull's been with her this summer
+var nursing := false  ## a calf still on its mother
+var dam := 0  ## (nursing) its mother's tag
 
 
 ## One of `lot`'s, bought at `price` ($/cwt, or a head): about the lot's weight, with a
@@ -58,13 +66,22 @@ static func from_lot(lot: Lot, price: float, rng: RandomNumberGenerator) -> Bovi
 ## usual), `dock` of its gain lost (the mud): returns [lb gained, $ it cost].
 func feed(ration: String, day: float, share := 1.0, hay := 1.0, hay_cost := Growth.HAY_IN, temp := NAN, dock := 0.0,
 		corn := 1.0) -> Array:
+	if nursing:  # (on its mother's milk, and some grass in the spring: no bill of its own)
+		var g := (Herd.NURSE_GAIN + (Herd.SPRING_GAIN if ration == "grass" and day >= 90.0 and day < 200.0 else 0.0)) * potential * (1.0 - dock)
+		weight += g
+		days += 1
+		return [g, 0.0]
 	var g := Growth.day_gain(weight, sex, ration, day, potential, kind != CattleMarket.FEEDER, share, hay, temp)
 	if g > 0.0:
 		g *= 1.0 - dock
 	if setback > 0:
 		g *= 0.5
 		setback -= 1
-	var cost := Growth.day_cost(weight, ration, hay_cost, corn)
+	var cost := Growth.day_cost(weight, ration, hay_cost, corn) * (Herd.MILKING if suckling and ration != "grass" else 1.0)
+	if g > 0.0 and Herd.cow(self):  # (a grown cow of the herd's puts on only so much)
+		g = minf(g * Herd.COW_GAIN, Herd.COW_MOST) if weight < Herd.MATURE else 0.0
+	if suckling:
+		g -= Herd.MILK  # (her milk)
 	weight += g
 	fed += cost
 	days += 1

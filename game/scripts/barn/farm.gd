@@ -87,6 +87,7 @@ var lost := false  ## the bank's taken it all: the farm's over
 var bqa := ""  ## the Thursday you were BQA certified ("": never): the packers buy your fat cattle (item 24: Bqa)
 var sale_lot := 0  ## how far this Thursday's sale's got (the ring's next lot, plus one; 0: not started)
 var hay_lot := 0  ## and the hay sale
+var next_tag := 0  ## the last ear tag put in (item 25: Herd)
 var seed_value := 0
 var rng := RandomNumberGenerator.new()
 
@@ -160,14 +161,21 @@ func pastures() -> Array[Pen]:
 	return pens.filter(func(p: Pen): return p is Pasture)
 
 
-## `from`'s cattle to `to`, as many as there's room for. Returns how many went.
+## `from`'s cattle to `to`, as many as there's room for (a cow's calf goes with her). Returns
+## how many went.
 func move(from: Pen, to: Pen) -> int:
-	var n := mini(from.cattle.size(), to.room())
+	var n := mini(from.head(), to.room())
 	if from == to or n <= 0:
 		return 0
-	from.cattle.sort_custom(func(a: Bovine, b: Bovine): return a.weight > b.weight)  # (the heavier first: they'd go in the gate first)
-	for i in n:
-		to.cattle.append(from.cattle.pop_front())
+	var going := from.cattle.filter(func(a: Bovine): return not a.nursing)
+	going.sort_custom(func(a: Bovine, b: Bovine): return a.weight > b.weight)  # (the heavier first: they'd go in the gate first)
+	for a: Bovine in going.slice(0, n):
+		from.cattle.erase(a)
+		to.cattle.append(a)
+		if a.suckling:
+			for c: Bovine in from.cattle.filter(func(c: Bovine): return c.nursing and c.dam == a.tag):
+				from.cattle.erase(c)
+				to.cattle.append(c)
 	return n
 
 
@@ -191,6 +199,12 @@ func buy(lot: Lot, price: float) -> int:
 	for pen: Pen in into:
 		while left > 0 and pen.room() > 0:
 			var a := Bovine.from_lot(lot, price, rng)
+			if a.kind == CattleMarket.BRED:  # (item 25: Herd)
+				a.sex = "heifer"
+				a.age = Herd.AGE.x + rng.randi() % (Herd.AGE.y - Herd.AGE.x + 1)
+				a.due = Herd.due_from(date, rng)
+				if pen.cattle.is_empty():  # (an empty pen: cows are wintered on hay)
+					pen.ration = "hay"
 			pen.cattle.append(a)
 			cash -= a.paid + TRUCKING
 			a.fed += TRUCKING
@@ -338,10 +352,18 @@ func consign(market: CattleMarket) -> Array[Lot]:
 	for pen: Pen in pens:
 		if pen.sell == "" or pen.cattle.is_empty():
 			continue
-		var groups := sort_out(pen.cattle, pen.sell == "sorted")
+		var groups := sort_out(pen.cattle.filter(func(a: Bovine): return not a.nursing), pen.sell == "sorted")
 		for i in groups.size():
 			var lot := Lot.of_cattle(groups[i])
 			lot.from = pen.name
+			for a: Bovine in groups[i]:  # (a cow's calf goes with her: a pair)
+				if a.suckling:
+					lot.calves.append_array(pen.cattle.filter(func(c: Bovine): return c.nursing and c.dam == a.tag))
+			if not lot.calves.is_empty():
+				var calves := 0.0
+				for c: Bovine in lot.calves:
+					calves += c.worth(market, day)
+				lot.calf_share = calves / lot.head / market.price(lot.kind, day, lot.quality, lot.weight)
 			if pen.sell == "sorted" and i + 1 < groups.size() and groups[i + 1][0].sells_as() == lot.kind and groups[i + 1][0].sex == lot.sex:
 				lot.cut = "bottoms"
 			elif pen.sell == "sorted" and i > 0 and groups[i - 1][0].sells_as() == lot.kind and groups[i - 1][0].sex == lot.sex:
@@ -392,7 +414,7 @@ func sold(lot: Lot, price: float) -> float:
 	bank.pay("checkoff", Notebook.CHECKOFF * lot.head)
 	bank.pay("trucking", TRUCKING * lot.head)
 	for pen: Pen in pens:
-		for a: Bovine in lot.cattle:
+		for a: Bovine in lot.cattle + lot.calves:
 			pen.cattle.erase(a)
 	cash += net
 	return net
@@ -520,6 +542,7 @@ func week() -> void:
 		hay_news.append("The hay ground's ready to cut: about %d bales standing." % hay_field.bales_now())
 	elif hay_field.can_cut(day) and hay_field.standing > HayField.PRIME + 1000.0:
 		hay_news.append("The hay ground's getting past its best: cut it soon.")
+	hay_news.append_array(Herd.week(self, w))
 	hay_news.append_array(weather_news)
 	hay_news.append_array(market_week.news)
 	for i in hay_news.size():
@@ -657,12 +680,12 @@ func _feed(pen: Pen, from_day: int, w := {}) -> float:
 	var cost := 0.0
 	var lb := 0.0
 	for a: Bovine in pen.cattle:
-		lb += Growth.eats(a.weight, pen.ration) * Growth.hay_share(pen.ration) * 7.0
+		lb += Growth.eats(a.weight, pen.ration) * Growth.hay_share(pen.ration) * 7.0 * _eats(a)
 	var drawn := draw_hay(lb) if lb > 0.0 else [0.0, 1.0, Growth.HAY_IN]
 	var eaten := 0.0  # (lb of hay, as they ate it)
 	for a: Bovine in pen.cattle:
 		for d in 7:
-			eaten += Growth.eats(a.weight, pen.ration) * Growth.hay_share(pen.ration)
+			eaten += Growth.eats(a.weight, pen.ration) * Growth.hay_share(pen.ration) * _eats(a)
 			var r := a.feed(pen.ration, from_day + d, 1.0, drawn[1], drawn[2], temp, dock, market.corn)
 			gained += r[0]
 			cost += r[1]
@@ -670,6 +693,12 @@ func _feed(pen: Pen, from_day: int, w := {}) -> float:
 	pen.last_cost = cost + pen.last_straw
 	# (The hay of your own was paid for when it was bought or made: what's in them, not the bill.)
 	return cost + pen.last_straw - (eaten * drawn[2] * drawn[0] / lb if lb > 0.0 else 0.0)
+
+
+## How much of the usual one eats of what's fed (item 25: a calf on its mother's milk none, a
+## cow milking more).
+static func _eats(a: Bovine) -> float:
+	return 0.0 if a.nursing else (Herd.MILKING if a.suckling else 1.0)
 
 
 ## What all your cattle would bring this week, and what's in them.

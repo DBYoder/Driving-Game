@@ -218,7 +218,7 @@ seconds. The weekly farm turn is a single screen: alerts, pens, fields, the bank
 | **Hay** | Make your own (cut in June, July and August, rain risk, bale count and quality), or buy it at the Thursday hay sale | Cut, buy, how much to keep for winter | Winter cost of gain. A short hay year pushes everyone to sell, and feeder prices fall. |
 | **Health** | Shipping fever after the sale, worse for calves that are unvaccinated, unweaned, light or mixed from many farms. Plus pinkeye in summer, foot rot in mud, poor doers and death loss. | Vaccinate, treat (vet bills), pull sick ones, cull poor doers | Cheap, risky calves vs dear, "double vacc, LTW" ones: **a real bidding trade-off** |
 | **Weather** | A seasonal Iowa year: cold snaps, mud in spring, heat in summer, and drought years. It reuses the driving game's conditions for the look. | Shelter, bedding, when to haul | Gain, health and grass all move with it |
-| **Cow-calf** (later) | Bred cows calve in Feb–April, calf survival in the cold, weaning in the fall, breeding back | Buy bred cows and pairs, keep heifers, sell old cows | The bred cow, pairs and market cow parts of the sale |
+| **Cow-calf** | Bred cows calve in Feb–April, calf survival in the cold, weaning in the fall, breeding back | Buy bred cows and pairs, keep heifers, sell old cows | The bred cow, pairs and market cow parts of the sale |
 | **Fat cattle** | Finish to 1,300–1,500 lb. The Choice vs Select grade depends on days on feed and genetics. Needs the BQA certificate. | When to sell (every extra week costs more and adds less) | The 9 AM fat cattle segment, against the packer buyers |
 | **The market** | A multi-year cattle cycle, **seasonal patterns** for each class (cheap calves in the fall run, dear grass cattle in spring), weekly noise, and supply (a big Thanksgiving run softens prices). Plus events: a drought sells off cows; dear corn pushes feeder prices down. | When to buy, when to sell, what kind | Each week's prices in the ring, and every buyer's limits |
 | **Money** | Cash, an operating loan from the bank with interest, a yearly review with the banker, commission, yardage, checkoff, trucking | Borrow, pay down, spend on facilities | Your budget on sale day: overspend and the banker calls |
@@ -638,6 +638,27 @@ current one.
     so it seldom does, but the cycle and the seasons can turn that round.
   - **Still to come:** selling on the grid straight to the packer (not through the ring),
     and the Holsteins' own grid.
+- **Item 25 is cow-calf** (`Herd`). Bred cows bought at the sale are a herd of your own.
+  - **They come 3 to 8 years old,** due next spring, and go into an empty pen on hay. A
+    grown cow puts on only half what a feeder would, a lb a day at most, and none past 1,500#.
+  - **Calving, February to April.** Each calf's born into its mother's pen and nurses: about
+    1.9 lb a day on her milk (more on spring grass), with no feed bill of its own. She eats
+    30% more on hay while she's milking and loses a little. 3% of calves are lost at birth,
+    9% in a week under 15°F; the extra straw saves half of that. A pair's one head in a pen,
+    and a calf goes with its mother when she's moved.
+  - **The bull, the first Thursday in July.** The cows that have calved and any heifer of
+    650# or more in a pen with them are turned in with him, at $45 a head for his lease.
+  - **Weaning and the preg check, the first Thursday in October.** The calves (about 500#)
+    come off into an empty pen, with their shots if you give them. 92% of the cows are bred
+    back (75% past 10 years old, and 85% of the heifers); the open ones are market cows now.
+    Everyone's a year older, and the news says when cows are past 10.
+  - **Pairs sell together,** a head: what she'd bring bred, plus what her calf's worth.
+  - **The notebook** plans a bred cow on your farm for her calf: her keep and the bull to
+    weaning, what the calf brings then, and what she'd bring bred back. At late 2026's calf
+    prices that pays, so the ring now stops at bred cows too ("You could keep these for their
+    calves").
+  - **Still to come:** buying pairs (the sale's bred lots are cows only), and a bull of your
+    own.
 - **A new collection scene** boots into the hub. Each game is its own scene, entered from the
   hub and returning to it.
 - **Records and leaderboards are keyed by game.**
@@ -721,7 +742,7 @@ further down are rougher and will be re-planned once we get there.
 - [x] 22. The career save
 - [x] 23. The cattle cycle and market events
 - [x] 24. Fat cattle, grading and BQA
-- [ ] 25. Cow-calf
+- [x] 25. Cow-calf
 - [ ] 26. The Lunchroom and its gossip
 - [ ] 27. Special sales, starting with the Thanksgiving feeder sale
 

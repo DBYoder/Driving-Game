@@ -31,6 +31,8 @@ var hay: Hay  ## a hay lot's (kind CattleMarket.HAY, `head` its bales): what hay
 var bqa := true  ## fat cattle off a BQA-certified farm (yours: Farm.bqa_ok()); the packers buy no others
 var choice := 0.0  ## (your fat cattle) the share that'd grade Choice...
 var yield_grade := 0.0  ## ...and their yield grade (Grading)
+var calves: Array = []  ## (your pairs) the cows' calves at side, sold with them (item 25: Herd)...
+var calf_share := 0.0  ## ...and what they're worth, a head, as a share of what the cows would bring bred
 ## How they've been looked after (item 19: a feeder lot's; Health): what the sale bill says.
 var vacc := 1  ## their shots: 0 none, 1 vaccinated, 2 double vacc (boostered)
 var weaned := true  ## weaned a while (45 days or more), not fresh off the cow
@@ -149,7 +151,8 @@ func sick_risk() -> float:
 ## What how they've been looked after's worth to buyers: a share of the week's price (fat
 ## cattle off a farm without BQA: what the buyers who aren't packers give, Grading.NO_BQA).
 func care_price() -> float:
-	return Health.price(kind, vacc, weaned, sources, weight) * (Grading.NO_BQA if kind == CattleMarket.FAT and not bqa else 1.0)
+	return Health.price(kind, vacc, weaned, sources, weight) * (Grading.NO_BQA if kind == CattleMarket.FAT and not bqa else 1.0) \
+		* (1.0 + calf_share)
 
 
 ## Yours: you're selling them.
@@ -187,6 +190,8 @@ func describe() -> String:
 			what = "%s %s" % [breed, "bulls" if head > 1 else "bull"]
 		CattleMarket.BRED:
 			what = "bred %s %s" % [breed, "cows" if head > 1 else "cow"]
+			if not calves.is_empty():
+				what = "%s %s" % [breed, "pairs" if head > 1 else "pair"]
 	return "%d %s, %s#" % [head, what, Hud._fmt(int(weight))]
 
 

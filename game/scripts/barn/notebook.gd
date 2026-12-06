@@ -30,6 +30,9 @@ const COMMISSION := 0.025  ## of what they sell for (the barn doesn't publish it
 const CHECKOFF := 1.0  ## $ a head when they sell (the federal beef checkoff)
 const PROFIT := 40.0  ## $ a head you want out of it: your top bid leaves this
 const FINISH_DAYS := 300.0  ## finishing (your farm's), no calves that'd take longer than this
+const COW_KEEP := 2.6  ## $ a day a cow costs you, the year round (about $950 a year, all told: hay, grass, the vet, her upkeep)
+const CALVES := 46.0  ## the day of the year a bred cow's calf comes, about (the middle of Herd.CALVING)
+const WEANING := 277.0  ## ...and the day it's weaned (the first Thursday in October, about)
 
 
 ## "2.5%"
@@ -89,7 +92,32 @@ static func plan(lot: Lot, market: CattleMarket, day: float, quality: float, rat
 			return {"ok": false, "why": "Fat cattle are the packers': nothing left to grow."}
 		CattleMarket.BULL:
 			return {"ok": false, "why": "Market bulls go to the packers."}
-	return {"ok": false, "why": "For a cow herd: that comes later."}
+	if lot.kind == CattleMarket.BRED and not rations.is_empty():
+		return _cow_calf(lot, market, day, quality)
+	return {"ok": false, "why": "Bred cows are for a cow herd: not on your order."}
+
+
+## Keeping a bred cow for her calf, on your farm (item 25: Herd): she calves in the spring, the
+## calf's weaned in October and sold, and she's worth what a bred cow a year older brings then
+## (or, open, a market cow's). Her keep's COW_KEEP a day, and the bull's lease.
+static func _cow_calf(lot: Lot, market: CattleMarket, day: float, quality: float) -> Dictionary:
+	var to_calve := 14.0 if day >= CALVES - 14.0 and day <= CALVES + 55.0 else fposmod(CALVES - day, 365.0)
+	var calving := fposmod(day + to_calve - 1.0, 365.0) + 1.0
+	var days := to_calve + fposmod(WEANING - calving, 365.0)
+	var nursed := WEANING - calving
+	var calf_weight := Herd.CALF_WEIGHT + Herd.NURSE_GAIN * nursed + Herd.SPRING_GAIN * 100.0
+	var calf_price := (market.price(CattleMarket.FEEDER, WEANING, quality, calf_weight, "steer")
+		+ market.price(CattleMarket.FEEDER, WEANING, quality, calf_weight, "heifer")) * 0.5
+	var survive := 1.0 - Herd.CALF_LOSS - Herd.COLD_LOSS * 0.25 - DEATH_LOSS[CattleMarket.FEEDER]
+	var cow := Herd.BREED_BACK * market.price(CattleMarket.BRED, WEANING, maxf(quality - 0.1, 0.0)) \
+		+ (1.0 - Herd.BREED_BACK) * market.price(CattleMarket.COW, WEANING, 0.5) * lot.weight / 100.0
+	var gross := calf_price * calf_weight / 100.0 * survive + cow
+	var keep := days * COW_KEEP + Herd.BULL_LEASE + Health.PROCESS
+	var net := gross * (1.0 - COMMISSION) - 2.0 * (CHECKOFF + Farm.YARDAGE + Farm.TRUCKING) - Farm.TRUCKING - keep
+	var carry := 1.0 + INTEREST * days / 365.0
+	return {"ok": true, "days": int(round(days)), "sell_day": WEANING, "sell_weight": calf_weight, "sell_price": calf_price,
+		"net": net, "carry": carry, "break_even": net / carry, "top": (net - PROFIT) / carry, "calf": true, "calving": calving,
+		"cow": cow}
 
 
 ## Finishing them on your farm: on the finisher to Grading.FINISH past fat, sold as fat cattle

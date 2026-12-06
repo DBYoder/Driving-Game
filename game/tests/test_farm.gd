@@ -156,6 +156,9 @@ func test_the_ring_for_your_farm() -> void:
 	ring.open("", farm)
 	check(ring.sale.date == farm.date and ring.index == 0, "but a week on, it's the next Thursday's (%s)" % ring.sale.date)
 	ring.skip_ahead()
+	while ring.auction.lot.kind == CattleMarket.BRED:  # (bred cows you'd keep for their calves: Herd)
+		check(ring._wants and ring.plan.calf and ring._fit.text == "You could keep these for their calves.", ring._fit.text)
+		ring.skip_ahead()
 	var a := ring.auction
 	check(ring._wants and ring.plan.ok and ring.plan.has("ration") and ring._fit.text == "You could feed these.",
 		"→ skips to a lot you could feed (lot %d: %s)" % [a.lot.number, a.lot.describe()])

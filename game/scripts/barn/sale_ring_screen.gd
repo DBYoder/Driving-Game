@@ -681,7 +681,8 @@ func _refresh() -> void:
 	if lot.mine():
 		_fit.text = "Your own: the %s of %s." % [lot.cut, lot.from] if lot.cut != "" else "Your own, out of %s." % lot.from
 	elif farm:
-		_fit.text = "You could feed these." if _wants else ("Going by fast: nothing for you to feed onto these." if not live()
+		_fit.text = ("You could keep these for their calves." if plan.get("calf", false) else "You could feed these.") if _wants \
+			else ("Going by fast: nothing for you to feed onto these." if not live()
 			else "Nothing for you to feed onto these.")
 	else:
 		_fit.text = "Your order's after these." if _wants else ("Going by fast: not on your order." if not live() else "Not on your order.")
@@ -695,6 +696,11 @@ func _refresh() -> void:
 			_money(each), _price(snappedf(break_even(lot), 0.25)), Notebook.commission(), roundi(Farm.selling_fees()),
 			"\nBuyers see an uneven lot." if lot.uneven() else "", _grid_text(lot)]
 		_top.text = "Your floor:  %s" % _price(lot.floor) if lot.floor > 0.0 else "No floor: they'll sell"
+	elif plan.ok and plan.has("calf"):
+		_plan_text.text = "Keep them for their calves: calving about %s, weaned about %s at %s# (%s then). Bred back, she'd bring about %s.\n%s a head after her keep, the bull and selling.\nBreak-even today: %s" % [
+			Notebook.date(plan.calving), Notebook.date(plan.sell_day), Hud._fmt(int(plan.sell_weight)), price_text(plan.sell_price, CattleMarket.FEEDER),
+			_money(plan.cow), _money(plan.net), SaleRingScreen.price_text(plan.break_even, lot.kind)]
+		_top.text = "Your top:  %s" % SaleRingScreen.price_text(snappedf(plan.top, 25.0), lot.kind)
 	elif plan.ok:
 		var on := " on %s" % String(Growth.RATIONS[plan.ration].name).to_lower() if plan.has("ration") else ""
 		var fleshy := " (fleshy: docked)" if plan.get("flesh", 0.0) > Growth.FLESHY else ""
