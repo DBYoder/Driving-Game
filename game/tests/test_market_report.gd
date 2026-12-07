@@ -1,6 +1,6 @@
 extends "res://tests/test_case.gd"
 ## The weekly market report (docs/COLLECTION_PLAN.md §4.3, item 16): MarketReport from how a
-## Thursday went, the farm's latest, and its screen off the barn's menu.
+## Thursday went, the farm's latest, and its screen off the farm's start screen.
 
 var market := CattleMarket.new()
 
@@ -77,15 +77,15 @@ func test_the_report_screen() -> void:
 	(Engine.get_main_loop() as SceneTree).root.add_child(menus)
 	menus.setup("")
 	seed(4)  # (the farm's seed is random: one whose sale had 500–600# steers)
-	menus.barn_menu.open(Menus._line(menus.barn_menu, "report"))
-	menus.barn_menu.accept()
+	menus.farm_title.open(Menus._line(menus.farm_title, "report"))
+	menus.farm_title.accept()
 	var report := menus.farm.report
-	check(menus.report_menu.visible and not menus.barn_menu.visible and report != null, "Market report")
+	check(menus.report_menu.visible and not menus.farm_title.visible and report != null, "Market report")
 	check(menus.report_menu._subtitle.text == "%s  ·  Receipts: %s head  ·  Corn: $4.30 a bushel" % [Challenge.describe_date(report.date), Hud._fmt(report.receipts)],
 		menus.report_menu._subtitle.text)
 	var texts := QaMenus._texts(menus.report_menu)
 	check(texts.has("FAT CATTLE") and texts.has("FEEDER STEERS & BULLS") and texts.has("500–600#"), "laid out like the barn's")
 	check(texts.has("EARLY CONSIGNMENTS FOR %s" % Challenge.describe_date(report.next_date).to_upper()), "and the early consignments")
 	menus.report_menu.back()
-	check(menus.barn_menu.visible and menus.barn_menu.selected_id() == "report", "Esc: back to the barn's menu")
+	check(menus.farm_title.visible and menus.farm_title.selected_id() == "report", "Esc: back to the farm's start screen")
 	menus.free()

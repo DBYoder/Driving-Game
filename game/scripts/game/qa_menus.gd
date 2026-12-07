@@ -3,8 +3,8 @@ extends Node
 ## A scripted walk through the menus, pressing buttons the way a player would:
 ##   HighwayOne --headless --fixed-fps 60 -- --qa-menus
 ## The Kalona hub (in the Casey's, its camera turning to each line's thing; on a route without
-## it, its car drives itself, on runs that don't count) → the sale barn → its
-## ring (a bid) → the daily sale's card and its ring → your farm (a ration, the bank, a week's feeding,
+## it, its car drives itself, on runs that don't count) → your farm's start screen (over the
+## farm in 3D) → a sale day's ring (a bid) → the daily sale's card and its ring → your farm's week (a ration, the bank, a week's feeding,
 ## a pen to sell, sorted, with a floor; its sale, your lot through the ring, out to the Lunchroom for pie) → the market
 ## report → the records,
 ## by game → the driving
@@ -43,16 +43,24 @@ func _ready() -> void:
 				_expect(main.store._bill.text.begins_with("KALONA SALES BARN") and main.store._scores.text.begins_with("TOP SCORES"),
 					"the board has the sale bill and the scores")
 			_press("menu_down")
-			_expect(main.menus.hub.selected_id() == "barn", "▼ to the Kalona Sales Barn")
+			_expect(main.menus.hub.selected_id() == "farm", "▼ to Your farm")
 			if not main.world.landmarks.caseys.is_empty():
-				_expect(main.store._to == CaseysInside.POSES.barn, "the camera turns to the sale bill")
+				_expect(main.store._to == CaseysInside.POSES.farm, "the camera turns to the sale bill")
 			_press("menu_accept"),
 		func():
-			_expect(main.menus.barn_menu.visible and main.menus.barn_menu.selected_id() == "sale", "the sale barn's menu, on Sale day")
+			var yard: FarmYard = main.menus.farm_view.yard
+			_expect(main.menus.farm_title.visible and main.menus.farm_title.selected_id() == "farm"
+				and main.menus.farm_title.items[0].text == "Start your farm", "your farm's start screen, on Start your farm")
+			_expect(main.menus.farm_view.visible and get_viewport().disable_3d and yard._to == FarmYard.POSES.wide,
+				"over the farm in 3D, all of it in view (the world behind's not drawn)")
+			_expect(yard.cattle.size() == FarmYard.SHOWN_PEN and yard.bales == Hay.count(main.menus._yard_farm().bales()),
+				"the calves you'd start with in pen 1, the hay in the stack (%d bales)" % yard.bales)
+			_press("menu_down")
+			_expect(main.menus.farm_title.selected_id() == "sale" and yard._to == FarmYard.POSES.trailer, "▼ to Sale day: the pickup and the trailer")
 			_press("menu_accept"),
 		func():
 			var ring: SaleRingScreen = main.menus.barn
-			_expect(ring.visible and not main.menus.barn_menu.visible and ring.auction != null and ring.daily == "",
+			_expect(ring.visible and not main.menus.farm_title.visible and not main.menus.farm_view.visible and ring.auction != null and ring.daily == "",
 				"the sale ring opens, a lot in the ring")
 			_expect(ring.auction.lot.kind == CattleMarket.FAT, "the fat cattle first (%s)" % ring.auction.lot.describe())
 			_press("menu_right")
@@ -69,10 +77,10 @@ func _ready() -> void:
 			_expect(ring.auction.high == ring.you, "Enter bids: you have it")
 			_press("menu_back"),
 		func():
-			_expect(main.menus.barn_menu.visible and main.menus.barn_menu.selected_id() == "sale", "Esc goes back to the barn's menu")
-			_expect(not get_viewport().disable_3d, "and the world's drawn again")
+			_expect(main.menus.farm_title.visible and main.menus.farm_title.selected_id() == "sale", "Esc goes back to the start screen")
+			_expect(main.menus.farm_view.visible and get_viewport().disable_3d, "and the farm's drawn again")
 			_press("menu_down")
-			_expect(main.menus.barn_menu.selected_id() == "daily", "▼ to Daily sale")
+			_expect(main.menus.farm_title.selected_id() == "daily", "▼ to Daily sale")
 			_press("menu_accept"),
 		func():
 			var day: String = main.menus.daily_sale_day()
@@ -90,14 +98,16 @@ func _ready() -> void:
 				"its lots, the same as everyone's")
 			_press("menu_back"),
 		func():
-			_expect(main.menus.barn_menu.visible and main.menus.barn_menu.selected_id() == "daily", "Esc: back to the barn's menu, on Daily sale")
-			_press("menu_down")
-			_expect(main.menus.barn_menu.selected_id() == "farm", "▼ to Your farm")
+			_expect(main.menus.farm_title.visible and main.menus.farm_title.selected_id() == "daily", "Esc: back to the start screen, on Daily sale")
+			_press("menu_up", 2)
+			_expect(main.menus.farm_title.selected_id() == "farm", "▲ ▲ to Start your farm")
 			_press("menu_accept"),
 		func():
 			var farm: Farm = main.menus.farm
 			_expect(main.menus.farm_menu.visible and farm != null and farm.head() == Farm.START[0], "your farm, with a pen of calves")
 			_expect(main.menus.farm_menu.selected_id() == "rations", "on Feed and care")
+			_expect(main.menus.farm_view.yard._to == FarmYard.POSES.pens and main.menus.farm_view.yard.panel > 0.4,
+				"the pens and their bunks, framed right of the panel (%.2f of the screen's width)" % main.menus.farm_view.yard.panel)
 			_press("menu_accept"),
 		func():
 			var farm: Farm = main.menus.farm
@@ -266,9 +276,11 @@ func _ready() -> void:
 			_expect(main.menus.farm_menu.visible, "Esc: back to the farm")
 			_press("menu_back"),
 		func():
-			_expect(main.menus.barn_menu.visible and main.menus.barn_menu.selected_id() == "farm", "Esc: the barn's menu, on Your farm")
-			_press("menu_down")
-			_expect(main.menus.barn_menu.selected_id() == "report", "▼ to Market report")
+			_expect(main.menus.farm_title.visible and main.menus.farm_title.selected_id() == "farm"
+				and main.menus.farm_title.items[0].text == "Continue", "Esc: the start screen, on Continue")
+			_press("menu_down", 3)
+			_expect(main.menus.farm_title.selected_id() == "report" and main.menus.farm_view.yard._to == FarmYard.POSES.mailbox,
+				"▼ ×3 to Market report: the mailbox out at the road")
 			_press("menu_accept"),
 		func():
 			var report: MarketReport = main.menus.farm.report
@@ -278,10 +290,11 @@ func _ready() -> void:
 				"its feeders by weight, and next week's early consignments")
 			_press("menu_back"),
 		func():
-			_expect(main.menus.barn_menu.visible and main.menus.barn_menu.selected_id() == "report", "Esc: the barn's menu, on Market report")
+			_expect(main.menus.farm_title.visible and main.menus.farm_title.selected_id() == "report", "Esc: the start screen, on Market report")
 			_press("menu_back"),
 		func():
-			_expect(main.menus.hub.visible and main.menus.hub.selected_id() == "barn", "Esc again: the hub, on the sale barn")
+			_expect(main.menus.hub.visible and main.menus.hub.selected_id() == "farm", "Esc again: the hub, on Your farm")
+			_expect(not main.menus.farm_view.visible and not get_viewport().disable_3d, "the farm put away, the world drawn again")
 			_press("menu_down", 2)
 			_expect(main.menus.hub.selected_id() == "records", "▼ ▼ to Records")
 			_press("menu_accept"),

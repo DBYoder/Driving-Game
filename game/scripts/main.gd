@@ -14,7 +14,8 @@ extends Node3D
 ##   --title              open the driving game's title screen (not the Kalona hub) even with other options
 ##                        (the hub's in the Casey's on Highway 22: the game starts on that route unless
 ##                        --route says otherwise, and goes to the garage's route for the driving game)
-##   --menu=<id>          and open settings, records, hub (the Kalona games), barn (the sale ring), barn-daily
+##   --menu=<id>          and open settings, records, hub (the Kalona games), farm-title (your farm's start
+##                        screen, over the farm), barn (the sale ring), barn-daily
 ##                        (the daily sale's card), farm (your farm's week), farm-rations, farm-move,
 ##                        farm-hay, farm-bank (its rations; moving pen 1 out to grass; its hay; the bank), farm-haysale (the
 ##                        hay sale, on its first lot), farm-sale (its sale), farm-sell
@@ -23,7 +24,8 @@ extends Node3D
 ##                        report (the market report) or pause
 ##                        (screenshots)
 ##   --barn-skip          and in the sale ring, skip to the first lot on your order
-##   --hub-line=<id>      and on the hub, open on that line (driving, barn, duster, records, settings, quit)
+##   --hub-line=<id>      and on the hub (or your farm's start screen), open on that line (driving, farm, duster,
+##                        records, settings, quit; farm, sale, daily, report, records, settings, new, hub)
 ##   --damage=<0..1>      start with the car beaten up (for looking at the damage)
 ##   --orbit              circle the car with the camera (for screenshots)
 ##   --chase              start with a deputy on your tail
@@ -363,9 +365,14 @@ func _ready() -> void:
 			menus.barn.open()
 			if args.has("barn-skip"):
 				menus.barn.skip_ahead()
-		"barn-daily":
+		"farm-title":
+			open_title(true)
 			menus.close_all()
-			menus.open_barn_daily(menus.barn_menu)
+			menus.open_farm_title(Menus._line(menus.farm_title, String(args.get("hub-line", "farm"))))
+		"barn-daily":
+			open_title(true)
+			menus.close_all()
+			menus.open_barn_daily(menus.farm_title)
 		"report":
 			open_title(true)
 			menus.close_all()

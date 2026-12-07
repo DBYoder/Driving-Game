@@ -1,9 +1,10 @@
 class_name Menus
 extends Node
-## The hub (the Kalona games: the driving game, the sale barn, the crop duster to come),
-## the driving game's title screen, the pause menu, the settings, the records (kept by game),
-## the leaderboard and the daily challenge, the sale barn's menu and its daily sale, and
-## getting between them. Main does what they
+## The hub (in the Casey's: pick one of the Kalona games, the driving game, your farm or the
+## crop duster to come), each game's own start screen and its screens (the driving game's
+## title, the pause menu, the leaderboard and the daily challenge; your farm's, over the farm
+## itself: farm_view, its week, the sale ring, the daily sale, the market report), the
+## settings and the records (kept by game), and getting between them. Main does what they
 ## ask (see the signals).
 
 signal drive(practice: bool)  ## off to the garage
@@ -19,19 +20,20 @@ signal quit
 const VERSION := "v0.9.15"
 const SELL_ROWS := 5  ## lots the sell screen lists (the most that fit)
 const HAY_ROWS := 5  ## stacks the hay screen lists
-const BARN_SUBTITLE := "Thursdays from 9: fat cattle, bred cows, feeders, then market cows"
+const FARM_SUBTITLE := "Cattle of your own, and Thursdays at the Kalona Sales Barn"
 const SETTINGS := [["preset", "Graphics"], ["render_scale", "Resolution"], ["scenery", "Scenery"],
 	["shadows", "Shadows"], ["fullscreen", "Display"], ["master_volume", "Volume"], ["effects_volume", "Car and effects"],
 	["radio_volume", "Radio"], ["rumble", "Controller rumble"], ["shake", "Camera shake"], ["ghost", "Ghost car"], ["touch_controls", "Touch controls"]]
 
-var hub: Menu  ## where the game starts: pick a game (in the Casey's: main's CaseysInside)
+var hub: Menu  ## where the game starts: pick a game (in the Casey's: main's CaseysInside); each has its own start screen
 var title: Menu  ## the driving game's
 var pause: Menu
 var settings: Menu
 var records: Menu
 var leaderboard: Menu  ## the shared top tens (when there's a leaderboard)
 var daily: Menu  ## the daily challenge: what it is today, and today's top tens
-var barn_menu: Menu  ## the sale barn: a sale day of your own, or the daily sale
+var farm_title: Menu  ## the farm game's start screen (over your farm: farm_view): your farm, a sale day, the daily sale, the report
+var farm_view: FarmView  ## your farm in 3D, behind the farm game's screens (_sync_yard)
 var barn_daily: Menu  ## the daily sale: what it is today, and today's ten best
 var farm_menu: Menu  ## your farm's week: the pens and pastures, off to the sale or on to next Thursday
 var rations_menu: Menu  ## what each pen's fed
@@ -45,6 +47,7 @@ var bqa_menu: Menu  ## the BQA quiz (item 24: Bqa)
 var _quiz: Bqa
 var lunch_menu: Menu  ## the Lunchroom, stepped out to from the ring (item 26: Lunchroom)
 var lunch: Lunchroom
+var _preview: Farm  ## the farm you'd start with, in the yard till you have one
 var farm: Farm  ## your farm (saved as the farm's screen shows: FarmSave; read back the first time it's wanted)
 var market := CattleMarket.new()  ## (the farm's prices)
 var barn: SaleRingScreen  ## the sale barn's ring
@@ -63,11 +66,15 @@ func setup(path: String) -> void:
 	farm_save = FarmSave.path_for(path)
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
+	farm_view = FarmView.new()
+	add_child(farm_view)
+	farm_view.setup()
+
 	var route := Routes.info()
 	var web := OS.has_feature("web")  # in a browser: no quitting (close the tab), no radio
 	var shared := Leaderboard.enabled()
 	hub = _menu("KALONA", "Games from a small Iowa town", "left", 64, 6)
-	for b: Array in [["driving", "Highways 1 & 22"], ["barn", "Kalona Sales Barn"], ["duster", "Crop dusting"],
+	for b: Array in [["driving", "Highways 1 & 22"], ["farm", "Your farm"], ["duster", "Crop dusting"],
 			["records", "Records"], ["settings", "Settings"], ["quit", "Quit"]]:
 		if not (web and b[0] == "quit"):
 			hub.add_button(b[0], b[1])
@@ -130,19 +137,18 @@ func setup(path: String) -> void:
 			_close(daily))
 	daily.closed.connect(func(): _close(daily))
 
-	barn_menu = _menu("KALONA SALES BARN", BARN_SUBTITLE, "left", 56, 6)
-	for b: Array in [["sale", "Sale day"], ["daily", "Daily sale"], ["farm", "Your farm"], ["report", "Market report"],
-			["new", "Start a new farm"], ["hub", "Back to Kalona"]]:
-		barn_menu.add_button(b[0], b[1])
-	barn_menu.set_footer("▲ ▼ choose     Enter / A: OK     Esc / B: back")
-	barn_menu.chosen.connect(_on_barn)
-	barn_menu.moved.connect(func(_id):
+	farm_title = _menu("YOUR FARM", FARM_SUBTITLE, "left", 64, 6)
+	for b: Array in [["farm", "Continue"], ["sale", "Sale day at the barn"], ["daily", "Daily sale"], ["report", "Market report"],
+			["records", "Records"], ["settings", "Settings"], ["new", "Start a new farm"], ["hub", "Back to Kalona"]]:
+		farm_title.add_button(b[0], b[1])
+	farm_title.set_footer("▲ ▼ choose     Enter / A: OK     Esc / B: back to Kalona")
+	farm_title.chosen.connect(_on_farm_title)
+	farm_title.moved.connect(func(_id):
 		if _new_asked:
 			_new_asked = false
-			barn_menu.set_subtitle(BARN_SUBTITLE))
-	barn_menu.closed.connect(func():
-		barn_menu.close()
-		hub.open(_line(hub, "barn")))
+			_refresh_farm_title()
+		_sync_yard())
+	farm_title.closed.connect(func(): _on_farm_title("hub"))
 
 	barn_daily = _menu("DAILY SALE", "", "center", 40, 8)
 	barn_daily.add_button("go", "Go to the sale")
@@ -164,7 +170,7 @@ func setup(path: String) -> void:
 		if barn.farm:
 			open_farm(_line(farm_menu, "week"))
 		else:
-			barn_menu.open(_line(barn_menu, "daily" if barn.daily != "" else "sale")))
+			farm_title.open(_line(farm_title, "daily" if barn.daily != "" else "sale")))
 	barn.stepped_out.connect(open_lunch)
 
 	lunch_menu = _menu("THE LUNCHROOM", "", "center", 34, 8)
@@ -178,7 +184,7 @@ func setup(path: String) -> void:
 	lunch_menu.chosen.connect(_on_lunch)
 	lunch_menu.closed.connect(func(): _on_lunch("back"))
 
-	farm_menu = _menu("YOUR FARM", "", "center", 34, 6)
+	farm_menu = _menu("THIS WEEK", "", "left", 34, 6)
 	farm_menu.set_row_size(20)
 	farm_menu.set_tight()
 	for b: Array in [["rations", "Feed and care"], ["move", "Move cattle"], ["hay", "Hay"], ["sell", "Cattle to sell"],
@@ -186,9 +192,10 @@ func setup(path: String) -> void:
 		farm_menu.add_button(b[0], b[1])
 	farm_menu.set_footer("▲ ▼ choose     Enter / A: OK     Esc / B: back")
 	farm_menu.chosen.connect(_on_farm)
+	farm_menu.moved.connect(func(_id): _sync_yard())
 	farm_menu.closed.connect(func(): _on_farm("back"))
 
-	rations_menu = _menu("FEED AND CARE", "", "center", 34, 6)
+	rations_menu = _menu("FEED AND CARE", "", "left", 34, 6)
 	rations_menu.set_row_size(22)
 	rations_menu.set_tight()
 	for i in Farm.PENS:
@@ -214,7 +221,7 @@ func setup(path: String) -> void:
 			_back_to_farm(rations_menu, "rations"))
 	rations_menu.closed.connect(func(): _back_to_farm(rations_menu, "rations"))
 
-	bqa_menu = _menu("BEEF QUALITY ASSURANCE", "", "center", 34, 6)
+	bqa_menu = _menu("BEEF QUALITY ASSURANCE", "", "left", 34, 6)
 	bqa_menu.set_row_size(22)
 	for i in 3:
 		bqa_menu.add_button("a%d" % i, "")
@@ -222,7 +229,7 @@ func setup(path: String) -> void:
 	bqa_menu.chosen.connect(_on_quiz)
 	bqa_menu.closed.connect(func(): _back_to_rations(""))
 
-	move_menu = _menu("MOVE CATTLE", "", "center", 34, 6)
+	move_menu = _menu("MOVE CATTLE", "", "left", 34, 6)
 	move_menu.set_row_size(22)
 	move_menu.add_option("from", "From", "")
 	move_menu.add_option("to", "To", "")
@@ -233,7 +240,7 @@ func setup(path: String) -> void:
 	move_menu.chosen.connect(_on_move)
 	move_menu.closed.connect(func(): _back_to_farm(move_menu, "move"))
 
-	hay_menu = _menu("HAY", "", "center", 34, 6)
+	hay_menu = _menu("HAY", "", "left", 34, 6)
 	hay_menu.set_row_size(22)
 	hay_menu.add_button("cut", "Cut the hay ground")
 	hay_menu.add_button("sale", "Go to the hay sale (11 AM)")
@@ -254,14 +261,14 @@ func setup(path: String) -> void:
 	report_menu.chosen.connect(func(_id): _close_report())
 	report_menu.closed.connect(_close_report)
 
-	bank_menu = _menu("THE BANK", "", "center", 34, 6)
+	bank_menu = _menu("THE BANK", "", "left", 34, 6)
 	bank_menu.set_row_size(22)
 	bank_menu.add_button("done", "Done")
 	bank_menu.set_footer("Enter / A: OK     Esc / B: back")
 	bank_menu.chosen.connect(func(_id): _back_to_farm(bank_menu, "bank"))
 	bank_menu.closed.connect(func(): _back_to_farm(bank_menu, "bank"))
 
-	sell_menu = _menu("TO THE SALE", "", "center", 34, 6)
+	sell_menu = _menu("TO THE SALE", "", "left", 34, 6)
 	sell_menu.set_row_size(20)
 	for i in Farm.PLACES:
 		sell_menu.add_option("pen%d" % i, "Pen %d" % (i + 1), "")
@@ -271,6 +278,10 @@ func setup(path: String) -> void:
 	sell_menu.adjusted.connect(_on_sell)
 	sell_menu.chosen.connect(func(_id): _close_sell())
 	sell_menu.closed.connect(_close_sell)
+
+	for layer: CanvasLayer in [farm_title, farm_menu, rations_menu, bqa_menu, move_menu, hay_menu, hay_sale, sell_menu, bank_menu,
+			report_menu, barn_daily, lunch_menu, settings, records, barn]:
+		layer.visibility_changed.connect(_sync_yard)
 
 
 ## Where a menu's line is (its first, if it hasn't one).
@@ -287,9 +298,9 @@ func _on_hub(id: String) -> void:
 				title.open()
 			else:
 				to_driving.emit()
-		"barn":
+		"farm":
 			hub.close()
-			barn_menu.open()
+			open_farm_title()
 		"duster":
 			hub.set_subtitle("Crop dusting from the Kalona airpark: coming, not built yet")
 		"records":
@@ -300,34 +311,98 @@ func _on_hub(id: String) -> void:
 			quit.emit()
 
 
-## The sale barn's menu: into the ring, the daily sale's card, or back to the hub.
-func _on_barn(id: String) -> void:
+## The farm game's start screen, over your farm (the one you have, if you've one saved).
+func open_farm_title(at := 0) -> void:
+	if farm == null:
+		farm = FarmSave.load_farm(_farm_path(), market)
+	_refresh_farm_title()
+	farm_title.open(at)
+
+
+func _refresh_farm_title() -> void:
+	farm_title.set_text("farm", "Continue" if farm else "Start your farm")
+	farm_title.set_subtitle(("%s  ·  %s  ·  %d head" % [Challenge.describe_date(farm.date), farm.money_text(), farm.head()]) if farm
+		else FARM_SUBTITLE)
+
+
+## The farm game's start screen: on to your farm's week (a new farm, the first time), into the
+## ring on a sale day of its own, the daily sale's card, the market report, or back to Kalona.
+func _on_farm_title(id: String) -> void:
 	match id:
+		"farm":
+			farm_title.close()
+			open_farm()
 		"sale":
-			barn_menu.close()
+			farm_title.close()
 			barn.open()
 		"daily":
-			open_barn_daily(barn_menu)
-		"farm":
-			barn_menu.close()
-			open_farm()
+			open_barn_daily(farm_title)
 		"report":
-			barn_menu.close()
+			farm_title.close()
 			open_report()
+		"records":
+			open_records(farm_title)
+		"settings":
+			open_settings(farm_title)
 		"new":
 			if not _new_asked and (farm or FarmSave.exists(_farm_path())):
 				_new_asked = true
-				barn_menu.set_subtitle("Press again to start a new farm: the one you have is gone for good.")
+				farm_title.set_subtitle("Press again to start a new farm: the one you have is gone for good.")
 				return
 			_new_asked = false
-			barn_menu.set_subtitle(BARN_SUBTITLE)
 			FarmSave.erase(_farm_path())
 			farm = null
-			barn_menu.close()
+			farm_title.close()
 			open_farm()
 		"hub":
-			barn_menu.close()
-			hub.open(_line(hub, "barn"))
+			farm_title.close()
+			hub.open(_line(hub, "farm"))
+
+
+## Your farm behind the farm game's screens (FarmView): up while one of them is (and not the
+## sale ring, which has its own), dressed for your farm's week, turned to what the screen's
+## about; the main world's not drawn while it's up.
+func _sync_yard() -> void:
+	var line := _yard_line()
+	var up := (line != "" or ((settings.visible or records.visible) and _back_to == farm_title)) and not barn.visible
+	var was := farm_view.visible
+	if up:
+		farm_view.yard.dress(_yard_farm())
+		if line != "":
+			farm_view.yard.frame(line, not was)
+	farm_view.visible = up
+	if is_inside_tree():
+		get_viewport().disable_3d = up or barn.visible
+
+
+## The farm in the yard: yours, or (before you've one) the one you'd start with.
+func _yard_farm() -> Farm:
+	if farm == null and _preview == null:
+		_preview = Farm.start(SaleDay.thursday_from(Challenge.today()), CattleMarket.new(), 1)
+	return farm if farm else _preview
+
+
+## What the farm screen that's up is about (FarmYard.LINES): its line, or its own; "" with none up.
+func _yard_line() -> String:
+	if farm_title.visible:
+		return farm_title.selected_id()
+	if farm_menu.visible:
+		return farm_menu.selected_id()
+	for screen: Array in [[rations_menu, "rations"], [bqa_menu, "rations"], [move_menu, "move"], [hay_menu, "hay"], [hay_sale, "hay"],
+			[sell_menu, "sell"], [bank_menu, "bank"], [report_menu, "report"], [barn_daily, "daily"], [lunch_menu, "sale"]]:
+		if (screen[0] as CanvasLayer).visible:
+			return screen[1]
+	return ""
+
+
+func _process(_delta: float) -> void:
+	if not farm_view.visible:
+		return
+	farm_view.yard.dress(_yard_farm())  # (a week fed on, cattle moved: it's kept up)
+	var share := 0.0
+	for m: Menu in [farm_title, farm_menu, rations_menu, bqa_menu, move_menu, hay_menu, sell_menu, bank_menu]:
+		share = maxf(share, m.panel_share())
+	farm_view.yard.panel = share
 
 
 ## Your farm's week (a farm started the first time, on this Thursday).
@@ -361,7 +436,7 @@ func open_report() -> void:
 
 func _close_report() -> void:
 	report_menu.close()
-	barn_menu.open(_line(barn_menu, "report"))
+	open_farm_title(_line(farm_title, "report"))
 
 
 ## The report as the barn lays it out: the fat cattle, cows, bulls and bred cows down the left,
@@ -408,11 +483,11 @@ static func report_card(report: MarketReport) -> Control:
 	return box
 
 
-## Your farm: the rations, moving cattle, what goes to the sale, the sale (once a week), on to
-## next Thursday, or back to the barn's menu.
+## Your farm's week: the rations, moving cattle, the hay, what goes to the sale, the bank, the
+## sale (once a week), on to next Thursday, or back to the farm's start screen.
 func _on_farm(id: String) -> void:
 	if farm.lost and not id in ["bank", "back"]:
-		farm_menu.set_subtitle("The bank's taken the farm: start a new one off the barn's menu.")
+		farm_menu.set_subtitle("The bank's taken the farm: Back, then Start a new farm.")
 		return
 	match id:
 		"rations":
@@ -451,7 +526,7 @@ func _on_farm(id: String) -> void:
 			_refresh_farm()
 		"back":
 			farm_menu.close()
-			barn_menu.open(_line(barn_menu, "farm"))
+			open_farm_title(_line(farm_title, "farm"))
 
 
 func _refresh_farm() -> void:
@@ -1024,13 +1099,13 @@ static func move_card(farm_: Farm, from: Pen, to: Pen) -> Control:
 
 func any_open() -> bool:
 	return hub.visible or title.visible or pause.visible or settings.visible or records.visible or leaderboard.visible \
-		or daily.visible or barn_menu.visible or barn_daily.visible or barn.visible or farm_menu.visible or sell_menu.visible \
+		or daily.visible or farm_title.visible or barn_daily.visible or barn.visible or farm_menu.visible or sell_menu.visible \
 		or report_menu.visible or rations_menu.visible or move_menu.visible or hay_menu.visible or hay_sale.visible or bqa_menu.visible \
 		or lunch_menu.visible
 
 
 func close_all() -> void:
-	for m: Menu in [hub, title, pause, settings, records, leaderboard, daily, barn_menu, barn_daily, farm_menu, sell_menu, report_menu, rations_menu, move_menu,
+	for m: Menu in [hub, title, pause, settings, records, leaderboard, daily, farm_title, barn_daily, farm_menu, sell_menu, report_menu, rations_menu, move_menu,
 			hay_menu, bank_menu, bqa_menu, lunch_menu]:
 		m.close()
 	barn.visible = false

@@ -222,8 +222,8 @@ func test_on_the_screens() -> void:
 	var menus := Menus.new()
 	(Engine.get_main_loop() as SceneTree).root.add_child(menus)
 	menus.setup("")
-	menus.barn_menu.open(Menus._line(menus.barn_menu, "farm"))
-	menus.barn_menu.accept()
+	menus.farm_title.open(Menus._line(menus.farm_title, "farm"))
+	menus.farm_title.accept()
 	var farm := menus.farm
 	check(menus.farm_menu.items[Menus._line(menus.farm_menu, "rations")].text == "Feed and care", "Feed and care")
 	menus.farm_menu.open(Menus._line(menus.farm_menu, "rations"))

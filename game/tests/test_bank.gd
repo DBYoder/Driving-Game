@@ -120,8 +120,8 @@ func test_the_bank_screen() -> void:
 	var menus := Menus.new()
 	(Engine.get_main_loop() as SceneTree).root.add_child(menus)
 	menus.setup("")
-	menus.barn_menu.open(Menus._line(menus.barn_menu, "farm"))
-	menus.barn_menu.accept()
+	menus.farm_title.open(Menus._line(menus.farm_title, "farm"))
+	menus.farm_title.accept()
 	var farm := menus.farm
 	check(menus.farm_menu._subtitle.text.contains(farm.money_text()) and farm.money_text().ends_with("on the loan"), menus.farm_menu._subtitle.text)
 	menus.farm_menu.open(Menus._line(menus.farm_menu, "bank"))

@@ -695,6 +695,32 @@ current one.
     special bred cow and feeder sales "as announced"): 12 lots of bred cows instead of 3,
     with the usual sale. A herd-builder's chance to buy (item 25).
   - **Still to come:** more sales "as announced", such as a spring sale of grass cattle.
+- **Item 28 gave the farm game a home of its own** (`scripts/barn/farm_yard.gd`,
+  `farm_view.gd`). The Casey's is now just the game picker: **Highways 1 & 22**, **Your
+  farm** and **Crop dusting**, then the records, the settings and Quit. Each game has its own
+  start screen and menus.
+  - **Your farm's start screen** is over the farm in 3D: Continue (or Start your farm),
+    Sale day at the barn (a sale with no farm, just the bidding), the Daily sale, the Market
+    report, Records, Settings, Start a new farm and Back to Kalona. With a farm, it shows the
+    farm's week, money and head.
+  - **The farm:** a white two-story farmhouse with a porch, a red gambrel barn with its big
+    door and haymow door, a steel machine shed, three grain bins, four drylot pens with
+    fence-line bunks, an open-front shed and waterers, two wire-fenced pastures with a creek,
+    the hay stack, the pickup and stock trailer at pen 1's gate, the tractor, the spruce
+    windbreak and shade trees, the mailbox at the gravel road and its power line, and a mile
+    of corn, beans and hay out to the horizon.
+  - **It's your farm's week:** the season by the month (snow on the ground and the roofs in
+    the winter, bare trees, a low sun; the corn planted, standing, then picked; the fall's
+    colors), your cattle where they are (up to 12 a pen and 16 a pasture, each by its breed
+    and weight, some eating at the bunk, the rest milling about), and your bales in the stack.
+    Before you've a farm, it's the one you'd start with.
+  - **Each line has its shot,** framed right of the menu: the whole farmstead, the pickup and
+    trailer (the sale), the mailbox (the market report), the house (the records and the
+    bank), the pens (feed and care), the pastures (moving cattle), the hay, the fields (a new
+    farm), and the farm from the road (back to town). The week's screens sit on the left now,
+    beside it.
+  - It's drawn in a world of its own, like the sale ring, and the main world isn't drawn
+    under it.
 - **A new collection scene** boots into the hub. Each game is its own scene, entered from the
   hub and returning to it.
 - **Records and leaderboards are keyed by game.**
@@ -781,6 +807,8 @@ further down are rougher and will be re-planned once we get there.
 - [x] 25. Cow-calf
 - [x] 26. The Lunchroom and its gossip
 - [x] 27. Special sales, starting with the Thanksgiving feeder sale
+- [x] 28. Your farm: the farm game's own start screen and menus over the farm in 3D, and the
+  Casey's as the game picker
 
 **Later**
 - [ ] The sale barn built in town, and the cattle haul in the pickup and trailer

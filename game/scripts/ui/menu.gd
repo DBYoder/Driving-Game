@@ -16,6 +16,7 @@ const DIM := Color(0.85, 0.87, 0.9)
 var selected := 0
 var row_size := 26  ## the lines' font size
 var tight := false  ## the lines without the buttons' padding above and below (a menu with a lot on it)
+var side := "center"  ## where the panel is: "center", or "left" (beside what's behind it)
 var items: Array[Dictionary] = []  ## {id, text, option: bool, value: String}
 var _rows: Array[Button] = []
 var _panel: PanelContainer
@@ -29,9 +30,10 @@ var _footer: Label
 var _keys_footer := "▲ ▼ choose     Enter / A: OK     Esc / B: back"  ## shown unless the touch controls are up
 
 
-## `side`: "center", or "left" to leave the right of the screen to the car.
-func setup(title: String, subtitle := "", side := "center", title_size := 40, panel_layer := 6) -> void:
+## `side_`: "center", or "left" to leave the right of the screen to what's behind (the car, the yard).
+func setup(title: String, subtitle := "", side_ := "center", title_size := 40, panel_layer := 6) -> void:
 	layer = panel_layer
+	side = side_
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_panel = PanelContainer.new()
 	_style = StyleBoxFlat.new()
@@ -40,7 +42,7 @@ func setup(title: String, subtitle := "", side := "center", title_size := 40, pa
 	_style.set_content_margin_all(26)
 	_panel.add_theme_stylebox_override("panel", _style)
 	add_child(_panel)
-	if side == "left":
+	if side_ == "left":
 		_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT, Control.PRESET_MODE_MINSIZE)
 		_panel.grow_horizontal = Control.GROW_DIRECTION_END
 		_panel.position.x += 32
@@ -83,6 +85,14 @@ func _tighten(b: Button) -> void:
 	var none := StyleBoxEmpty.new()
 	for state in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
 		b.add_theme_stylebox_override(state, none)
+
+
+## How far across the screen a panel on the left reaches, as a share of its width (0 for one
+## in the middle, or closed): what's behind it is framed right of that (CaseysInside, FarmYard).
+func panel_share() -> float:
+	if not visible or side != "left" or not _panel.is_inside_tree():
+		return 0.0
+	return clampf((_panel.position.x + _panel.size.x) / _panel.get_viewport_rect().size.x, 0.0, 0.9)
 
 
 ## How much the panel hides what's behind it (0 to 1; 0.82 unless set).

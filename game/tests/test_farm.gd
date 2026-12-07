@@ -189,8 +189,8 @@ func test_the_farm_screen() -> void:
 	var menus := Menus.new()
 	(Engine.get_main_loop() as SceneTree).root.add_child(menus)
 	menus.setup("")
-	menus.barn_menu.open(Menus._line(menus.barn_menu, "farm"))
-	menus.barn_menu.accept()
+	menus.farm_title.open(Menus._line(menus.farm_title, "farm"))
+	menus.farm_title.accept()
 	check(menus.farm_menu.visible and menus.farm != null and menus.farm.head() == Farm.START[0], "Your farm, with its calves")
 	menus.farm_menu.open(Menus._line(menus.farm_menu, "rations"))
 	menus.farm_menu.accept()
@@ -215,5 +215,6 @@ func test_the_farm_screen() -> void:
 	menus.barn.close()
 	check(menus.farm_menu.visible and menus.farm_menu.selected_id() == "week", "Esc: back to the farm")
 	menus.farm_menu.back()
-	check(menus.barn_menu.visible and menus.barn_menu.selected_id() == "farm", "and back to the barn's menu")
+	check(menus.farm_title.visible and menus.farm_title.selected_id() == "farm" and menus.farm_title.items[0].text == "Continue",
+		"and back to the farm's start screen: Continue")
 	menus.free()

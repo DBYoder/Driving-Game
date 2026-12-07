@@ -137,8 +137,8 @@ func test_the_move_screen() -> void:
 	var menus := Menus.new()
 	(Engine.get_main_loop() as SceneTree).root.add_child(menus)
 	menus.setup("")
-	menus.barn_menu.open(Menus._line(menus.barn_menu, "farm"))
-	menus.barn_menu.accept()
+	menus.farm_title.open(Menus._line(menus.farm_title, "farm"))
+	menus.farm_title.accept()
 	var farm := menus.farm
 	check(QaMenus._texts(menus.farm_menu).any(func(t: String): return t.begins_with("Grass:") and t.contains("North pasture: 1,400 lb an acre, resting")),
 		"the farm screen's grass")

@@ -38,6 +38,6 @@ static func read(path: String) -> Dictionary:
 static func describe(path: String) -> String:
 	var r := read(path)
 	if r.sales == 0:
-		return "No sales yet: a Thursday at the barn's off the Kalona menu"
+		return "No sales yet: Sale day at the barn's off Your farm's start screen"
 	return "Best day: %s (%s)\n%d %s, %s head bought" % [SaleRingScreen._signed(r.best_score), Challenge.describe_date(r.best_date),
 		r.sales, "sale" if r.sales == 1 else "sales", Hud._fmt(r.head)]

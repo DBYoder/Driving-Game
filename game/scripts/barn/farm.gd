@@ -580,7 +580,7 @@ func bank_news() -> Array[String]:
 	bank.over_weeks = Bank.CALL_WEEKS if bank.line <= 0.0 else bank.over_weeks + 1
 	if bank.calling() and head() == 0:
 		lost = true
-		out.append("The bank's taken it all: nothing's left to sell, and you're still %s over your line. The farm's over: start a new one off the barn's menu." % SaleRingScreen._money(over))
+		out.append("The bank's taken it all: nothing's left to sell, and you're still %s over your line. The farm's over: start a new one off its start screen." % SaleRingScreen._money(over))
 	elif bank.calling():
 		sell_out()
 		out.append("%s's sending everything you've got to Thursday's sale, no floor, to pay down the loan: you're %s over your line." % [

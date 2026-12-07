@@ -157,15 +157,15 @@ func test_the_menus() -> void:
 	again.open_farm()
 	check(again.farm.date == farm.date and again.farm.seed_value == farm.seed_value and again.farm.cash == farm.cash, "read back the next time")
 	again.farm_menu.close()
-	again.barn_menu.open(Menus._line(again.barn_menu, "new"))
-	again.barn_menu.accept()
-	check(again.barn_menu.visible and again.farm.date == farm.date and again.barn_menu._subtitle.text.begins_with("Press again"),
+	again.farm_title.open(Menus._line(again.farm_title, "new"))
+	again.farm_title.accept()
+	check(again.farm_title.visible and again.farm.date == farm.date and again.farm_title._subtitle.text.begins_with("Press again"),
 		"Start a new farm: once, it asks")
-	again.barn_menu.move(1)
-	check(again.barn_menu._subtitle.text == Menus.BARN_SUBTITLE, "moving off, it doesn't")
-	again.barn_menu.move(-1)
-	again.barn_menu.accept()
-	again.barn_menu.accept()
+	again.farm_title.move(1)
+	check(again.farm_title._subtitle.text.begins_with(Challenge.describe_date(farm.date)), "moving off, it doesn't: %s" % again.farm_title._subtitle.text)
+	again.farm_title.move(-1)
+	again.farm_title.accept()
+	again.farm_title.accept()
 	check(again.farm_menu.visible and again.farm.weeks == 0 and again.farm != null and FarmSave.load_farm(path, CattleMarket.new()).weeks == 0,
 		"twice: a new farm, saved over the old one")
 	again.farm.lost = true

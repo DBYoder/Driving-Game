@@ -1,6 +1,6 @@
 extends "res://tests/test_case.gd"
 ## The daily sale (docs/COLLECTION_PLAN.md §8, item 9): the same sale for everyone that day,
-## lot by lot, its card off the sale barn's menu, and its score for the shared leaderboard.
+## lot by lot, its card off the farm's start screen, and its score for the shared leaderboard.
 
 const DAY := "2026-12-04"
 
@@ -116,22 +116,23 @@ func test_the_score_for_the_leaderboard() -> void:
 	ring.free()
 
 
-func test_the_barn_menu_and_the_card() -> void:
+func test_the_farms_start_screen_and_the_card() -> void:
 	var menus := Menus.new()
 	(Engine.get_main_loop() as SceneTree).root.add_child(menus)
 	menus.setup("")
 	menus.sale_day = DAY
 	menus.hub.open(1)
 	menus.hub.accept()
-	check(menus.barn_menu.visible and not menus.hub.visible, "Kalona Sales Barn: the barn's menu")
-	check(menus.barn_menu.items.map(func(it): return it.id) == ["sale", "daily", "farm", "report", "new", "hub"],
-		"Sale day, Daily sale, Your farm, Market report, Start a new farm, Back to Kalona")
-	menus.barn_menu.accept()
+	check(menus.farm_title.visible and not menus.hub.visible, "Your farm: its start screen")
+	check(menus.farm_title.items.map(func(it): return it.id) == ["farm", "sale", "daily", "report", "records", "settings", "new", "hub"],
+		"Start your farm, Sale day at the barn, Daily sale, Market report, Records, Settings, Start a new farm, Back to Kalona")
+	menus.farm_title.move(1)
+	menus.farm_title.accept()
 	check(menus.barn.visible and menus.barn.daily == "", "Sale day: into the ring, a sale of your own")
 	menus.barn.close()
-	check(menus.barn_menu.visible and menus.barn_menu.selected_id() == "sale", "back out: the barn's menu, on Sale day")
-	menus.barn_menu.move(1)
-	menus.barn_menu.accept()
+	check(menus.farm_title.visible and menus.farm_title.selected_id() == "sale", "back out: the start screen, on Sale day")
+	menus.farm_title.move(1)
+	menus.farm_title.accept()
 	check(menus.barn_daily.visible and menus.barn_daily._subtitle.text.begins_with("Friday, December 4"), "Daily sale: its card, for the day")
 	var order := SaleRingScreen.daily_sale(DAY, CattleMarket.new()).describe_order()
 	check(QaMenus._texts(menus.barn_daily).any(func(t: String): return t.contains(order)), "with the order: %s" % order)
@@ -139,14 +140,14 @@ func test_the_barn_menu_and_the_card() -> void:
 	menus.barn_daily.accept()
 	check(menus.barn.visible and menus.barn.daily == DAY and not menus.barn_daily.visible, "Go to the sale: the daily sale")
 	menus.barn.close()
-	check(menus.barn_menu.visible and menus.barn_menu.selected_id() == "daily", "back out: on Daily sale")
-	menus.barn_menu.move(1)
+	check(menus.farm_title.visible and menus.farm_title.selected_id() == "daily", "back out: on Daily sale")
+	menus.farm_title.move(1)
 	menus.barn_daily.visible = false
-	menus.open_barn_daily(menus.barn_menu)
+	menus.open_barn_daily(menus.farm_title)
 	menus.barn_daily.back()
-	check(menus.barn_menu.visible and menus.barn_menu.selected_id() == "daily", "Esc on the card: back to the barn's menu")
-	menus.barn_menu.back()
-	check(menus.hub.visible and menus.hub.selected_id() == "barn", "Esc on the barn's menu: the hub, on the sale barn")
+	check(menus.farm_title.visible and menus.farm_title.selected_id() == "daily", "Esc on the card: back to the start screen")
+	menus.farm_title.back()
+	check(menus.hub.visible and menus.hub.selected_id() == "farm", "Esc on the start screen: the hub, on Your farm")
 	var card := Menus.sale_card(DAY, {"ok": true, "scores": [{"name": "Good", "score": 4200}, {"name": "Bad", "score": -1800}]})
 	var texts := QaMenus._texts(card)
 	check(texts.has("TODAY'S TEN BEST") and texts.has("+$4,200") and texts.has("−$1,800") and texts.has("Good"), "the ten best: %s" % [texts.slice(3)])

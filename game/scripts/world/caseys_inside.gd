@@ -45,7 +45,7 @@ const PRODUCTS: Array[Color] = [Color(0.85, 0.12, 0.10), Color(0.98, 0.78, 0.10)
 ## store's space). The menu panel's on the left, so the thing's framed right of the middle.
 const POSES := {
 	"driving": [Vector3(0.2, 1.7, -2.9), Vector3(2.0, 1.2, 7.5), 55.0],  # the map rack by the door, the pumps out the glass
-	"barn": [Vector3(-4.0, 1.65, 4.3), Vector3(-4.95, 1.65, 6.8), 42.0],  # the sale bill on the board
+	"farm": [Vector3(-4.0, 1.65, 4.3), Vector3(-4.95, 1.65, 6.8), 42.0],  # the sale bill on the board (your farm's next sale)
 	"duster": [Vector3(-5.4, 1.8, 4.5), Vector3(-6.2, 1.95, 6.8), 38.0],  # the flyer
 	"records": [Vector3(-5.4, 1.45, 4.5), Vector3(-6.2, 1.3, 6.8), 36.0],  # the scores, in the board's corner
 	"settings": [Vector3(-1.6, 1.75, -4.4), Vector3(0.4, 1.05, -1.9), 58.0],  # the counter

@@ -15,9 +15,9 @@ func _menus(path := "") -> Menus:
 func test_the_games() -> void:
 	var menus := _menus()
 	var ids: Array = menus.hub.items.map(func(it): return it.id)
-	check(ids.slice(0, 3) == ["driving", "barn", "duster"], "the games first: the driving game, the sale barn, the crop duster (%s)" % [ids])
+	check(ids.slice(0, 3) == ["driving", "farm", "duster"], "the games first: the driving game, your farm, the crop duster (%s)" % [ids])
 	check(ids.has("records") and ids.has("settings"), "then the records and the settings")
-	check(menus.title.items.all(func(it): return it.id != "barn"), "the sale barn's off the driving game's title screen now")
+	check(menus.title.items.all(func(it): return it.id != "farm" and it.id != "barn"), "the farm's off the driving game's title screen")
 	menus.hub.open()
 	menus.hub.accept()
 	check(menus.title.visible and not menus.hub.visible, "Highways 1 & 22 opens the driving game's title screen")
