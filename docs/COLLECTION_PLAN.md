@@ -3,9 +3,14 @@
 The driving game becomes one of three games set in and around Kalona, Iowa. You pick a game
 inside **the Kalona Casey's**. The second game is a cattle-farming game built around
 Thursday's sale at **the Kalona Sales Barn**. The third is a crop duster flying out of the
-old **Kalona airpark**. It's all one Godot project, one download and one web build, and it
-reuses as much of the driving game as it can: the real ground, fields, buildings and roads,
-the cattle, the weather, the menus and the tests.
+old **Kalona airpark**. It's all one Godot project, and it reuses as much of the driving game
+as it can: the real ground, fields, buildings and roads, the cattle, the weather, the menus
+and the tests.
+
+**For now it's built on its own branch, `kalona`.** `main` (and so the `web` branch and the
+web site, which CI builds from `main`) stays the driving game alone. The collection's pull
+requests go into `kalona`, not `main`, and `main` is merged into `kalona` now and then to bring
+in the driving game's own work. Releases and the web site come only from `main`.
 
 **This is a direction, not a spec.** It gets built one small item at a time (§8), each one
 tested and playable, and the design below will change as we play it.
@@ -21,6 +26,7 @@ tested and playable, and the design below will change as we play it.
 | The sale barn | **A real farm simulation with fairly deep systems, with the focus on the bidding** | The farm decides what each lot is worth to *you*, and the ring is where that gets tested (§4). |
 | The crop duster | **Flies out of the Kalona airpark (closed), restored as a grass strip** | The strip is already inside the Highway 22 data (§5). |
 | Order | **One small item at a time: the bidding first, then the hub, then the farm, then the duster** | The bidding is the heart of the sale barn, so it's playable before anything else is built around it (§8). |
+| Where it's built | **On the `kalona` branch, for now** | The web site and the releases stay the driving game alone until the collection's ready to go out. |
 
 ---
 
