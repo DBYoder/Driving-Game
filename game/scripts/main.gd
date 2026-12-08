@@ -739,7 +739,7 @@ func start_challenge(day: String) -> void:
 		return  # (on its way already)
 	if c.route != Routes.current:
 		_challenge_day = day
-		menus.daily.set_body(CarSelect._label("Loading %s..." % String(Routes.info(c.route).title).capitalize(), 22, Menu.DIM))
+		menus.daily.set_body(CarSelect._label("Loading %s..." % String(Routes.info(c.route).title).capitalize(), 22, Look.SOFT))
 		_reload_for(c.route, "challenge")
 		return
 	get_tree().paused = false

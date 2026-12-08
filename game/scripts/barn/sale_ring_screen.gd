@@ -21,7 +21,6 @@ signal closed
 signal stepped_out  ## to the Lunchroom (item 26)
 
 const YOU := 52  ## your buyer number
-const GREEN := Color(0.45, 0.95, 0.5)
 const FAST := 10.0  ## how much faster the lots you're not after go by
 const PAUSE := 2.0  ## seconds between a lot selling and the next coming in (live; fast: a fifth of it)
 
@@ -130,17 +129,17 @@ func setup(seed_value := 0) -> void:
 	_viewport.add_child(ring)
 	_board = ring.board
 	# Over it: the lot at the top, the chant and the bidding at the bottom, the notebook on the right.
-	var top := _panel(0.6)
+	var top := _panel()
 	top.position = Vector2(20, 16)
 	add_child(top)
 	var heading := VBoxContainer.new()
 	heading.custom_minimum_size.x = 780
 	heading.add_theme_constant_override("separation", 4)
 	top.add_child(heading)
-	_when = _add(heading, 18, Menu.GOLD)
-	_lot = _add(heading, 28, Color.WHITE)
-	_looks = _add(heading, 18, Menu.DIM)
-	var bottom := _panel(0.66)
+	_when = _add(heading, 18, Look.RED)
+	_lot = _add(heading, 28, Look.INK)
+	_looks = _add(heading, 18, Look.SOFT)
+	var bottom := _panel()
 	bottom.anchor_top = 1.0
 	bottom.anchor_bottom = 1.0
 	bottom.grow_vertical = Control.GROW_DIRECTION_BEGIN
@@ -152,12 +151,12 @@ func setup(seed_value := 0) -> void:
 	column.custom_minimum_size.x = 780
 	column.add_theme_constant_override("separation", 6)
 	bottom.add_child(column)
-	_ticker = _add(column, 24, Color(1.0, 0.93, 0.75))
-	_chant = _add(column, 19, Color(0.85, 0.86, 0.88))
-	_who = _add(column, 20, Menu.DIM)
-	_tell = _add(column, 18, Color(0.95, 0.8, 0.55))
-	_result = _add(column, 18, Color.WHITE)
-	_leader = _add(column, 20, Menu.GOLD)
+	_ticker = _add(column, 24, Look.INK)
+	_chant = _add(column, 19, Look.SOFT)
+	_who = _add(column, 20, Look.SOFT)
+	_tell = _add(column, 18, Look.BROWN)
+	_result = _add(column, 18, Look.INK)
+	_leader = _add(column, 20, Look.RED)
 	_name_edit = LineEdit.new()
 	_name_edit.placeholder_text = "Your name for the leaderboard, then Enter"
 	_name_edit.max_length = Leaderboard.NAME_LENGTH
@@ -180,7 +179,7 @@ func setup(seed_value := 0) -> void:
 	_lunch = _button(row, "Lunchroom", 20)
 	_lunch.pressed.connect(step_out)
 	_button(row, "Back", 20).pressed.connect(close)
-	_seats = _add(column, 15, Menu.DIM)
+	_seats = _add(column, 15, Look.SOFT)
 	add_child(_notebook())
 	visible = false
 	visibility_changed.connect(_shown)
@@ -196,25 +195,17 @@ func _shown() -> void:
 		get_viewport().disable_3d = visible
 
 
-## A see-through panel over the ring.
-static func _panel(alpha: float) -> PanelContainer:
+## A panel over the ring, on paper (Look).
+static func _panel() -> PanelContainer:
 	var panel := PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.05, 0.045, 0.04, alpha)
-	style.set_corner_radius_all(8)
-	style.set_content_margin_all(14)
-	panel.add_theme_stylebox_override("panel", style)
+	Look.on_paper(panel, 14)
 	return panel
 
 
 ## The notebook, beside the ring: your order, and the plan for the lot in the ring.
 func _notebook() -> Control:
 	var panel := PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.13, 0.11, 0.08, 0.92)
-	style.set_corner_radius_all(8)
-	style.set_content_margin_all(18)
-	panel.add_theme_stylebox_override("panel", style)
+	Look.on_paper(panel, 18, true)
 	panel.custom_minimum_size.x = 380
 	panel.anchor_left = 1.0
 	panel.anchor_right = 1.0
@@ -225,16 +216,16 @@ func _notebook() -> Control:
 	var notes := VBoxContainer.new()
 	notes.add_theme_constant_override("separation", 10)
 	panel.add_child(notes)
-	notes.add_child(CarSelect._label("YOUR NOTEBOOK", 20, Menu.GOLD))
-	_order = _add(notes, 16, Color.WHITE)
+	notes.add_child(Look.heading(CarSelect._label("YOUR NOTEBOOK", 20)))
+	_order = _add(notes, 16, Look.INK)
 	notes.add_child(HSeparator.new())
-	_fit = _add(notes, 17, GREEN)
-	_guide = _add(notes, 15, Menu.DIM)
-	_plan_text = _add(notes, 16, Color.WHITE)
-	_top = _add(notes, 24, Menu.GOLD)
-	_over = _add(notes, 16, Color(1.0, 0.45, 0.4))
+	_fit = _add(notes, 17, Look.GOOD)
+	_guide = _add(notes, 15, Look.SOFT)
+	_plan_text = _add(notes, 16, Look.INK)
+	_top = _add(notes, 24, Look.RED)
+	_over = _add(notes, 16, Look.BAD)
 	notes.add_child(HSeparator.new())
-	var keys := CarSelect._label("Enter / Space / A: bid\n→: skip to your next lot\n←: step out to the Lunchroom\nEsc / B: back", 13, Color(0.7, 0.72, 0.75))
+	var keys := CarSelect._label("Enter / Space / A: bid\n→: skip to your next lot\n←: step out to the Lunchroom\nEsc / B: back", 13, Look.KEYS)
 	notes.add_child(keys)
 	for label: Label in [_order, _guide, _plan_text]:
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -718,7 +709,7 @@ func _refresh() -> void:
 	_ticker.visible = _ticker.text != ""
 	var yours := auction.high == you
 	_who.text = "" if auction.high == null else ("You have it" if yours else "%s has it" % _who_is(auction.high))
-	_who.add_theme_color_override("font_color", GREEN if yours else Menu.DIM)
+	_who.add_theme_color_override("font_color", Look.GOOD if yours else Look.SOFT)
 	if auction.high != _high:
 		_high = auction.high
 		_told = (_high as Regular).tell(auction) if _high is Regular else ""
@@ -733,7 +724,7 @@ func _refresh() -> void:
 			else "Nothing for you to feed onto these.")
 	else:
 		_fit.text = "Your order's after these." if _wants else ("Going by fast: not on your order." if not live() else "Not on your order.")
-	_fit.add_theme_color_override("font_color", GREEN if _wants or lot.mine() else Menu.DIM)
+	_fit.add_theme_color_override("font_color", Look.GOOD if _wants or lot.mine() else Look.SOFT)
 	var low := market.price(lot.kind, day, 0.25, lot.weight, lot.sex, lot.holstein)
 	var high := market.price(lot.kind, day, 0.75, lot.weight, lot.sex, lot.holstein)
 	_guide.text = "This week, most cattle like these bring %s to %s." % [_price(snappedf(low, 1.0)), _price(snappedf(high, 1.0))]

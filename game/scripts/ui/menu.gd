@@ -1,6 +1,7 @@
 class_name Menu
 extends CanvasLayer
-## A panel of choices: the title screen, the pause menu, the settings, the records.
+## A panel of choices: the title screen, the pause menu, the settings, the records. On paper,
+## like a sale bill (Look): the heading in red wood type, the chosen line underlined in red.
 ## ▲ ▼ (W / S, stick, D-pad) picks a line, ◀ ▶ changes a setting, Enter / Space / A
 ## chooses, Esc / Backspace / B goes back. The mouse and touch work too: tap a line to
 ## choose it, tap the left or right of a setting to step it back or on.
@@ -9,9 +10,6 @@ signal chosen(id: String)  ## a button line was chosen
 signal adjusted(id: String, direction: int)  ## a setting line was changed (±1)
 signal closed  ## backed out
 signal moved(id: String)  ## a line was picked (▲ ▼, the mouse) or the menu opened on one
-
-const GOLD := Color(1.0, 0.85, 0.3)
-const DIM := Color(0.85, 0.87, 0.9)
 
 var selected := 0
 var row_size := 26  ## the lines' font size
@@ -36,11 +34,7 @@ func setup(title: String, subtitle := "", side_ := "center", title_size := 40, p
 	side = side_
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_panel = PanelContainer.new()
-	_style = StyleBoxFlat.new()
-	_style.bg_color = Color(0.05, 0.06, 0.08, 0.82)
-	_style.set_corner_radius_all(10)
-	_style.set_content_margin_all(26)
-	_panel.add_theme_stylebox_override("panel", _style)
+	_style = Look.on_paper(_panel, 26)
 	add_child(_panel)
 	if side_ == "left":
 		_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT, Control.PRESET_MODE_MINSIZE)
@@ -53,15 +47,16 @@ func setup(title: String, subtitle := "", side_ := "center", title_size := 40, p
 	_column = VBoxContainer.new()
 	_column.add_theme_constant_override("separation", 10)
 	_panel.add_child(_column)
-	_title = CarSelect._label(title, title_size, GOLD)
+	_title = Look.heading(CarSelect._label(title, title_size))
 	_column.add_child(_title)
-	_subtitle = CarSelect._label(subtitle, 18, DIM)
+	_column.add_child(Look.rule())
+	_subtitle = CarSelect._label(subtitle, 18, Look.SOFT)
 	_subtitle.visible = subtitle != ""
 	_column.add_child(_subtitle)
 	_list = VBoxContainer.new()
 	_list.add_theme_constant_override("separation", 2)
 	_column.add_child(_list)
-	_footer = CarSelect._label(_keys_footer, 14, Color(0.7, 0.72, 0.75))
+	_footer = CarSelect._label(_keys_footer, 14, Look.KEYS)
 	_column.add_child(_footer)
 	Touch.changed.connect(func(_on): set_footer(_keys_footer))
 	visible = false
@@ -77,14 +72,7 @@ func set_row_size(size: int) -> void:
 ## The lines without the buttons' padding above and below them, for a menu with a lot on it.
 func set_tight() -> void:
 	tight = true
-	for b: Button in _rows:
-		_tighten(b)
-
-
-func _tighten(b: Button) -> void:
-	var none := StyleBoxEmpty.new()
-	for state in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
-		b.add_theme_stylebox_override(state, none)
+	_refresh()
 
 
 ## How far across the screen a panel on the left reaches, as a share of its width (0 for one
@@ -95,7 +83,7 @@ func panel_share() -> float:
 	return clampf((_panel.position.x + _panel.size.x) / _panel.get_viewport_rect().size.x, 0.0, 0.9)
 
 
-## How much the panel hides what's behind it (0 to 1; 0.82 unless set).
+## How much the panel hides what's behind it (0 to 1; 0.98 unless set).
 func set_backdrop(alpha: float) -> void:
 	_style.bg_color.a = alpha
 
@@ -211,13 +199,8 @@ func _unhandled_input(event: InputEvent) -> void:
 func _add_row() -> void:
 	var i := _rows.size()
 	var b := Button.new()
-	b.flat = true
 	b.focus_mode = Control.FOCUS_NONE
 	b.add_theme_font_size_override("font_size", row_size)
-	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-		b.add_theme_color_override(state, Color.WHITE)
-	if tight:
-		_tighten(b)
 	b.mouse_entered.connect(func():
 		if visible and selected != i:
 			selected = i
@@ -242,9 +225,10 @@ func _refresh() -> void:
 		var text: String = item.text
 		if item.option:
 			text = "%s:   %s" % [item.text, "◀  %s  ▶" % item.value if here else item.value]
-		elif here:
-			text = "›  %s  ‹" % text
 		_rows[i].text = text
-		var color := GOLD if here else Color.WHITE
-		for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+		var color := Look.RED if here else Look.INK
+		for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
 			_rows[i].add_theme_color_override(state, color)
+		var box := Look.line_box(here, tight)
+		for state in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
+			_rows[i].add_theme_stylebox_override(state, box)

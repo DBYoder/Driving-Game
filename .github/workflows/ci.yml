@@ -130,6 +130,7 @@ jobs:
         run: |
           cp docs/PLAYING.txt build/windows/README.txt
           cp docs/GODOT_LICENSE.txt build/windows/LICENSE-Godot.txt
+          cp game/fonts/LICENSE-*.txt build/windows/
           mkdir -p build/windows/radio
           cp docs/RADIO.txt "build/windows/radio/PUT YOUR MP3 AND OGG FILES HERE.txt"
           cd build/windows && zip -q -9 -r ../HighwayOne-windows.zip .

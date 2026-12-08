@@ -211,11 +211,7 @@ func _save() -> void:
 
 func _build() -> void:
 	_panel = PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.05, 0.06, 0.08, 0.78)
-	style.set_corner_radius_all(10)
-	style.set_content_margin_all(22)
-	_panel.add_theme_stylebox_override("panel", style)
+	Look.on_paper(_panel, 22)
 	add_child(_panel)
 	_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT, Control.PRESET_MODE_MINSIZE)
 	_panel.grow_horizontal = Control.GROW_DIRECTION_END
@@ -225,22 +221,22 @@ func _build() -> void:
 	column.add_theme_constant_override("separation", 8)
 	_panel.add_child(column)
 
-	_heading = _label("PICK YOUR CAR", 18, Color(1.0, 0.85, 0.3))
+	_heading = Look.heading(_label("PICK YOUR CAR", 18))
 	column.add_child(_heading)
-	_route = _label("", 22, Color(1.0, 0.85, 0.3))
+	_route = _label("", 22, Look.RED)
 	column.add_child(_route)
-	_route_tagline = _label("", 15, Color(0.85, 0.87, 0.9))
+	_route_tagline = _label("", 15, Look.SOFT)
 	column.add_child(_route_tagline)
 	_name = _label("", 30)
 	column.add_child(_name)
-	_tagline = _label("", 18, Color(0.85, 0.87, 0.9))
+	_tagline = _label("", 18, Look.SOFT)
 	column.add_child(_tagline)
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 16)
 	grid.add_theme_constant_override("v_separation", 4)
 	for stat in ["Speed", "Acceleration", "Grip", "Toughness"]:
-		var l := _label(stat, 16, Color(0.85, 0.87, 0.9))
+		var l := _label(stat, 16, Look.SOFT)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		grid.add_child(l)
 		var bar := ProgressBar.new()
@@ -250,30 +246,30 @@ func _build() -> void:
 		bar.custom_minimum_size = Vector2(260, 12)
 		bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		var fill := StyleBoxFlat.new()
-		fill.bg_color = Color(1.0, 0.85, 0.3)
+		fill.bg_color = Look.RED
 		bar.add_theme_stylebox_override("fill", fill)
 		var bg := StyleBoxFlat.new()
-		bg.bg_color = Color(1, 1, 1, 0.12)
+		bg.bg_color = Color(Look.INK, 0.12)
 		bar.add_theme_stylebox_override("background", bg)
 		grid.add_child(bar)
 		_bars[stat] = bar
 	var center := CenterContainer.new()
 	center.add_child(grid)
 	column.add_child(center)
-	_multiplier = _label("", 20, Color(1.0, 0.85, 0.3))
+	_multiplier = _label("", 20, Look.RED)
 	column.add_child(_multiplier)
 	_paint = _label("", 20)
 	column.add_child(_paint)
-	_condition = _label("", 24, Color(0.75, 0.88, 1.0))
+	_condition = _label("", 24, Look.INK)
 	column.add_child(_condition)
-	_condition_tagline = _label("", 16, Color(0.85, 0.87, 0.9))
+	_condition_tagline = _label("", 16, Look.SOFT)
 	column.add_child(_condition_tagline)
-	_start = _label("", 22, Color(0.75, 1.0, 0.8))
+	_start = _label("", 22, Look.GOOD)
 	column.add_child(_start)
-	_records = _label("", 16, Color(0.85, 0.87, 0.9))
+	_records = _label("", 16, Look.SOFT)
 	column.add_child(_records)
 	_footer = _label("▲ ▼ choose a line     ◀ ▶ change     Enter / Space / A: drive     Esc / B: back", 15,
-		Color(0.7, 0.72, 0.75))
+		Look.KEYS)
 	column.add_child(_footer)
 	_buttons = HBoxContainer.new()
 	_buttons.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -291,7 +287,8 @@ func _build() -> void:
 	Touch.changed.connect(func(_on): if visible: _show())
 
 
-static func _label(text: String, size: int, color := Color.WHITE) -> Label:
+## A line of text, centered: on paper, in ink unless `color` says otherwise.
+static func _label(text: String, size: int, color := Look.INK) -> Label:
 	var label := Label.new()
 	label.text = text
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
