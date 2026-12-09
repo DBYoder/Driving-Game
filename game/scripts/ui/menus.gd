@@ -13,6 +13,7 @@ signal garage
 signal to_title
 signal to_driving  ## the hub's Highways 1 & 22: main opens the driving title (on the garage's route)
 signal to_hub  ## the driving title's Back to Kalona: main opens the hub (in the Casey's)
+signal haul(farm: Farm)  ## your farm's Go to the sale, hauling your own: main drives the haul (then FarmMenus.hauled)
 signal quit
 
 const VERSION := "v0.9.15"

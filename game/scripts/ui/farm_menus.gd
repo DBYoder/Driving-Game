@@ -195,6 +195,7 @@ func setup(menus_: Menus) -> void:
 	for i in Farm.PLACES:
 		sell_menu.add_option("pen%d" % i, "Pen %d" % (i + 1), "")
 	sell_menu.add_option("floor", "Your floor", "")
+	sell_menu.add_option("haul", "How they get there", "")
 	sell_menu.add_button("done", "Done")
 	sell_menu.set_footer("▲ ▼ choose     ◀ ▶ change     Enter / A: OK     Esc / B: back")
 	sell_menu.adjusted.connect(_on_sell)
@@ -313,6 +314,26 @@ func open_farm(at := 0) -> void:
 	farm_menu.open(at)
 
 
+## Your farm (_start_farm()).
+func the_farm() -> Farm:
+	_start_farm()
+	return farm
+
+
+## You're hauling this Thursday's cattle yourself (Farm.haul_own), and haven't yet.
+func hauling() -> bool:
+	return farm.haul_own and farm.haul_stress < 0.0 and farm.selling() > 0
+
+
+## Back from the haul (main): into the ring with them, as `haul` left them (Farm.haul_done;
+## null: the trucker brought them after all), the farm saved.
+func hauled(farm_: Farm, haul: Haul) -> void:
+	if haul:
+		farm_.haul_done(haul, market)
+	FarmSave.save(farm_, _farm_path())
+	barn.open("", farm_)
+
+
 ## Your farm: the one you had (saved), or a new one starting this Thursday.
 func _start_farm() -> void:
 	if farm == null:
@@ -373,7 +394,9 @@ func _on_farm(id: String) -> void:
 			bank_menu.set_body(FarmCards.bank_card(farm))
 			bank_menu.open()
 		"sale":
-			if farm.to_sale:
+			if farm.to_sale and hauling() and not menus.haul.get_connections().is_empty():
+				menus.haul.emit(farm)  # (main closes this, or says it's hooking up the trailer)
+			elif farm.to_sale:
 				farm_menu.close()
 				barn.open("", farm)
 			else:
@@ -399,8 +422,8 @@ func _refresh_farm() -> void:
 		+ (", ready to cut" if farm.hay_field.can_cut(farm.day) else ""))
 	farm_menu.set_text("sell", "Cattle to sell: %d head" % selling if selling > 0 else "Cattle to sell: none")
 	var special := SaleDay.special_on(farm.date)
-	farm_menu.set_text("sale", ("Go to the sale" + (": the %s" % SaleDay.SPECIALS[special].name if special != "" else "")) if farm.to_sale
-		else "Sale's over till next Thursday")
+	farm_menu.set_text("sale", ("Go to the sale" + (": the %s" % SaleDay.SPECIALS[special].name if special != "" else "")
+		+ (" (hauling them yourself)" if hauling() else "")) if farm.to_sale else "Sale's over till next Thursday")
 	# The week's news, as much as fits on the screen (a full farm's pens take room).
 	for news in range(FarmCards.FARM_NEWS, -1, -1):
 		farm_menu.set_body(FarmCards.farm_card(farm, market, news))
@@ -476,6 +499,11 @@ func _on_hay_sell(id: String, step: int) -> void:
 		return
 	if id == "floor":
 		farm.floor_share = Farm.FLOORS[posmod(Farm.FLOORS.find(farm.floor_share) + step, Farm.FLOORS.size())]
+	elif id == "haul":
+		if farm.haul_stress >= 0.0:
+			sell_menu.set_subtitle("They're at the barn already.")
+			return
+		farm.haul_own = not farm.haul_own
 	else:
 		farm.hay_sell = Farm.HAY_SELL[posmod(Farm.HAY_SELL.find(farm.hay_sell) + step, Farm.HAY_SELL.size())]
 	_refresh_hay()
@@ -692,6 +720,11 @@ func _on_sell(id: String, step: int) -> void:
 		return
 	if id == "floor":
 		farm.floor_share = Farm.FLOORS[posmod(Farm.FLOORS.find(farm.floor_share) + step, Farm.FLOORS.size())]
+	elif id == "haul":
+		if farm.haul_stress >= 0.0:
+			sell_menu.set_subtitle("They're at the barn already.")
+			return
+		farm.haul_own = not farm.haul_own
 	else:
 		var pen := farm.pens[int(id.substr(3))]
 		if pen.cattle.is_empty():
@@ -720,6 +753,12 @@ func _refresh_sell() -> void:
 			"%s (%s, %s–%s#)" % [pen.name, pen.describe(), Hud._fmt(int(span.x)), Hud._fmt(int(span.y))])
 		sell_menu.set_value("pen%d" % i, "—" if pen.cattle.is_empty() else Farm.SELL_NAMES[pen.sell])
 	sell_menu.set_value("floor", Farm.floor_name(farm.floor_share))
+	sell_menu.set_value("haul", "Your pickup and trailer" if farm.haul_own else "The trucker")
+	var load := farm.haul_load(market)
+	var head := 0
+	for lot: Lot in load:
+		head += lot.head
+	sell_menu.set_text("haul", "How they get there (one load: %d head)" % head if farm.haul_own and head > 0 else "How they get there")
 	sell_menu.set_body(FarmCards.sell_card(farm, market))
 
 

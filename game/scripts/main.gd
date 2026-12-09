@@ -55,6 +55,13 @@ extends Node3D
 ##                        hit one; checks they miss, then that the hit does what it should
 ##                        (--seed=<n> picks the random sequence; run the QA modes
 ##                        headless with --fixed-fps 60 to go faster than real time)
+##   --haul               haul a farm's cattle to the sale (a farm of its own, not yours: pen 1's,
+##                        sorted) in the pickup and stock trailer, from the farm's lane on Highway 22
+##                        (--haul-at=<n>: lined up with the barn's chute n, a few meters out)
+##   --qa-haul            the haul: from the farm's lane, a stretch of road, the tow truck, the
+##                        barn's yard, backed up to a chute and into the ring; then a wreck, the
+##                        pause menu's trucker, Start the haul over and Back to your farm; exit 0/1
+##                        (on Highway 22 either way: --route=highway22 or highway22_east)
 ##   --smoke-test         load everything, drop the car on the road, check it, exit 0/1
 ##   --benchmark          autopilot at 70 mph for 40 s, print fps, draw calls, triangles
 ##                        (--budget-draw-calls=<n> --budget-triangles=<k>: exit 1 if over;
@@ -121,10 +128,13 @@ var _spawn_station := 0.0
 var _lost_time := 0.0
 var _seed := 0  ## where the speed traps and deer are this run (fixed in tests, random otherwise)
 var challenge: Challenge  ## the daily challenge being driven, or null
+var haul_run: HaulRun  ## your farm's cattle to the sale in the pickup and stock trailer (start_haul)
+var _haul_farm: Farm  ## the farm whose cattle are on the trailer
+var _cops_were := true  ## (the haul turns the speed traps off, and back as they were)
 ## Set when the game reloaded on another route: open the garage again ("garage" or
 ## "practice") on the new route, which takes over from --route; "challenge": start the daily
 ## challenge (on _challenge_day) that's on this route; "hub": the hub, in the Casey's; "title":
-## the driving game's title screen.
+## the driving game's title screen; "haul": your farm's haul to the sale (start_haul).
 static var _reopen := ""
 static var _challenge_day := ""
 
@@ -152,7 +162,7 @@ func _ready() -> void:
 		or args.has("qa-deer") or args.has("qa-menus")
 
 	# The player's settings; tests and screenshots always use the defaults.
-	if _testing or args.has("smoke-test") or shooting:
+	if _testing or args.has("smoke-test") or shooting or args.has("qa-haul"):
 		Settings.save_path = ""
 		Settings.reset()
 	else:
@@ -282,6 +292,11 @@ func _ready() -> void:
 	cops.chase_started.connect(func(county):
 		hud.banner("SPEED TRAP!\n%s County deputy" % county)
 		hud.note("Near misses fill your boost: %s to lose the deputy" % ("hold BOOST" if Touch.active else "Shift or B"), 6.0))
+	haul_run = HaulRun.new()
+	add_child(haul_run)
+	haul_run.setup(car, camera, world.landmarks.sale_barn.get("docks", []))
+	haul_run.over.connect(_on_haul_over)
+	hud.haul = haul_run
 	garage = CarSelect.new()
 	add_child(garage)
 	garage.setup("" if _testing else RunTracker.SAVE_PATH)
@@ -292,7 +307,7 @@ func _ready() -> void:
 	garage.starts = _practice_starts()
 	menus = Menus.new()
 	add_child(menus)
-	menus.setup("" if _testing else RunTracker.SAVE_PATH)
+	menus.setup("" if _testing or args.has("qa-haul") else RunTracker.SAVE_PATH)
 	if shooting:
 		menus.farm_game.farm_save = ""  # (pictures: a farm of their own, not the player's)
 	menus.drive.connect(open_garage)
@@ -301,8 +316,17 @@ func _ready() -> void:
 	menus.restart.connect(func():
 		resume()
 		restart())
-	menus.garage.connect(func(): open_garage(_practice))
-	menus.to_title.connect(open_title)
+	menus.garage.connect(func():  # (hauling: Let the trucker take them)
+		if haul_run.active:
+			_haul_to_ring(null)
+		else:
+			open_garage(_practice))
+	menus.to_title.connect(func():  # (hauling: Back to your farm)
+		if haul_run.active:
+			_haul_home()
+		else:
+			open_title())
+	menus.haul.connect(start_haul)
 	menus.to_driving.connect(_to_driving)
 	menus.to_hub.connect(_to_hub)
 	menus.quit.connect(func(): get_tree().quit())
@@ -338,6 +362,9 @@ func _ready() -> void:
 	elif _reopen == "hub" or _reopen == "title":
 		open_title(_reopen == "hub")
 		_reopen = ""
+	elif _reopen == "haul":
+		_reopen = ""
+		start_haul(menus.farm_game.the_farm())
 	elif not _reopen.is_empty():
 		var practice_run := _reopen == "practice"
 		_reopen = ""
@@ -404,6 +431,12 @@ func _ready() -> void:
 				menus.farm_game.barn.skip_ahead()
 		"pause":
 			toggle_pause()
+	if args.has("haul") or args.has("qa-haul"):
+		haul_demo()
+		if args.has("haul-at") and haul_run.active:
+			var chute := clampi(int(args["haul-at"]), 0, haul_run.docks.size() - 1)
+			world.warm_up((haul_run.docks[chute] as Transform3D).origin)
+			haul_run.put_at_dock(chute, 4.0)
 
 	if args.has("smoke-test"):
 		_smoke_test()
@@ -411,6 +444,10 @@ func _ready() -> void:
 		var walk := QaMenus.new()
 		walk.main = self
 		add_child(walk)
+	elif args.has("qa-haul"):
+		var haul_walk := QaHaul.new()
+		haul_walk.main = self
+		add_child(haul_walk)
 	elif _testing:
 		var qa := QaDrive.new()
 		qa.car = car
@@ -477,7 +514,7 @@ func _physics_process(delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if garage.visible or menus.any_open():
 		return
-	if event.is_action_pressed("change_car") and tracker.over():
+	if event.is_action_pressed("change_car") and tracker.over() and not haul_run.active:
 		open_garage(_practice)
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("restart"):
@@ -493,8 +530,11 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 ## Back to the start (Kalona, or a practice run's mile) with a fresh car and everything
-## put back.
+## put back (hauling: the haul from the farm's lane again).
 func restart() -> void:
+	if haul_run.active:
+		start_haul(_haul_farm)
+		return
 	_reset_world()
 	car.driver = _driver
 	_pending_run = {}
@@ -769,6 +809,134 @@ func _end_challenge() -> void:
 	hud.challenge = false
 
 
+## Your farm's Go to the sale, hauling your own (Menus.haul, BACKLOG A8): the farm's pickup
+## and stock trailer at its lane on Highway 22, loaded (Farm.haul_load), in the season's
+## weather, and off to the sale barn (HaulRun); nothing's scored, saved or posted, and no
+## speed traps. On a route without the barn the game reloads on Highway 22 for it first (in
+## tests and pictures, which can't: the trucker takes them).
+func start_haul(farm: Farm) -> void:
+	var load := farm.haul_load(menus.farm_game.market)
+	var head := 0
+	var lb := 0.0
+	var breeds := []
+	for lot: Lot in load:
+		head += lot.head
+		lb += lot.weight * lot.head
+		for a: Bovine in lot.cattle:
+			breeds.append(a.breed)
+	if head == 0 or farm.haul_stress >= 0.0 or (world.landmarks.sale_barn.is_empty() and menus.records_path == ""):
+		menus.close_all()
+		menus.farm_game.barn.open("", farm)
+		return
+	if world.landmarks.sale_barn.is_empty():
+		menus.farm_game.farm_menu.set_subtitle("Hooking up the trailer...")
+		_reload_for(hub_route(Routes.current), "haul")
+		return
+	_haul_farm = farm
+	get_tree().paused = false
+	menus.close_all()
+	_leave_store()
+	garage.visible = false
+	_end_challenge()
+	_practice = false
+	tracker.practice = false
+	hud.practice = false
+	tracker.demo = true  # (nothing's saved or posted)
+	tracker.start_station = -1e9  # (on the clock from the lane, and no finish line: the chutes are)
+	tracker.finish_station = 1e9
+	var c := haul_condition(farm.day)
+	if condition == null or condition.id != c:
+		apply_condition(Condition.preset(c))
+	if not haul_run.active:
+		_cops_were = cops.enabled
+	car.change(CarStats.preset("pickup"))
+	run.car_changed()
+	run.restart()
+	car.repair()
+	cops.reset(_seed)
+	cops.enabled = false
+	traffic.reset()
+	camera.crash_cam = false
+	camera.showroom = false
+	tire_marks.clear()
+	world.warm_up(Vector3(HaulRun.FARM.x, 0.0, HaulRun.FARM.y))
+	haul_run.begin(head, lb / head, breeds)
+	props.refresh()
+	livestock.refresh()
+	corn.warm_up()
+	car.driver = _driver
+	_haul_labels(true)
+	hud.visible = true
+	radio.start()
+
+
+## --haul (and the QA walk): a new farm of its own (not the player's) hauling pen 1's cattle,
+## sorted, to its first Thursday's sale.
+func haul_demo() -> void:
+	menus.farm_game.farm_save = ""
+	menus.farm_game.farm = null
+	var farm := menus.farm_game.the_farm()
+	farm.pens[0].sell = "sorted"
+	farm.haul_own = true
+	start_haul(farm)
+
+
+## The weather on the way to the sale, by the farm's day of the year: snow from December
+## into March, the fall's stubble September into November, summer otherwise.
+static func haul_condition(day: int) -> String:
+	if day >= 335 or day < 75:
+		return "winter"
+	return "harvest" if day >= 245 else "summer"
+
+
+## The haul's over (HaulRun.over): unloaded at a chute, or wrecked; on into the ring with them.
+func _on_haul_over(haul: Haul) -> void:
+	_haul_to_ring(haul)
+
+
+## Off the road and into the sale ring: as the haul (`haul`) left them, or (null) brought in by
+## the trucker after all (the pause menu's Let the trucker take them).
+func _haul_to_ring(haul: Haul) -> void:
+	var farm := _haul_farm
+	_end_haul()
+	if farm:
+		menus.farm_game.hauled(farm, haul)
+
+
+## The pause menu's Back to your farm: the haul called off, the farm's week again.
+func _haul_home() -> void:
+	var farm := _haul_farm
+	_end_haul()
+	open_title(true)  # (the hub's view behind it)
+	menus.close_all()
+	if farm:
+		menus.farm_game.open_farm(Menus._line(menus.farm_game.farm_menu, "sale"))
+
+
+func _end_haul() -> void:
+	get_tree().paused = false
+	menus.close_all()
+	haul_run.finish()
+	_haul_farm = null
+	_haul_labels(false)
+	tracker.start_station = route.start_station
+	tracker.finish_station = route.finish_station
+	run.restart()
+	cops.enabled = _cops_were
+	camera.crash_cam = false
+	car.driver = null
+	hud.visible = false
+
+
+## The pause menu's lines for a haul (`on`), or the driving game's.
+func _haul_labels(on: bool) -> void:
+	var pause := menus.driving.pause
+	pause.set_text("restart", "Start the haul over" if on else "Restart the run")
+	pause.set_text("garage", "Let the trucker take them" if on else "Change car")
+	pause.set_text("title", "Back to your farm" if on else "Quit to the title screen")
+	pause.set_subtitle("Hauling to the sale" if on else "")
+
+
 ## The garage picked another route: build the world again for it. The whole game reloads
 ## (a frame later, so the garage's "Loading..." shows) and the garage opens again.
 func change_route(id: String) -> void:
@@ -853,6 +1021,7 @@ func _drive(_car_id: String, _paint: int, _condition_id: String) -> void:
 
 
 func _on_wrecked(_reason: String) -> void:
+	haul_run.wrecked()
 	camera.crash_cam = true
 	if not _testing:
 		car.driver = null  # hands off the wheel; let it tumble
@@ -868,6 +1037,13 @@ func _tow() -> void:
 		return
 	_lost_time = 0.0
 	run.tow()
+	if haul_run.active:  # (back where the haul was going)
+		tire_marks.clear()
+		world.warm_up(haul_run.tow_spot())
+		haul_run.tow()
+		props.refresh()
+		livestock.refresh()
+		return
 	_spawn(clampf(car.station, 0.0, minf(route.road_end - 15.0, route.length - 10.0)))
 
 

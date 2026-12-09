@@ -228,7 +228,7 @@ seconds. The weekly farm turn is a single screen: alerts, pens, fields, the bank
 | **Fat cattle** | Finish to 1,300–1,500 lb. The Choice vs Select grade depends on days on feed and genetics. Needs the BQA certificate. | When to sell (every extra week costs more and adds less) | The 9 AM fat cattle segment, against the packer buyers |
 | **The market** | A multi-year cattle cycle, **seasonal patterns** for each class (cheap calves in the fall run, dear grass cattle in spring), weekly noise, and supply (a big Thanksgiving run softens prices). Plus events: a drought sells off cows; dear corn pushes feeder prices down. | When to buy, when to sell, what kind | Each week's prices in the ring, and every buyer's limits |
 | **Money** | Cash, an operating loan from the bank with interest, a yearly review with the banker, commission, yardage, checkoff, trucking | Borrow, pay down, spend on facilities | Your budget on sale day: overspend and the banker calls |
-| **Hauling** (later) | Your pickup and gooseneck trailer (about 20 calves or 8 fats a load) or hired trucking. Weight lost on the way, and bruising. | Haul it yourself or hire it | Cattle that arrive gaunt or bruised bring less. And see §4.6. |
+| **Hauling** (built: `BACKLOG.md` A8) | Your pickup and gooseneck stock trailer (14,000 lb a load: about 25 calves or 10 fats) or hired trucking. Weight lost on the way, and bruising. | Haul it yourself or hire it | Cattle that arrive gaunt or bruised bring less. And see §4.6. |
 
 **The weekly market report** comes out in the same layout as the barn's real one: receipts,
 the top steer and heifer, and ranges by class and weight. It also shows the early
@@ -246,8 +246,9 @@ current one.
   works like the driving game's daily challenge.
 
 ### 4.6 Ties to the rest of the collection
-- **Haul your cattle in the driving game:** drive the pickup and stock trailer over the real
-  roads from your farm to the barn. Rough driving costs weight and bruises, and so money.
+- **Haul your cattle in the driving game** (built: `BACKLOG.md` A8): drive the pickup and
+  stock trailer over the real roads from your farm to the barn. Rough driving costs weight
+  and bruises, and so money.
 - The barn and its pens are built at their real spot, so they show up in Kalona in every
   game.
 - Your pastures are real fields in the patchwork. The duster flies over them, and your cows

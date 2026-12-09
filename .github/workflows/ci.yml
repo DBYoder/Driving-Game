@@ -196,6 +196,10 @@ jobs:
         run: |
           timeout 300 ./build/linux/HighwayOne.x86_64 --headless --fixed-fps 60 -- --qa-menus
 
+      - name: QA haul (your farm's cattle to the sale barn in the pickup and stock trailer, a wreck, the pause menu)
+        run: |
+          timeout 300 ./build/linux/HighwayOne.x86_64 --headless --fixed-fps 60 -- --qa-haul --route=highway22_east
+
       - name: Screenshots (software rendering)
         run: |
           sudo apt-get update -q && sudo apt-get install -y -q xvfb libgl1-mesa-dri

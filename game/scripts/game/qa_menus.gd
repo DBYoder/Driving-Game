@@ -255,6 +255,8 @@ func _ready() -> void:
 			_press("menu_right")
 			_expect(farm.floor_share == 0.9, "▼ to your floor, ▶: 90% of what they're worth")
 			_press("menu_down")
+			_expect(sell.selected_id() == "haul" and sell.items[sell.selected].value == "The trucker", "▼ to how they get there: the trucker")
+			_press("menu_down")
 			_press("menu_accept"),
 		func():
 			_expect(main.menus.farm_game.farm_menu.visible and main.menus.farm_game.farm_menu.selected_id() == "sell"

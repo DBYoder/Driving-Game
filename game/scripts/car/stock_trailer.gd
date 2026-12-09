@@ -124,8 +124,9 @@ func _physics_process(delta: float) -> void:
 ## wheels, pitched up to the ball, rolled with the ground.
 func _place(h: Vector3, fwd: Vector3) -> void:
 	var right := fwd.cross(Vector3.UP).normalized()
-	var yl := _ground(_axle - right * WHEEL_X)
-	var yr := _ground(_axle + right * WHEEL_X)
+	var base := Vector3(_axle.x, h.y - HITCH_Y, _axle.z)  # (about the ground's height, where the pickup is)
+	var yl := _ground(base - right * WHEEL_X)
+	var yr := _ground(base + right * WHEEL_X)
 	_axle.y = (yl + yr) / 2.0
 	var rise := clampf((h.y - HITCH_Y - _axle.y) / REACH, -0.5, 0.5)
 	var forward := (fwd * sqrt(1.0 - rise * rise) + Vector3.UP * rise).normalized()
@@ -134,14 +135,15 @@ func _place(h: Vector3, fwd: Vector3) -> void:
 	global_transform = Transform3D(Basis(side, up, -forward).orthonormalized(), _axle)
 
 
-## The ground's height under `p` (world): what the world's surfaces have there, or where it was.
+## The ground's height under `p` (world, near the ground): what the world's surfaces have
+## there, or p's own.
 func _ground(p: Vector3) -> float:
 	if not is_inside_tree():
-		return _axle.y
+		return p.y
 	var q := PhysicsRayQueryParameters3D.create(p + Vector3.UP * 4.0, p + Vector3.DOWN * 6.0, 1 << (Car.WORLD_LAYER - 1))
 	q.exclude = [car.get_rid()]
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
-	return float(hit.position.y) if not hit.is_empty() else _axle.y
+	return float(hit.position.y) if not hit.is_empty() else p.y
 
 
 ## Its own acceleration, smoothed like the pickup's (Car._accel): how the cattle ride.

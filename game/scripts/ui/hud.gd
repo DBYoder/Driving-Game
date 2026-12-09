@@ -40,6 +40,8 @@ var touch := false
 var _results_buttons: HBoxContainer
 var deer: Deer  ## for the run's title (deer honked off the road)
 var ghost: Ghost  ## how far ahead or behind your best run you are
+var haul: HaulRun  ## your farm's haul to the sale: while it's on, its own readout (_show_haul)
+var _cattle: Label  ## (hauling) how the cattle are riding, top right
 var _trip_head: Label  ## the route, the car and the condition (at the start)
 var _trip: Label  ## the mile and the next crossroad (under the head, or up top once it's gone)
 var _view_name := ""
@@ -81,6 +83,9 @@ func setup(r: RouteData, c: Car, game_run: Run, cam: ChaseCamera) -> void:
 	_trip = _label(20, Control.PRESET_TOP_LEFT, Vector2(24, 18))
 	_clock = _label(34, Control.PRESET_TOP_RIGHT, Vector2(-24, 14))
 	_clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_cattle = _label(30, Control.PRESET_TOP_RIGHT, Vector2(-24, 14))
+	_cattle.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_cattle.visible = false
 	_score = _label(40, Control.PRESET_CENTER_TOP, Vector2(0, 10))
 	_score.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_combo = _label(26, Control.PRESET_CENTER_TOP, Vector2(0, 62))
@@ -115,6 +120,13 @@ func setup(r: RouteData, c: Car, game_run: Run, cam: ChaseCamera) -> void:
 
 func _process(delta: float) -> void:
 	if car == null:
+		return
+	var hauling := haul != null and haul.active
+	for c: Control in [_clock, _score, _combo, _chase, _boost, _boost_label]:
+		c.visible = not hauling
+	_cattle.visible = hauling
+	if hauling:
+		_show_haul(delta)
 		return
 	var s := car.station
 	var finish_mile := route.mile_at(route.finish_station)
@@ -199,6 +211,26 @@ func _process(delta: float) -> void:
 		_show("", 40)
 
 
+## The haul's readout (HaulRun.status()): where it's going and how far, the ride so far, how
+## the cattle are riding, and what to do at the chutes; the speed and the pickup's health.
+func _show_haul(delta: float) -> void:
+	var status := haul.status()
+	_trip_head.visible = false
+	_trip.text = "%s\n%s" % [status[0], status[1]]
+	_trip.position.y = _trip_head.position.y
+	_cattle.text = status[3]
+	_cattle.add_theme_color_override("font_color", status[4])
+	_speed.text = "%d mph" % roundi(absf(car.forward_speed()) * MPH)
+	_speed.visible = camera.mode_name() != "In car"
+	_health.value = car.health / car.stats.durability * 100.0
+	_results.visible = false
+	_note_time = maxf(_note_time - delta, 0.0)
+	_note.modulate.a = clampf(_note_time, 0.0, 1.0)
+	_hint.modulate.a = 0.0 if touch else intro_alpha()
+	_hint.visible = _hint.modulate.a > 0.0
+	_show("" if get_tree().paused else String(status[2]), 26)
+
+
 ## How much of what's only wanted at the start shows (the key hints, the route and the
 ## car up top left): all of it at the line
 ## and in the pause menu, fading out a few seconds into the run, none once it's over.
@@ -257,6 +289,8 @@ func banner(text: String, seconds := 2.0) -> void:
 
 
 func _on_scored(label: String, points: int) -> void:
+	if haul != null and haul.active:
+		return  # (nothing's scored on a haul)
 	_popup("+%s  %s" % [_fmt(points), label], Look.INK)
 
 

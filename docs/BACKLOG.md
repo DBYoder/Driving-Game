@@ -264,7 +264,7 @@ Where the work goes: the Kalona work is on the `kalona` branch (pull request #20
   Vorbis, looped where it plays on, mixed in beside the made-up sound it goes with, and its
   source and license noted in a `CREDITS` file.
 
-### A8. The haul: drive your cattle to the barn
+### A8. The haul: drive your cattle to the barn (done)
 - **Why:** the driving game and the farm don't touch yet. This is the first thing that ties
   them together (in `COLLECTION_PLAN.md` under Later).
 - **Do:** on sale day you can drive the pickup and stock trailer from the farm to the barn,
@@ -272,6 +272,31 @@ Where the work goes: the Kalona work is on the `kalona` branch (pull request #20
   cost weight, and weight is money. Hiring the trucker stays the easy way.
 - **Done when:** it can be played from the farm's screen and back, with tests and a QA walk.
   It needs A9.
+- **What's in:**
+  - **Choosing it.** On the farm's To the sale screen, How they get there: the trucker, or
+    your pickup and trailer (one load, 14,000 lb: whole lots in order while they fit; the
+    trucker brings the rest). Go to the sale then says "(hauling them yourself)".
+  - **The rig.** A 1996 Chevrolet K2500 (red, steel wheels, its own gauges) with a
+    two-axle aluminum stock trailer on a ball in the bed, the cattle in sight through the
+    slats. The trailer follows the ball the way a real one does: it cuts inside on corners,
+    swings when you back up, and jackknifes only so far. It sits on the ground, and it
+    knocks into things along its sides and back.
+  - **The drive** (`HaulRun`). From the farm's lane on Highway 22 west of town, east through
+    the 4-way, along E Ave to 9th St, and up 9th St to the barn's yard. The HUD says where
+    to next, how far and which way, how the ride's been, and how the cattle are riding
+    (easy, shifting, thrown around). In the yard you back the trailer up to a chute and
+    hold it there. If you can't, the yard hand backs it in after two and a half minutes.
+    The weather is the farm's season, with no speed traps and no scoring.
+  - **What it costs them** (`Haul`, A8.1). How hard they're thrown about (braking,
+    cornering, bumps) and what the rig hits add up to stress. A gentle ride brings them in
+    fresh: no shrink, and no trucking to pay. A rough one costs weight and, past a point,
+    bruises that lower their quality. A wreck ends it, and the trucker brings them in,
+    shaken. It's all in the farm's news and the ring's notes.
+  - **The pause menu** while hauling: Start the haul over, Let the trucker take them, and
+    Back to your farm. The tow truck puts the rig back at the last place it passed.
+  - **Tests:** `test_haul.gd`, `test_stock_trailer.gd` and `test_haul_run.gd`, and
+    `--qa-haul`, a walk through all of it that CI runs too. `--haul` (with `--haul-at=<n>`
+    for a chute) starts one for pictures.
 
 ### A9. The sale barn built in town (done)
 - **Why:** the haul needs somewhere to go. The town had the lidar's plain boxes where the
@@ -317,6 +342,9 @@ Where the work goes: the Kalona work is on the `kalona` branch (pull request #20
   network settings, or drop public domain / CC0 recordings in the repository: a car engine
   idling and revving, tires on gravel, rain on a roof and on a road, cattle, a steel gate,
   and a crowd's murmur indoors. Then listen to the chant, the engine and the new ones.
+- **Haul a load (A8)** from the farm's To the sale screen and say how it feels: the
+  pickup and trailer's handling, backing up to a chute, the camera, and whether a careful
+  drive is rewarded enough against the trucker.
 - **Decide on a way to try the Kalona games** without building them. For example, a preview
   page beside the web site, with the site itself staying the driving game.
 - **Decide on the farm's pace** (the targets in A3).
@@ -326,6 +354,9 @@ Where the work goes: the Kalona work is on the `kalona` branch (pull request #20
 
 ## Done
 (Newest first.)
+- **A8. The haul.** On sale day, drive your own cattle to the barn in the farm's pickup and
+  stock trailer: from the farm's lane through town to the barn's chutes. A gentle ride
+  saves the trucking and brings them in fresh; a rough one costs weight and quality.
 - **A9. The sale barn built in town.** At 121 9th St, after the owner's photo:
   - the white block sale building with its name across the north side;
   - the pen barn and covered pens, with cattle;
