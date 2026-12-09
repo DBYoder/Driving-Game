@@ -4,11 +4,14 @@ extends RefCounted
 ## bales, sold by the bale, in a smaller ring with the same bidding as the cattle (Auction).
 ## The lots are whatever's been brought in: alfalfa-grass, grass hay, and cornstalks in the
 ## winter; more of them in the fall, after the haying, fewer by spring. Each sells to the
-## hay buyers in the seats and the crowd, and you (HaySaleScreen).
+## hay buyers in the seats and the crowd, and you (HaySaleScreen). Your own hay can go
+## through it too, on the end (Farm.consign_hay()).
 
 const LOTS := [12, 11, 9, 8, 7, 6, 8, 10, 12, 14, 14, 13]  ## about how many lots, by month
 const BUYERS := [118, 207, 64]  ## the hay buyers' numbers (one's the crowd's)
 const RAINED := 0.25  ## a rained-on lot's this much further down its range
+const COMMISSION := 0.06  ## of what your hay brings, the barn's (a guess: hay sales take 5 to 7%)
+const NO_SALE_FEE := 1.0  ## $ a bale the barn charges on your hay that doesn't sell
 
 var date := ""
 var day := 0  ## of the year

@@ -37,3 +37,15 @@ func test_a_sensible_plan_makes_money_its_first_year() -> void:
 	check(bot.broke < 0 and year > start + 15000.0, "choosy, a year: worth $%.0f, from $%.0f" % [year, start])
 	check(year < start + 100000.0, "but not past belief")
 	screen.free()
+
+
+func test_hay_they_wont_feed_is_sold() -> void:
+	var bot_script := load("res://tests/farm_bot.gd")
+	var screen: SaleRingScreen = bot_script.ring((Engine.get_main_loop() as SceneTree).root)
+	var bot = bot_script.new(bot_script.START, 1, "start", screen)
+	bot.play(52)
+	var sales: Array = bot.trace.filter(func(t: String): return t.contains(" HAY "))
+	check(bot.hay_sold >= Farm.HAY_LOT and not sales.is_empty(), "the start plan's pens are empty by summer: it sells its hay (%d bales: %s)" % [
+		bot.hay_sold, sales.back() if not sales.is_empty() else "none"])
+	check(bot.farm.bales() < 2.0 * Farm.HAY_LOT, "and a year on, it's not piling up in the barn (%d bales)" % roundi(bot.farm.bales()))
+	screen.free()

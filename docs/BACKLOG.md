@@ -135,15 +135,15 @@ Where the work goes: the Kalona work is on the `kalona` branch (pull request #20
   - `tests/test_farm_balance.gd` now pins it broadly: choosy on one seed makes more than
     $15,000 its first year.
 - **Left:**
-  - The start plan's worth climbs after its calves are sold, with empty pens. That's its hay:
-    cut each summer, counted at the week's price, but there's no way to sell your own hay
-    (A3b). Some of every plan's worth is that hay.
+  - The start plan's worth climbed after its calves were sold, with empty pens. That was its
+    hay: cut each summer, counted at the week's price, with no way to sell it. You can now
+    (A3b).
   - The daily sale: a bot bidding to the notebook's top fills only about a tenth of its
     order. Check that a sensible player can fill most of an order and still make money.
   - The bot doesn't go to the sale when the banker calls the loan, so "the banker warns
     first" isn't checked yet.
 
-### A3b. Sell your own hay
+### A3b. Sell your own hay (done)
 - **Why:** the hay you cut and don't feed piles up in the barn. It counts in what you're
   worth at the week's price, but the hay sale only lets you buy. The balance runs ended with
   150 to 280 bales nobody could sell.
@@ -151,6 +151,23 @@ Where the work goes: the Kalona work is on the `kalona` branch (pull request #20
   sorted by cutting and quality, a floor, the barn's commission.
 - **Done when:** a test sells a stack through the hay ring, and the farm bot sells what it
   won't feed before the next cutting.
+- **What's in:**
+  - The Hay screen has "Sell at the hay sale": none, what the pens won't eat by the hay
+    ground's next cutting (on their rations as they are), or all of it. And "Your floor",
+    the same floor as the cattle's.
+  - Your hay goes through the hay sale on the end, the newest stacks first (the oldest are
+    fed first), in lots of up to 36 bales (a semi-load), each stack apart. You can't bid on
+    your own. The barn takes 6% (a guess: hay sales take 5 to 7%) and the hauling's $4 a
+    bale; under your floor it comes home, at $1 a bale and the hauling back. What's marked
+    is cleared when the hay sale's over.
+  - The hay screen's lines are tight now, so a barn of many stacks still fits 720 high.
+  - The farm bot sells a load or more of what its pens won't eat, but only with them most
+    of the way full (or, for the start plan, once it's buying no more). Selling on what the
+    pens eat with them half empty sold the winter's hay in the summer and bought it back
+    dearer: it cost the feeders plan money on most seeds.
+  - Tests: `test_hay.gd` consigns, sells and no-sales hay, and sells your hay through the
+    screen; `test_farm_balance.gd` checks the start plan sells its hay. `--qa-menus` marks
+    all the hay to sell and lets it go through the ring.
 
 ### A4. The first weeks, guided (done)
 - **Why:** the first week puts every system in front of a new player at once: rations, hay,
@@ -245,10 +262,12 @@ Where the work goes: the Kalona work is on the `kalona` branch (pull request #20
 
 ## Done
 (Newest first.)
+- **A3b. Sell your own hay.** On the Hay screen: none, what they won't eat by the next
+  cutting, or all of it, at your floor. It goes through the 11 AM hay sale on the end.
 - **A3. The farm's pace (mostly).** The cattle cycle now tops out two years on. A careful
   plan (bidding $100 a head under the notebook's top, even pens, sorted selling, cutting
   the hay) makes money on 8 seeds of 8 and passes $100,000 at about a year. The test pins
-  a year's pace. Left: selling your own hay (A3b), the daily sale's fill.
+  a year's pace. Left: the daily sale's fill.
 - **A4. The first weeks, guided.** A note from Arlen down the road each of the farm's first
   seven weeks, pinned beside the week; ten "How it works" pages off the farm's menu; a
   setting to turn the notes off. Tests walk the weeks and the pages, and check they fit 720p.

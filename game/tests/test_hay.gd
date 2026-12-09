@@ -192,9 +192,105 @@ func test_the_hay_screens() -> void:
 		"into your barn, paid for")
 	while not screen.finished:
 		screen.let_go()
-	check(not farm.hay_to_sale and screen.result.begins_with("That's the hay sale. You bought %d bales" % lot.head), screen.result)
+	check(not farm.hay_to_sale and screen.result.begins_with("That's the hay sale: you bought %d bales" % lot.head), screen.result)
 	screen.close()
-	check(hay.visible and hay.selected_id() == "sale" and hay.items[1].text == "Hay sale's over till next Thursday", "Esc: back to the hay")
+	check(hay.visible and hay.selected_id() == "sale" and hay.items[Menus._line(hay, "sale")].text == "Hay sale's over till next Thursday",
+		"Esc: back to the hay")
 	hay.back()
 	check(menus.farm_menu.visible and menus.farm_menu.selected_id() == "hay", "and the farm")
+	menus.free()
+
+
+func test_selling_your_hay() -> void:
+	var market := CattleMarket.new()
+	var farm := Farm.start("2026-12-10", market, 7)
+	var alfalfa := Hay.of("alfalfa", 100.0, 0.7, 50.0)
+	alfalfa.made = true
+	alfalfa.cutting = 2
+	farm.hay.append(alfalfa)
+	check(farm.hay_for_sale() == 0.0 and farm.consign_hay().is_empty(), "none marked: none to sell")
+	farm.hay_sell = "all"
+	var lots := farm.consign_hay()
+	var total := 0
+	for lot: Lot in lots:
+		total += lot.head
+	check(lots.size() == 4 and lots[0].stack == alfalfa and lots[0].head == Farm.HAY_LOT and lots[2].head == 100 - 2 * Farm.HAY_LOT,
+		"all of it: the newest stack first, in lots of up to %d bales (%s)" % [Farm.HAY_LOT, lots.map(func(l: Lot): return l.head)])
+	check(lots.all(func(l: Lot): return l.from == Farm.BARN and l.kind == CattleMarket.HAY and l.head >= Farm.HAY_LOT_MIN and l.floor == 0.0)
+		and total == int(farm.bales()), "%d bales, all of them, from your barn, with no floor" % total)
+	check(lots[0].describe() == "36 bales of alfalfa-grass, 2nd cutting, good", lots[0].describe())
+	farm.hay_sell = "spare"
+	var till := farm.hay_till_cutting()
+	check(till > 10.0 * farm.hay_a_week() and is_equal_approx(farm.hay_for_sale(), maxf(farm.bales() - till, 0.0)),
+		"what's spare: what the pens won't eat by next spring's cutting (%.0f bales of %.0f)" % [farm.hay_for_sale(), farm.bales()])
+	farm.pens[0].cattle.clear()
+	check(farm.hay_a_week() == 0.0 and is_equal_approx(farm.hay_for_sale(), farm.bales()), "with nothing eating it, all of it")
+	farm.floor_share = 0.9
+	lots = farm.consign_hay()
+	check(is_equal_approx(lots[0].floor, roundf(0.9 * market.hay("alfalfa", farm.day, 0.7))), "a floor: 90%% of what it's worth ($%.0f)" % lots[0].floor)
+	var cash := farm.cash
+	var net := farm.sold_hay(lots[0], 150.0)
+	check(is_equal_approx(net, 150.0 * 36.0 * (1.0 - HaySale.COMMISSION) - Farm.HAY_HAUL * 36.0) and is_equal_approx(farm.cash, cash + net)
+		and is_equal_approx(alfalfa.bales, 64.0), "sold: $%.0f after the commission and the hauling, out of the barn" % net)
+	cash = farm.cash
+	var fee := farm.no_sale_hay(lots[1])
+	check(is_equal_approx(fee, (HaySale.NO_SALE_FEE + 2.0 * Farm.HAY_HAUL) * 36.0) and is_equal_approx(farm.cash, cash - fee)
+		and is_equal_approx(alfalfa.bales, 64.0), "no sale: still yours, at the barn's fee and the hauling both ways")
+	farm.sold_hay(lots[1], 150.0)
+	farm.sold_hay(lots[2], 150.0)
+	check(not farm.hay.has(alfalfa), "a stack sold out's gone from the barn")
+
+
+func test_your_hay_through_the_ring() -> void:
+	var menus := Menus.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(menus)
+	menus.setup("")
+	menus.farm_title.open(Menus._line(menus.farm_title, "farm"))
+	menus.farm_title.accept()
+	var farm := menus.farm
+	menus.open_hay()
+	var hay := menus.hay_menu
+	hay.open(Menus._line(hay, "sell"))
+	hay.change(1)
+	hay.change(1)
+	var row: Dictionary = hay.items[Menus._line(hay, "sell")]
+	check(farm.hay_sell == "all" and row.value == "All of it (%d bales)" % floori(farm.bales()), "▶ ▶: sell all of it: %s" % row.value)
+	hay.open(Menus._line(hay, "sale"))
+	hay.accept()
+	var screen := menus.hay_sale
+	var theirs := screen.sale.lots.filter(func(l: Lot): return l.from != Farm.BARN).size()
+	var mine: Array = screen.sale.lots.slice(theirs)
+	check(not mine.is_empty() and mine.all(func(l: Lot): return l.from == Farm.BARN), "your hay on the end of the sale (%d lots)" % mine.size())
+	var bales := farm.bales()
+	var cash := farm.cash
+	while screen.index < theirs:
+		screen.let_go()
+	check(screen.yours() and screen._lot.text.ends_with("(yours)") and screen._bid.disabled, "yours in the ring: %s" % screen._lot.text)
+	screen.bid()
+	check(screen.auction.high != screen.you, "and you can't bid on it")
+	hay.open(Menus._line(hay, "sell"))
+	hay.change(1)
+	check(farm.hay_sell == "all", "nor change what's in it now")
+	while not screen.finished:
+		screen.let_go()
+	var sold := bales - farm.bales()
+	check(sold > 0.0 and farm.cash > cash and screen.result.contains("sold %d of yours" % roundi(sold)), screen.result)
+	check(farm.hay_sell == "", "and the hay sale's over: nothing marked")
+	menus.free()
+
+
+func test_a_full_barn_still_fits() -> void:
+	var menus := Menus.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(menus)
+	menus.setup("")
+	menus.farm_title.open(Menus._line(menus.farm_title, "farm"))
+	menus.farm_title.accept()
+	for i in Menus.HAY_ROWS + 2:
+		var h := Hay.of("alfalfa", 40.0, 0.5, 60.0)
+		h.cutting = 2
+		h.rained = true
+		menus.farm.hay.append(h)
+	menus.open_hay()
+	var tall := menus.hay_menu._panel.get_combined_minimum_size().y
+	check(menus.hay_menu.fits(), "%d stacks in the barn: the hay screen fits 720 high (%d)" % [menus.farm.hay.size(), tall])
 	menus.free()

@@ -28,6 +28,7 @@ var cut := ""  ## ...and, sorted, which half: "tops" (the heavier), "bottoms"
 var floor := 0.0  ## (yours) no sale under this, $/cwt (or a head); 0: none
 var spread := 0.0  ## (yours) their weights' span, as a share of the average
 var hay: Hay  ## a hay lot's (kind CattleMarket.HAY, `head` its bales): what hay it is
+var stack: Hay  ## (your hay) the stack in your barn it's out of
 var bqa := true  ## fat cattle off a BQA-certified farm (yours: Farm.bqa_ok()); the packers buy no others
 var choice := 0.0  ## (your fat cattle) the share that'd grade Choice...
 var yield_grade := 0.0  ## ...and their yield grade (Grading)

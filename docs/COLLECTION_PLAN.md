@@ -473,8 +473,13 @@ current one.
   - **The notes** say when you're out of hay or running low, and when the hay ground's ready
     or getting past its best. They come first on the farm's screen, which now shows four
     notes.
-  - **Still to come:** selling your own hay at the sale, and a short hay year pushing
-    feeder prices down (with the weather, item 20).
+  - **Selling your own hay** (added later, `docs/BACKLOG.md` A3b): on the Hay screen, mark
+    none, what the pens won't eat by the hay ground's next cutting, or all of it. It goes
+    through the hay sale on the end, newest stacks first, in lots of up to 36 bales, at your
+    floor (the cattle's). The barn takes 6% (a guess) and the hauling's $4 a bale; what
+    doesn't sell comes home at $1 a bale and the hauling back.
+  - **Still to come:** a short hay year pushing feeder prices down (with the weather, item
+    20).
 - **Item 19 is health** (`Health`; **Feed and care** on the farm's screen, which was
   Rations).
   - **The sale bill says how each feeder lot's been looked after:** its shots (no shots,

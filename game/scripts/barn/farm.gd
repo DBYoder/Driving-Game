@@ -41,6 +41,7 @@ const PENS := 4  ## drylot pens (`pens` has these first, then the pastures)
 const PASTURES := [["North pasture", 40.0], ["Creek pasture", 40.0]]  ## [name, acres], rented
 const START_GRASS := 1400.0  ## lb an acre standing on them in December (the fall's regrowth, weathering)
 const PLACES := 6  ## pens and pastures
+const BARN := "Your barn"  ## where your hay's from, at the hay sale (Lot.from)
 const CASH := 50000.0  ## $ of your own to start with (the bank lends on it: Bank)
 const START := [32, 560.0, "steer", "Angus"]  ## the calves you start with, bought the Thursday before
 const ALERT_GAIN := 1.0  ## lb a day: under this, a pen's barely gaining
@@ -53,6 +54,13 @@ const TRUCKING := 5.0  ## $ a head each way, hired: the few miles between your f
 const START_HAY := [30, "grass", 0.55, 60.0]  ## the hay in the barn to start: [bales, kind, quality, $ a bale]
 const DELIVERY := 15.0  ## $ a bale over the week's price, hay bought in and delivered
 const HAY_LOW := 3.0  ## weeks of hay left: under this, it's news
+const HAY_SELL := ["", "spare", "all"]  ## what of your hay goes to Thursday's hay sale: none, what's spare, all of it
+const HAY_SELL_NAMES := {"": "None", "spare": "What they won't eat by the next cutting", "all": "All of it"}
+const HAY_LOT := 36  ## bales: your hay goes to the sale in lots of up to this (a semi-load)...
+const HAY_LOT_MIN := 4  ## ...and no fewer (what's left under it stays home)
+const HAY_HAUL := 4.0  ## $ a bale, your hay hauled to town (and home again, if it doesn't sell)
+const FIRST_CUTTING := 150  ## (day of the year) about when the hay ground's first cutting's ready, late May
+const CUTTINGS_APART := 42  ## days: about how long the hay ground takes to come back for another cutting
 const BEDDING := 0.2  ## $ a head a day: extra straw in the pens, in a cold or muddy week...
 const BED_COLD := 20.0  ## ...colder than this (°F, the week's average)...
 const BED_WARMTH := 10.0  ## ...where it's as good as this many °F warmer to them...
@@ -73,6 +81,7 @@ var hay: Array[Hay] = []  ## the stacks in your barn, fed in order
 var hay_field := HayField.new()
 var rain_chance := 0.2  ## this week's forecast: the chance rain catches hay that's down
 var hay_to_sale := true  ## this Thursday's hay sale's still to go to
+var hay_sell := ""  ## (HAY_SELL) what of your hay goes to this Thursday's hay sale
 var last_bought_in := 0.0  ## bales of hay bought in, the week just fed
 var process := true  ## vaccinate and deworm what you buy, as it comes home (Health.PROCESS a head)
 var died := 0  ## head you've lost
@@ -319,11 +328,88 @@ func buy_hay(lot: Lot, price: float) -> void:
 	hay.append(h)
 
 
-## The 11 AM hay sale on `when`, in your farm's part of the world.
-func hay_sale_on(when: String) -> HaySale:
+## The 11 AM hay sale on `when`, in your farm's part of the world; `yours`: with the hay you're
+## selling on the end of it (consign_hay()).
+func hay_sale_on(when: String, yours := false) -> HaySale:
 	var sale := HaySale.make(when, Challenge._fnv("farm hay %d %s" % [seed_value, when]))
 	sale.level = market.hay_level
+	if yours:
+		for lot: Lot in consign_hay():
+			lot.number = sale.lots.size() + 1
+			sale.lots.append(lot)
 	return sale
+
+
+## Bales the pens go through, on their rations as they are now, till the hay ground's cut
+## again: its next cutting in the summer, next spring's first the rest of the year.
+func hay_till_cutting() -> float:
+	var days := CUTTINGS_APART if Pasture.growing(day) and day >= FIRST_CUTTING else posmod(FIRST_CUTTING - int(day), 365)
+	return hay_a_week() * days / 7.0
+
+
+## Bales of your hay marked for this Thursday's hay sale (hay_sell).
+func hay_for_sale() -> float:
+	match hay_sell:
+		"all":
+			return bales()
+		"spare":
+			return maxf(bales() - hay_till_cutting(), 0.0)
+	return 0.0
+
+
+## The lots your hay marked to sell makes (hay_for_sale()): the newest stacks first (the
+## oldest are fed first), in lots of up to HAY_LOT bales, each at your floor if you've set one.
+func consign_hay() -> Array[Lot]:
+	var left := floorf(hay_for_sale())
+	var lots: Array[Lot] = []
+	for i in range(hay.size() - 1, -1, -1):
+		var h := hay[i]
+		var n := minf(floorf(h.bales), left)
+		while n >= HAY_LOT_MIN:
+			var lot := Lot.new()
+			lot.kind = CattleMarket.HAY
+			lot.head = int(minf(n, HAY_LOT))
+			lot.weight = 1150.0
+			lot.quality = h.quality
+			lot.hay = Hay.of(h.kind, lot.head, h.quality, h.cost)
+			lot.hay.cutting = h.cutting
+			lot.hay.rained = h.rained
+			lot.hay.made = h.made
+			lot.stack = h
+			lot.from = BARN
+			if floor_share > 0.0:
+				lot.floor = snappedf(floor_share * market.hay(h.kind, day, h.quality), 1.0)
+			lots.append(lot)
+			n -= lot.head
+			left -= lot.head
+		if left < HAY_LOT_MIN:
+			break
+	return lots
+
+
+## Your hay `lot` sold at `price` a bale: out of the barn, and what it brought, less the barn's
+## commission and the hauling to town, in the bank. Returns that.
+func sold_hay(lot: Lot, price: float) -> float:
+	var gross := price * lot.head
+	var net := gross * (1.0 - HaySale.COMMISSION) - HAY_HAUL * lot.head
+	bank.pay("commission", gross * HaySale.COMMISSION)
+	bank.pay("trucking", HAY_HAUL * lot.head)
+	if lot.stack:
+		lot.stack.bales -= lot.head
+		if lot.stack.bales < 0.001:
+			hay.erase(lot.stack)
+	cash += net
+	return net
+
+
+## Your hay `lot` didn't sell: home again, at the barn's fee and the hauling there and back
+## (returned).
+func no_sale_hay(lot: Lot) -> float:
+	var fee := (HaySale.NO_SALE_FEE + 2.0 * HAY_HAUL) * lot.head
+	bank.pay("no-sale", HaySale.NO_SALE_FEE * lot.head)
+	bank.pay("trucking", 2.0 * HAY_HAUL * lot.head)
+	cash -= fee
+	return fee
 
 
 ## The date `days` on from `when`.

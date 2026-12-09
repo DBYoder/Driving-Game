@@ -2,7 +2,8 @@ class_name HaySaleScreen
 extends CanvasLayer
 ## The 11 AM hay sale (docs/COLLECTION_PLAN.md §4.3, item 18), for your farm: the lots come
 ## through one by one, the auctioneer sells each by the bale (Auction, the same as the cattle),
-## and you bid on what your barn needs. What you buy goes in it (Farm.buy_hay()). It's a
+## and you bid on what your barn needs. What you buy goes in it (Farm.buy_hay()). The hay
+## you've marked to sell comes through on the end (Farm.consign_hay()), at your floor. It's a
 ## smaller ring than the cattle's: just the panel, over the barn.
 
 signal closed
@@ -19,6 +20,8 @@ var finished := false
 var result := ""  ## how the last lot went (or the day)
 var bales_bought := 0
 var spent := 0.0
+var bales_sold := 0
+var took := 0.0  ## $ your hay brought, after the barn's commission and the hauling
 var _settled := true
 var _wait := 0.0
 var _when: Label
@@ -80,12 +83,14 @@ func setup() -> void:
 func open(farm_: Farm) -> void:
 	if sale == null or farm_ != farm or sale.date != farm_.date:
 		farm = farm_
-		sale = farm.hay_sale_on(farm.date)
+		sale = farm.hay_sale_on(farm.date, true)
 		index = -1
 		finished = false
 		result = ""
 		bales_bought = 0
 		spent = 0.0
+		bales_sold = 0
+		took = 0.0
 		next_lot()
 	visible = true
 	_refresh()
@@ -105,8 +110,10 @@ func next_lot() -> void:
 		_finish()
 		return
 	var bidders := sale.bidders(index)
-	bidders.append(you)
+	if not yours():
+		bidders.append(you)
 	auction = Auction.new(sale.lots[index], bidders, sale.worth(index), sale.auction_seed(index))
+	auction.floor = sale.lots[index].floor
 	_settled = false
 	_wait = 0.0
 
@@ -116,8 +123,13 @@ func can_afford() -> bool:
 	return farm.spendable() >= auction.ask * auction.lot.head
 
 
+## The lot in the ring's your own hay.
+func yours() -> bool:
+	return index >= 0 and index < sale.lots.size() and sale.lots[index].from == Farm.BARN
+
+
 func bid() -> void:
-	if finished or auction == null or auction.over():
+	if finished or auction == null or auction.over() or yours():
 		return
 	if can_afford():
 		auction.take(you)
@@ -175,6 +187,18 @@ func _settle() -> void:
 		return
 	_settled = true
 	var lot := auction.lot
+	if yours():
+		if auction.state == Auction.State.SOLD:
+			var net := farm.sold_hay(lot, auction.bid)
+			bales_sold += lot.head
+			took += net
+			result = "Your %d bales sold to buyer %d at %s: %s after the commission and the hauling." % [lot.head, auction.high.number,
+				_price(auction.bid), SaleRingScreen._money(net)]
+		else:
+			var fee := farm.no_sale_hay(lot)
+			result = ("No sale at %s: under your floor of %s. Hauled home again, %s." % [_price(auction.bid), _price(lot.floor),
+				SaleRingScreen._money(fee)]) if auction.bid > 0.0 else "No sale: nobody'd start them. Hauled home again, %s." % SaleRingScreen._money(fee)
+		return
 	if auction.state == Auction.State.SOLD and auction.high == you:
 		farm.buy_hay(lot, auction.bid)
 		bales_bought += lot.head
@@ -189,8 +213,13 @@ func _settle() -> void:
 func _finish() -> void:
 	finished = true
 	farm.hay_to_sale = false
-	result = "That's the hay sale. You bought %d bales for %s." % [bales_bought, SaleRingScreen._money(spent)] if bales_bought > 0 \
-		else "That's the hay sale. You didn't buy any."
+	farm.hay_sell = ""  # (marked for this Thursday's: what didn't sell's home again)
+	var parts: Array[String] = []
+	if bales_bought > 0:
+		parts.append("you bought %d bales for %s" % [bales_bought, SaleRingScreen._money(spent)])
+	if bales_sold > 0:
+		parts.append("sold %d of yours for %s" % [bales_sold, SaleRingScreen._money(took)])
+	result = ("That's the hay sale: %s." % " and ".join(parts)) if not parts.is_empty() else "That's the hay sale. You didn't buy any."
 
 
 func _refresh() -> void:
@@ -201,7 +230,7 @@ func _refresh() -> void:
 	_result.text = result
 	_yours.text = "In your barn: %d bales, %s at what you're feeding.  %s to spend, with your line." % [Hay.count(farm.bales()),
 		Pasture.weeks_text(farm.hay_weeks()).replace("it grows more than they eat", "none being fed"), SaleRingScreen._money(farm.spendable())]
-	_bid.disabled = finished or auction.over() or auction.high == you or not can_afford()
+	_bid.disabled = finished or auction.over() or auction.high == you or not can_afford() or yours()
 	if finished:
 		_lot.text = "The hay's all sold."
 		_worth.text = ""
@@ -209,11 +238,14 @@ func _refresh() -> void:
 		_who.text = "Enter: back to your hay"
 		return
 	var lot := auction.lot
-	_lot.text = "%d. %s" % [lot.number, lot.describe()]
+	_lot.text = "%d. %s%s" % [lot.number, lot.describe(), "  (yours)" if yours() else ""]
 	_worth.text = "Worth about %s this week. It feeds %d%% as well as average grass hay, which is %s bought in and delivered." % [
 		_price(sale.worth(index)), roundi(lot.hay.feed_value() * 100.0), _price(farm.hay_in_price())]
 	_chant.text = call_text(auction)
-	if auction.high == you and not auction.over():
+	if yours() and not auction.over():
+		_who.text = "Yours, out of your barn%s.%s" % [": your floor's %s" % _price(lot.floor) if lot.floor > 0.0 else "",
+			("  Buyer %d has it." % auction.high.number) if auction.high else ""]
+	elif auction.high == you and not auction.over():
 		_who.text = "You've got it at %s: %s for the %d bales." % [_price(auction.bid), SaleRingScreen._money(auction.bid * lot.head), lot.head]
 	elif auction.high and not auction.over():
 		_who.text = "Buyer %d has it." % auction.high.number

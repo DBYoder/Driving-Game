@@ -248,11 +248,15 @@ func setup(path: String) -> void:
 
 	hay_menu = _menu("HAY", "", "left", 34, 6)
 	hay_menu.set_row_size(22)
+	hay_menu.set_tight()
 	hay_menu.add_button("cut", "Cut the hay ground")
+	hay_menu.add_option("sell", "Sell at the hay sale", "")
+	hay_menu.add_option("floor", "Your floor", "")
 	hay_menu.add_button("sale", "Go to the hay sale (11 AM)")
 	hay_menu.add_button("done", "Done")
-	hay_menu.set_footer("▲ ▼ choose     Enter / A: OK     Esc / B: back")
+	hay_menu.set_footer("▲ ▼ choose     ◀ ▶ change     Enter / A: OK     Esc / B: back")
 	hay_menu.chosen.connect(_on_hay)
+	hay_menu.adjusted.connect(_on_hay_sell)
 	hay_menu.closed.connect(func(): _back_to_farm(hay_menu, "hay"))
 
 	hay_sale = HaySaleScreen.new()
@@ -631,8 +635,23 @@ func _on_hay(id: String) -> void:
 			_back_to_farm(hay_menu, "hay")
 
 
+## What of your hay goes to this Thursday's hay sale, and your floor (the cattle's too).
+func _on_hay_sell(id: String, step: int) -> void:
+	if hay_sale.sale and hay_sale.farm == farm and hay_sale.sale.date == farm.date and not hay_sale.finished:
+		hay_menu.set_subtitle("The hay sale's under way: too late to change what's in it.")
+		return
+	if id == "floor":
+		farm.floor_share = Farm.FLOORS[posmod(Farm.FLOORS.find(farm.floor_share) + step, Farm.FLOORS.size())]
+	else:
+		farm.hay_sell = Farm.HAY_SELL[posmod(Farm.HAY_SELL.find(farm.hay_sell) + step, Farm.HAY_SELL.size())]
+	_refresh_hay()
+
+
 func _refresh_hay() -> void:
 	hay_menu.set_subtitle("%s  ·  This week's forecast: %s" % [Challenge.describe_date(farm.date), HayField.describe_forecast(farm.rain_chance)])
+	var selling := Hay.count(floorf(farm.hay_for_sale()))
+	hay_menu.set_value("sell", Farm.HAY_SELL_NAMES[farm.hay_sell] + (" (%d bales)" % selling if farm.hay_sell != "" else ""))
+	hay_menu.set_value("floor", Farm.floor_name(farm.floor_share))
 	hay_menu.set_text("cut", "Cut the hay ground: about %d bales" % farm.hay_field.bales_now() if farm.hay_field.can_cut(farm.day)
 		else "Nothing to cut yet")
 	hay_menu.set_text("sale", "Go to the hay sale (11 AM)" if farm.hay_to_sale else _no_hay_sale())
@@ -1115,7 +1134,9 @@ static func hay_card(farm_: Farm) -> Control:
 		box.add_child(label)
 	var notes := CarSelect._label(("Cut it young and it's good hay, but less of it; past its bloom (%s lb an acre) it's coarser. Rain on " \
 		+ "hay that's down takes the best of it. Mowing and raking's $%d an acre, baling $%d a bale. Out of hay, the pens get it bought in, " \
-		+ "delivered.") % [Hud._fmt(int(HayField.PRIME)), roundi(HayField.MOW), roundi(HayField.BALING)], 15, Look.SOFT)
+		+ "delivered. What you sell goes through the hay sale on the end, at your floor: the barn takes %d%%, the hauling's $%d a bale.") % [
+		Hud._fmt(int(HayField.PRIME)), roundi(HayField.MOW), roundi(HayField.BALING), roundi(HaySale.COMMISSION * 100.0), roundi(Farm.HAY_HAUL)],
+		15, Look.SOFT)
 	notes.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	notes.custom_minimum_size.x = 760
 	box.add_child(notes)

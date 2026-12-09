@@ -168,6 +168,9 @@ func _ready() -> void:
 			_expect(hay.visible and hay.items[0].text == "Nothing to cut yet" and _texts(hay).has("In your barn"),
 				"the hay: what's in the barn, and nothing to cut in December")
 			_press("menu_down")
+			_press("menu_right", 2)
+			_expect(main.menus.farm.hay_sell == "all", "▼ to Sell at the hay sale, ▶ ▶: %s" % hay.items[1].value)
+			_press("menu_down", 2)
 			_press("menu_accept"),
 		func():
 			var screen: HaySaleScreen = main.menus.hay_sale
@@ -180,6 +183,17 @@ func _ready() -> void:
 			var screen: HaySaleScreen = main.menus.hay_sale
 			var yours := screen.result.begins_with("Yours: ")
 			_expect(screen.index == 1 and (yours == (main.menus.farm.cash < _cash)), "→: lot 1 let go: %s" % screen.result)
+			_cash = main.menus.farm.cash
+			_press("menu_right", screen.sale.lots.filter(func(l: Lot): return l.from != Farm.BARN).size() - 1),
+		func():
+			var screen: HaySaleScreen = main.menus.hay_sale
+			_expect(screen.yours() and screen._bid.disabled, "→ to your hay, on the end of the sale: %s" % screen._lot.text)
+			_press("menu_right", screen.sale.lots.size() - screen.index),
+		func():
+			var screen: HaySaleScreen = main.menus.hay_sale
+			var farm: Farm = main.menus.farm
+			_expect(screen.finished and farm.hay_sell == "" and screen.result.contains(" of yours for ") == (farm.cash > _cash),
+				"→: %s" % screen.result)
 			_press("menu_back"),
 		func():
 			var hay: Menu = main.menus.hay_menu

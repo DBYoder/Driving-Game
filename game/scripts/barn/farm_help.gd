@@ -93,8 +93,10 @@ static func page(id: String) -> String:
 			return ("Your hay ground (%d acres) grows from April. Cut it when there's enough: it's at its best at early bloom, "
 				+ "and coarser past that. Rain on hay that's down takes the best of it, so look at the week's forecast on the Hay "
 				+ "screen. The mowing's hired (%s an acre) and the baling (%s a bale). Short of hay, it's bought in, at %s a "
-				+ "bale over the sale's price, delivered; or buy it at the 11 o'clock hay sale.") % [int(HayField.new().acres),
-				m.call(HayField.MOW), m.call(HayField.BALING), m.call(Farm.DELIVERY)]
+				+ "bale over the sale's price, delivered; or buy it at the 11 o'clock hay sale. Hay you won't feed can go through "
+				+ "that sale too, at your floor: the barn takes %s and the hauling's %s a bale.") % [int(HayField.new().acres),
+				m.call(HayField.MOW), m.call(HayField.BALING), m.call(Farm.DELIVERY), "%d%%" % roundi(HaySale.COMMISSION * 100.0),
+				m.call(Farm.HAY_HAUL)]
 		"grass":
 			return ("Your two pastures grow from April to October, most in May. Cattle on grass gain slower than in the pens, "
 				+ "but for next to nothing: just their keep, $%.2f a head a day. A pasture carries about a head an acre; with too "

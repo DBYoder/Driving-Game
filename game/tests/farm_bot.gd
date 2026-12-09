@@ -16,7 +16,8 @@ extends RefCounted
 ## and sell about when and at about the weight it does (JOIN_SLACK, JOIN_WEIGHT), of the same
 ## sex, to fill it as a feeder would: mixed off more farms, they sell for a little less, but
 ## a pen's keep doesn't care how full it is. A pen whose weights have spread is sold sorted,
-## the tops apart from the bottoms. The bot cuts the hay ground too (_cut_hay()).
+## the tops apart from the bottoms. The bot cuts the hay ground too (_cut_hay()), and sells
+## a load of hay at the hay sale when it's got that much it won't feed (_sell_hay()).
 
 const PLANS := ["idle", "start", "feeders", "choosy"]
 const CHOOSY := 100.0  ## $ a head more than the notebook's top leaves, for "choosy"
@@ -25,6 +26,7 @@ const FLOOR := 0.9  ## the floor on what you sell (a share of what they're worth
 const SELL_EARLY := 7  ## days: a plan due to sell within this goes to this Thursday's sale
 const JOIN_DAYS := 14  ## a pen takes more lots for this long after it's filled...
 const JOIN_SLACK := 21  ## ...if their plan's to sell within this many days of its...
+const HAY_FULL := 0.75  ## of the pens' room: full enough to judge the hay they'll eat by (_sell_hay())
 const JOIN_WEIGHT := 0.06  ## ...at a weight within this share of its (an uneven lot's docked)
 
 var farm: Farm
@@ -35,6 +37,8 @@ var on_feed := {}  ## Pen -> days fed since it was filled
 var worth: Array[float] = []  ## the farm's worth after each week (and [0]: the start)
 var bought := 0  ## head bought
 var sold := 0  ## head sold
+var hay_sold := 0  ## bales of hay sold
+var hay_screen: HaySaleScreen  ## (made when it's first wanted)
 var broke := -1  ## the week the bank took it all (-1: never)
 var traded := Vector2.ZERO  ## what selling (x) and buying (y) did to the farm's worth, at the sale
 var trace: Array[String] = []  ## what happened, lot by lot (for looking into it)
@@ -82,7 +86,7 @@ static func report(parent: Node, years: int, seeds: Array, plans: Array) -> void
 			for w: int in marks:
 				line += " %6.1f" % (bot.worth[w] / 1000.0)
 			var first: int = bot.first_worth(Farm.GOALS[0])
-			line += "   bought %4d, sold %4d%s%s" % [bot.bought, bot.sold,
+			line += "   bought %4d, sold %4d, hay %4d%s%s" % [bot.bought, bot.sold, bot.hay_sold,
 				", $100k at week %d" % first if first >= 0 else "", ", BROKE at week %d" % bot.broke if bot.broke >= 0 else ""]
 			print(line)
 		var median := "  %-8s median     " % plan
@@ -131,6 +135,8 @@ func play(weeks: int) -> void:
 			_sale()
 		else:
 			farm.sale_over()
+		if plan_name != "idle":
+			_sell_hay()
 		farm.hay_to_sale = false
 		if plan_name != "idle":
 			_cut_hay()
@@ -153,6 +159,37 @@ func _uneven(pen: Pen) -> bool:
 		low = minf(low, a.weight)
 		high = maxf(high, a.weight)
 	return (high - low) / pen.weight() > Lot.EVEN
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and hay_screen:
+		hay_screen.free()
+
+
+## Takes a load of hay or more to the hay sale, if there's that much the pens won't eat by the
+## hay ground's next cutting, at the same floor as the cattle. Only with the pens most of the
+## way full: what they eat then is what they'll eat (with them empty, or the cattle out on
+## grass, it'd sell the winter's hay in the summer and buy it back dearer). The start plan,
+## which buys no more cattle, sells what its pens won't eat. Bids on none.
+func _sell_hay() -> void:
+	var penned := 0
+	for pen: Pen in farm.drylots():
+		penned += pen.head()
+	farm.hay_sell = "spare"
+	var judged := plan_name == "start" or penned >= HAY_FULL * Farm.PENS * Pen.ROOM
+	if not farm.hay_to_sale or not judged or farm.hay_for_sale() < Farm.HAY_LOT:
+		farm.hay_sell = ""
+		return
+	if hay_screen == null:
+		hay_screen = HaySaleScreen.new()
+		hay_screen.setup()
+	var bales := farm.bales()
+	hay_screen.open(farm)
+	while not hay_screen.finished:
+		hay_screen.let_go()
+	hay_screen.visible = false
+	hay_sold += roundi(bales - farm.bales())
+	trace.append("%s HAY %s" % [farm.date, hay_screen.result])
 
 
 ## Cuts the hay ground at its best (early bloom), on a week rain's not likely to catch it down,
