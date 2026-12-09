@@ -83,6 +83,12 @@ func panel_share() -> float:
 	return clampf((_panel.position.x + _panel.size.x) / _panel.get_viewport_rect().size.x, 0.0, 0.9)
 
 
+## The panel's no taller than the screen at its shortest: 720 high (the project's size; a wider
+## window's laid out 720 high, a taller one taller), less a margin.
+func fits() -> bool:
+	return _panel.get_combined_minimum_size().y <= float(ProjectSettings.get_setting("display/window/size/viewport_height", 720)) - 16.0
+
+
 ## How much the panel hides what's behind it (0 to 1; 0.98 unless set).
 func set_backdrop(alpha: float) -> void:
 	_style.bg_color.a = alpha
@@ -131,6 +137,7 @@ func set_subtitle(text: String) -> void:
 ## Extra content (a table) between the title and the lines.
 func set_body(control: Control) -> void:
 	if _body:
+		_column.remove_child(_body)  # (now: freed at the frame's end, it'd be laid out with the new one till then)
 		_body.queue_free()
 	_body = control
 	_column.add_child(control)

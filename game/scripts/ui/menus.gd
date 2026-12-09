@@ -20,10 +20,12 @@ signal quit
 const VERSION := "v0.9.15"
 const SELL_ROWS := 5  ## lots the sell screen lists (the most that fit)
 const HAY_ROWS := 5  ## stacks the hay screen lists
+const FARM_NEWS := 4  ## lines of the week's news on the farm's screen, at the most
+const NOTE_WIDTH := 380  ## the neighbor's note, pinned beside the farm's week (its text)
 const FARM_SUBTITLE := "Cattle of your own, and Thursdays at the Kalona Sales Barn"
 const SETTINGS := [["preset", "Graphics"], ["render_scale", "Resolution"], ["scenery", "Scenery"],
 	["shadows", "Shadows"], ["fullscreen", "Display"], ["master_volume", "Volume"], ["effects_volume", "Car and effects"],
-	["radio_volume", "Radio"], ["rumble", "Controller rumble"], ["shake", "Camera shake"], ["ghost", "Ghost car"], ["touch_controls", "Touch controls"]]
+	["radio_volume", "Radio"], ["rumble", "Controller rumble"], ["shake", "Camera shake"], ["ghost", "Ghost car"], ["touch_controls", "Touch controls"], ["farm_notes", "Notes on the farm"]]
 
 var hub: Menu  ## where the game starts: pick a game (in the Casey's: main's CaseysInside); each has its own start screen
 var title: Menu  ## the driving game's
@@ -42,6 +44,8 @@ var hay_menu: Menu  ## the hay in your barn, the hay ground, and off to the hay 
 var hay_sale: HaySaleScreen  ## Thursday's 11 AM hay sale
 var sell_menu: Menu  ## what your pens and pastures send to the sale, and your floor
 var report_menu: Menu  ## the weekly market report
+var help_menu: Menu  ## how the farm works, a page a thing (FarmHelp)
+var farm_note: PanelContainer  ## the neighbor's note, pinned beside the farm's week (its first weeks)
 var bank_menu: Menu  ## your money, the loan and the year's fees
 var bqa_menu: Menu  ## the BQA quiz (item 24: Bqa)
 var _quiz: Bqa
@@ -190,7 +194,7 @@ func setup(path: String) -> void:
 	farm_menu.set_row_size(20)
 	farm_menu.set_tight()
 	for b: Array in [["rations", "Feed and care"], ["move", "Move cattle"], ["hay", "Hay"], ["sell", "Cattle to sell"],
-			["bank", "The bank"], ["sale", "Go to the sale"], ["week", "Feed to next Thursday"], ["back", "Back"]]:
+			["bank", "The bank"], ["sale", "Go to the sale"], ["week", "Feed to next Thursday"], ["help", "How it works"], ["back", "Back"]]:
 		farm_menu.add_button(b[0], b[1])
 	farm_menu.set_footer("▲ ▼ choose     Enter / A: OK     Esc / B: back")
 	farm_menu.chosen.connect(_on_farm)
@@ -263,6 +267,19 @@ func setup(path: String) -> void:
 	report_menu.chosen.connect(func(_id): _close_report())
 	report_menu.closed.connect(_close_report)
 
+	help_menu = _menu("HOW IT WORKS", "", "left", 34, 6)
+	help_menu.set_row_size(20)
+	help_menu.set_tight()
+	for p: Array in FarmHelp.PAGES:
+		help_menu.add_button(p[0], p[1])
+	help_menu.add_button("back", "Back")
+	help_menu.set_footer("▲ ▼ a page     Esc / B: back")
+	help_menu.moved.connect(_show_help)
+	help_menu.chosen.connect(func(id: String):
+		if id == "back":
+			_back_to_farm(help_menu, "help"))
+	help_menu.closed.connect(func(): _back_to_farm(help_menu, "help"))
+
 	bank_menu = _menu("THE BANK", "", "left", 34, 6)
 	bank_menu.set_row_size(22)
 	bank_menu.add_button("done", "Done")
@@ -282,7 +299,7 @@ func setup(path: String) -> void:
 	sell_menu.closed.connect(_close_sell)
 
 	for layer: CanvasLayer in [farm_title, farm_menu, rations_menu, bqa_menu, move_menu, hay_menu, hay_sale, sell_menu, bank_menu,
-			report_menu, barn_daily, lunch_menu, settings, records, barn]:
+			help_menu, report_menu, barn_daily, lunch_menu, settings, records, barn]:
 		layer.visibility_changed.connect(_sync_yard)
 
 
@@ -391,7 +408,7 @@ func _yard_line() -> String:
 	if farm_menu.visible:
 		return farm_menu.selected_id()
 	for screen: Array in [[rations_menu, "rations"], [bqa_menu, "rations"], [move_menu, "move"], [hay_menu, "hay"], [hay_sale, "hay"],
-			[sell_menu, "sell"], [bank_menu, "bank"], [report_menu, "report"], [barn_daily, "daily"], [lunch_menu, "sale"]]:
+			[sell_menu, "sell"], [bank_menu, "bank"], [help_menu, "help"], [report_menu, "report"], [barn_daily, "daily"], [lunch_menu, "sale"]]:
 		if (screen[0] as CanvasLayer).visible:
 			return screen[1]
 	return ""
@@ -402,7 +419,7 @@ func _process(_delta: float) -> void:
 		return
 	farm_view.yard.dress(_yard_farm())  # (a week fed on, cattle moved: it's kept up)
 	var share := 0.0
-	for m: Menu in [farm_title, farm_menu, rations_menu, bqa_menu, move_menu, hay_menu, sell_menu, bank_menu]:
+	for m: Menu in [farm_title, farm_menu, rations_menu, bqa_menu, move_menu, hay_menu, sell_menu, bank_menu, help_menu]:
 		share = maxf(share, m.panel_share())
 	farm_view.yard.panel = share
 
@@ -508,6 +525,9 @@ func _on_farm(id: String) -> void:
 			farm_menu.close()
 			_refresh_sell()
 			sell_menu.open()
+		"help":
+			farm_menu.close()
+			open_help()
 		"bank":
 			farm_menu.close()
 			bank_menu.set_subtitle("%s  ·  Your banker: %s  ·  The yearly review: %s" % [Challenge.describe_date(farm.date), Bank.BANKER,
@@ -533,6 +553,7 @@ func _on_farm(id: String) -> void:
 
 func _refresh_farm() -> void:
 	FarmSave.save(farm, _farm_path())
+	_pin_note()
 	farm_menu.set_subtitle("%s  ·  %s  ·  %d head, room for %d in the pens" % [Challenge.describe_date(farm.date),
 		farm.money_text(), farm.head(), farm.room()])
 	var selling := farm.selling()
@@ -542,7 +563,44 @@ func _refresh_farm() -> void:
 	var special := SaleDay.special_on(farm.date)
 	farm_menu.set_text("sale", ("Go to the sale" + (": the %s" % SaleDay.SPECIALS[special].name if special != "" else "")) if farm.to_sale
 		else "Sale's over till next Thursday")
-	farm_menu.set_body(farm_card(farm, market))
+	# The week's news, as much as fits on the screen (a full farm's pens take room).
+	for news in range(FARM_NEWS, -1, -1):
+		farm_menu.set_body(farm_card(farm, market, news))
+		if news == 0 or farm_menu.fits():
+			break
+
+
+## The neighbor's note this week (its first weeks, notes on): pinned top right beside the
+## farm's week, over the yard's sky, off the week's panel (that's full enough on a full farm).
+func _pin_note() -> void:
+	if farm_note:
+		farm_menu.remove_child(farm_note)
+		farm_note.queue_free()
+		farm_note = null
+	var n := FarmHelp.note(farm.weeks) if Settings.farm_notes else []
+	if n.is_empty():
+		return
+	farm_note = note_slip(n[1])
+	farm_menu.add_child(farm_note)
+	farm_note.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 24)
+	farm_note.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+
+
+## How the farm works, on the page the neighbor's note this week is about (or the first).
+func open_help() -> void:
+	var note := FarmHelp.note(farm.weeks) if farm and Settings.farm_notes else []
+	var at := _line(help_menu, note[0]) if not note.is_empty() else 0
+	help_menu.open(at)  # (its page: moved)
+
+
+func _show_help(id: String) -> void:
+	if id == "back":
+		return
+	help_menu.set_subtitle(FarmHelp.title(id))
+	var label := CarSelect._label(FarmHelp.page(id), 17, Look.INK)
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.custom_minimum_size.x = 640
+	help_menu.set_body(label)
 
 
 ## The hay in your barn and the hay ground.
@@ -862,7 +920,7 @@ static func sell_card(farm_: Farm, market_: CattleMarket) -> Control:
 
 ## The pens and pastures (what's in them, how they're doing, what they're worth), the grass,
 ## and the week's news.
-static func farm_card(farm_: Farm, market_: CattleMarket) -> Control:
+static func farm_card(farm_: Farm, market_: CattleMarket, news := FARM_NEWS) -> Control:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 2)
 	var grid := GridContainer.new()
@@ -898,12 +956,28 @@ static func farm_card(farm_: Farm, market_: CattleMarket) -> Control:
 		FarmWeather.describe_ground(w) if Pasture.growing(farm_.day) else ""]).strip_edges(), 15, Look.INK)
 	sky.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(sky)
-	for note: String in farm_.notes.slice(0, 4):  # (the most that fit: the overdraft, then the pens' news, first)
+	for note: String in farm_.notes.slice(0, news):  # (the overdraft, then the pens' news, first)
 		var label := CarSelect._label(note, 14, Look.SOFT)
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		label.custom_minimum_size.x = 720
 		box.add_child(label)
 	return box
+
+
+## The neighbor's note, on a slip of its own: "A note from Arlen, down the road", then what he says.
+static func note_slip(text: String) -> PanelContainer:
+	var slip := PanelContainer.new()
+	Look.on_paper(slip, 12.0, true)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 4)
+	box.add_child(CarSelect._label("A note from %s, down the road:" % FarmHelp.NEIGHBOR, 14, Look.RED))
+	var label := CarSelect._label(text, 15, Look.INK)
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.custom_minimum_size.x = NOTE_WIDTH
+	box.add_child(label)
+	slip.add_child(box)
+	slip.name = "Note"
+	return slip
 
 
 ## Your money and the loan, what you're worth (and were at the last review), and what the

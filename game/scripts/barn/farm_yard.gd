@@ -25,7 +25,7 @@ const POSES := {
 const LINES := {
 	"farm": "wide", "sale": "trailer", "daily": "trailer", "report": "mailbox", "records": "house",
 	"settings": "wide", "new": "fields", "hub": "lane",
-	"rations": "pens", "move": "pasture", "hay": "hay", "sell": "trailer", "bank": "house", "week": "wide", "back": "wide",
+	"rations": "pens", "move": "pasture", "hay": "hay", "sell": "trailer", "bank": "house", "week": "wide", "help": "house", "back": "wide",
 }
 const EASE := 2.2  ## how quickly the camera gets there (1/s)
 const DRIFT := 0.6  ## m the camera sways round its eye, so the yard's not a still

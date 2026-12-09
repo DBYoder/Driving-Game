@@ -4,7 +4,7 @@ extends Node
 ##   HighwayOne --headless --fixed-fps 60 -- --qa-menus
 ## The Kalona hub (in the Casey's, its camera turning to each line's thing; on a route without
 ## it, its car drives itself, on runs that don't count) → your farm's start screen (over the
-## farm in 3D) → a sale day's ring (a bid) → the daily sale's card and its ring → your farm's week (a ration, the bank, a week's feeding,
+## farm in 3D) → a sale day's ring (a bid) → the daily sale's card and its ring → your farm's week (a ration, the bank, the neighbor's note and How it works, a week's feeding,
 ## a pen to sell, sorted, with a floor; its sale, your lot through the ring, out to the Lunchroom for pie) → the market
 ## report → the records,
 ## by game → the driving
@@ -197,12 +197,28 @@ func _ready() -> void:
 				"the bank: your money or the loan, your line, what you're worth")
 			_press("menu_back"),
 		func():
-			var farm: Farm = main.menus.farm
+			var note: PanelContainer = main.menus.farm_note
 			_expect(main.menus.farm_menu.visible and main.menus.farm_menu.selected_id() == "bank", "Esc: back to the farm")
+			_expect(note != null and note.get_parent() == main.menus.farm_menu and _texts(note).has(FarmHelp.note(main.menus.farm.weeks)[1]),
+				"its first weeks: a note from %s beside it" % FarmHelp.NEIGHBOR)
+			_press("menu_down", 3)
+			_expect(main.menus.farm_menu.selected_id() == "help", "▼ ▼ ▼ to How it works")
+			_press("menu_accept"),
+		func():
+			var help: Menu = main.menus.help_menu
+			_expect(help.visible and not main.menus.farm_menu.visible and help.selected_id() == FarmHelp.note(main.menus.farm.weeks)[0],
+				"How it works, on the page the note's about: %s" % help._subtitle.text)
+			var was := help._subtitle.text
+			_press("menu_down")
+			_expect(help._subtitle.text != was and _texts(help).has(FarmHelp.page(help.selected_id())), "▼: the next page, %s" % help._subtitle.text)
+			_press("menu_back"),
+		func():
+			var farm: Farm = main.menus.farm
+			_expect(main.menus.farm_menu.visible and main.menus.farm_menu.selected_id() == "help", "Esc: back to the farm")
 			_date = farm.date
 			_cash = farm.cash
-			_press("menu_down", 2)
-			_expect(main.menus.farm_menu.selected_id() == "week", "▼ ▼ to Feed to next Thursday")
+			_press("menu_up")
+			_expect(main.menus.farm_menu.selected_id() == "week", "▲ to Feed to next Thursday")
 			_press("menu_accept"),
 		func():
 			var farm: Farm = main.menus.farm

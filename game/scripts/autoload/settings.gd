@@ -48,6 +48,7 @@ var shake := true  ## the camera shakes (rumble strips, gravel, bridge joints, f
 var ghost := true  ## your best run's ghost car (Ghost)
 var player_name := ""  ## on the shared leaderboard ("": asked after the next run)
 var touch_controls := "auto"  ## see Touch: "auto", "on" or "off"
+var farm_notes := true  ## a neighbor's note on the farm's screen, its first weeks (FarmHelp)
 var save_path := ""  ## "" = don't save (tests)
 
 
@@ -116,6 +117,7 @@ func reset() -> void:
 	ghost = true
 	player_name = ""
 	touch_controls = "auto"
+	farm_notes = true
 	_apply_volumes()
 
 
@@ -158,6 +160,7 @@ func load_file(path := SAVE_PATH) -> void:
 	player_name = str(cfg.get_value("leaderboard", "name", ""))
 	var t: String = cfg.get_value("controls", "touch", "auto")
 	touch_controls = t if t in ["auto", "on", "off"] else "auto"
+	farm_notes = bool(cfg.get_value("farm", "notes", true))
 	_apply_volumes()
 
 
@@ -178,6 +181,7 @@ func save() -> void:
 	cfg.set_value("graphics", "ghost", ghost)
 	cfg.set_value("leaderboard", "name", player_name)
 	cfg.set_value("controls", "touch", touch_controls)
+	cfg.set_value("farm", "notes", farm_notes)
 	cfg.save(save_path)
 
 
@@ -224,6 +228,8 @@ func step(setting: String, direction: int) -> void:
 		"touch_controls":
 			var modes := ["auto", "on", "off"]
 			touch_controls = modes[posmod(modes.find(touch_controls) + direction, modes.size())]
+		"farm_notes":
+			farm_notes = not farm_notes
 	_changed()
 
 
@@ -252,6 +258,8 @@ func describe(setting: String) -> String:
 			return player_name + "  (◀ ▶ to change)" if player_name != "" else "Asked after your next run"
 		"touch_controls":
 			return {"auto": "Auto (when the screen's touched)", "on": "On", "off": "Off"}[touch_controls]
+		"farm_notes":
+			return "A neighbor's, the first weeks" if farm_notes else "Off"
 	return ""
 
 
