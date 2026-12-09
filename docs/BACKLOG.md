@@ -165,6 +165,11 @@ Where the work goes: the Kalona work is on the `kalona` branch (pull request #20
     of the way full (or, for the start plan, once it's buying no more). Selling on what the
     pens eat with them half empty sold the winter's hay in the summer and bought it back
     dearer: it cost the feeders plan money on most seeds.
+  - What it did to the table: feeders and choosy don't fill their pens enough to sell any,
+    so their rows stand. The start plan sells 230 to 420 bales over two years, and its
+    worth (median) is 54.6, 55.6, 55.2 and 62.4 at weeks 26, 52, 78 and 104, down from 54.5,
+    60.5, 57.4 and 67.3. That's right: the hay counted at the week's full price before, and
+    sold it nets about 88% of that, at summer prices.
   - Tests: `test_hay.gd` consigns, sells and no-sales hay, and sells your hay through the
     screen; `test_farm_balance.gd` checks the start plan sells its hay. `--qa-menus` marks
     all the hay to sell and lets it go through the ring.
