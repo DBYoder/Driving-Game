@@ -32,6 +32,7 @@ const CARS := {
 	"windstar": {"redline": 5800.0, "odometer": 142318.0, "thirst": 0.72, "trim": Color(0.33, 0.35, 0.39)},
 	"tercel": {"redline": 6500.0, "odometer": 213907.0, "thirst": 0.38, "trim": Color(0.14, 0.14, 0.15)},
 	"legend": {"redline": 6800.0, "odometer": 168442.0, "thirst": 0.6, "trim": Color(0.22, 0.20, 0.19)},
+	"pickup": {"redline": 5000.0, "odometer": 187254.0, "thirst": 0.95, "trim": Color(0.30, 0.31, 0.33)},
 }
 const LINING := Color(0.66, 0.62, 0.55)
 const WOOD := Color(0.42, 0.24, 0.11)

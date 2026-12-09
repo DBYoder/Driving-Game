@@ -50,6 +50,16 @@ const LAYOUTS := {
 		],
 		"lights": Vector2(185, 226), "columns": 2,
 	},
+	"pickup": {
+		"dials": [
+			{"kind": "speed", "at": Vector2(190, 152), "r": 128, "max": 100.0, "major": 20.0},
+			{"kind": "tach", "at": Vector2(495, 152), "r": 120, "max": 5.0, "major": 1.0, "red": 4.6},
+			{"kind": "fuel", "at": Vector2(770, 90), "r": 70},
+			{"kind": "temp", "at": Vector2(770, 194), "r": 70},
+			{"kind": "oil", "at": Vector2(770, 298), "r": 70},
+		],
+		"lights": Vector2(495, 194), "columns": 1,
+	},
 }
 
 var car_id := "legend"

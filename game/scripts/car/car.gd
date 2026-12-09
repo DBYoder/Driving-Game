@@ -189,10 +189,18 @@ func place_at(s: float, lane_offset := NAN) -> void:
 		lane_offset = route.lane_offset(s)
 	var pos := route.position_at(s) + route.right_at(s) * lane_offset
 	var ahead := route.position_at(s + 5.0) + route.right_at(s + 5.0) * lane_offset
-	ahead.y = pos.y
+	place_on(pos, ahead - pos)
+	station = s
+
+
+## Put the car down at `pos` (on the ground there: the road's height) facing `facing`
+## (kept level), stopped. place_at() for anywhere, not just the route (the haul's yard).
+func place_on(pos: Vector3, facing: Vector3) -> void:
+	var ahead := pos + Vector3(facing.x, 0.0, facing.z).normalized() * 5.0
 	pos.y += 0.9
-	ahead.y += 0.9
+	ahead.y = pos.y
 	global_transform = Transform3D(Basis.IDENTITY, pos).looking_at(ahead, Vector3.UP)
+	station = route.nearest_station(pos, station)
 	linear_velocity = Vector3.ZERO
 	angular_velocity = Vector3.ZERO
 	steer_angle = 0.0

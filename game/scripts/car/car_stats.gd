@@ -15,7 +15,7 @@ const COUNTIES := ["Washington", "Johnson"]  ## whose sheriff's cruisers there a
 @export var paints: Array = []
 @export var score_multiplier := 1.0  ## every point scored in this car is worth this much
 @export var can_total := true  ## false: running out of health doesn't end the run
-@export var style := "sedan"  ## which CarModel body: "minivan", "compact" or "sedan"
+@export var style := "sedan"  ## which CarModel body: "minivan", "compact", "sedan", "pickup" (the haul's) or "cruiser"
 @export var engine_note := 1.0  ## pitch of the engine sound
 @export var engine_rasp := 0.4  ## how much buzz is in it (0 smooth .. 1 harsh)
 
@@ -194,6 +194,40 @@ static func preset(car_id: String) -> CarStats:
 			s.steer_rate = 2.8
 			s.engine_note = 1.05
 			s.engine_rasp = 0.2
+		"pickup":
+			# Your farm's: a 3/4-ton regular cab, long bed, a gooseneck ball in it (the haul:
+			# StockTrailer). Not one of CARS: it's driven with a load of cattle behind it, so it's
+			# tuned as the whole rig, slow off the line and long to stop.
+			s.display_name = "1996 Chevrolet K2500"
+			s.tagline = "The farm truck. 5.7 liters and a stock trailer full of cattle."
+			s.paints = [["Victory Red", Color(0.52, 0.06, 0.07)], ["Summit White", Color(0.88, 0.88, 0.86)],
+				["Dark Hunter Green", Color(0.08, 0.21, 0.15)], ["Light Pewter", Color(0.52, 0.52, 0.50)]]
+			s.style = "pickup"
+			s.score_multiplier = 1.0
+			s.mass = 2600.0
+			s.durability = 180.0
+			s.impact_damage = 6.0
+			s.body_size = Vector3(1.98, 1.88, 5.42)
+			s.center_of_mass_y = 0.0
+			s.body_lean_deg = 3.5
+			s.wheel_radius = 0.39
+			s.track = 1.64
+			s.wheelbase = 3.34
+			s.spring = 70000.0
+			s.damper = 5200.0 * s.mass / base.mass
+			s.anti_roll = 22000.0
+			s.wheel_power = 80000.0  # 5.7 L V8, 210 hp, pulling 20,000 lb all told
+			s.max_drive_force = 7000.0
+			s.top_speed = 34.0  # ~76 mph
+			s.grip = 0.95
+			s.drag = 0.65
+			s.brake_force = 12500.0  # (the trailer's brakes are its own: the rig stops at about half a g)
+			s.max_steer_deg = 34.0
+			s.high_speed_steer_deg = 4.5
+			s.steer_rate = 2.0
+			s.handbrake_yaw_rate = 40.0
+			s.engine_note = 0.75
+			s.engine_rasp = 0.35
 		"cruiser_washington", "cruiser_johnson":
 			# A Crown Victoria Police Interceptor: big, heavy, and faster than all but the Legend.
 			var washington := car_id == "cruiser_washington"
