@@ -245,7 +245,7 @@ Where the work goes: the Kalona work is on the `kalona` branch (pull request #20
 - **Done about it:** Low has no clouds' shadows now, as it has no sun shadows. On a GPU it
   skips their code. Medium and High are unchanged.
 
-### A7. Sound that's recorded, not made up
+### A7. Sound that's recorded, not made up (on the owner's list)
 - **Why:** every sound in the game is made by code: the engine, the tires, rain, the sirens,
   the chant and the ringmen's "Yep!". The only music is the player's own MP3s, and the web
   version has none.
@@ -255,6 +255,14 @@ Where the work goes: the Kalona work is on the `kalona` branch (pull request #20
   owner's list.
 - **Done when:** the sounds that have recordings use them, each with its source and license
   noted, or the item's on the owner's list with what's needed.
+- **Found (December 2026): not from here.** This environment's network refuses
+  freesound.org, opengameart.org, kenney.nl, archive.org, soundbible.com and
+  bigsoundbank.com. Wikimedia Commons answers, but its API turns this container away as
+  "too many requests" (HTTP 429), every time, a minute apart. So it's on the owner's list
+  (B): allow one of those hosts in the environment's network settings, or put the
+  recordings in the repository. Then it's a day's work here: each one converted to Ogg
+  Vorbis, looped where it plays on, mixed in beside the made-up sound it goes with, and its
+  source and license noted in a `CREDITS` file.
 
 ### A8. The haul: drive your cattle to the barn
 - **Why:** the driving game and the farm don't touch yet. This is the first thing that ties
@@ -284,7 +292,11 @@ Where the work goes: the Kalona work is on the `kalona` branch (pull request #20
   too fiddly. The Windows zip is on pull request #20's latest checks.
 - **Run the benchmark** on your weakest computer and phone, once on `v0.9.8` and once on the
   branch (`GRAPHICS_NEXT.md` A2).
-- **Listen** to the chant, the engine and any new recordings (A7).
+- **Recordings (A7):** the network here can't reach a free sound library. Either allow
+  `opengameart.org` (CC0 filter) or `freesound.org` with an API key in this environment's
+  network settings, or drop public domain / CC0 recordings in the repository: a car engine
+  idling and revving, tires on gravel, rain on a roof and on a road, cattle, a steel gate,
+  and a crowd's murmur indoors. Then listen to the chant, the engine and the new ones.
 - **Decide on a way to try the Kalona games** without building them. For example, a preview
   page beside the web site, with the site itself staying the driving game.
 - **Decide on the farm's pace** (the targets in A3).
