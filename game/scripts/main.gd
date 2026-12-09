@@ -62,6 +62,10 @@ extends Node3D
 ##                        barn's yard, backed up to a chute and into the ring; then a wreck, the
 ##                        pause menu's trucker, Start the haul over and Back to your farm; exit 0/1
 ##                        (on Highway 22 either way: --route=highway22 or highway22_east)
+##   --fly                the crop duster: a free flight from the Kalona airpark's strip (Highway 22)
+##   --qa-fly             the flight: from the hub's Crop dusting line, the bot's takeoff, circuit and
+##                        landing, a crash and back on the strip, off the edge of the map, the pause
+##                        menu's lines and back to the hub; exit 0/1 (on Highway 22)
 ##   --smoke-test         load everything, drop the car on the road, check it, exit 0/1
 ##   --benchmark          autopilot at 70 mph for 40 s, print fps, draw calls, triangles
 ##                        (--budget-draw-calls=<n> --budget-triangles=<k>: exit 1 if over;
@@ -131,10 +135,13 @@ var challenge: Challenge  ## the daily challenge being driven, or null
 var haul_run: HaulRun  ## your farm's cattle to the sale in the pickup and stock trailer (start_haul)
 var _haul_farm: Farm  ## the farm whose cattle are on the trailer
 var _cops_were := true  ## (the haul turns the speed traps off, and back as they were)
+var flight: Flight  ## the crop duster's free flight from the airpark (start_flight)
+var _flight_was := {}  ## (the flight turns the speed traps and the deer off: as they were)
 ## Set when the game reloaded on another route: open the garage again ("garage" or
 ## "practice") on the new route, which takes over from --route; "challenge": start the daily
 ## challenge (on _challenge_day) that's on this route; "hub": the hub, in the Casey's; "title":
-## the driving game's title screen; "haul": your farm's haul to the sale (start_haul).
+## the driving game's title screen; "haul": your farm's haul to the sale (start_haul); "fly": the
+## crop duster (start_flight).
 static var _reopen := ""
 static var _challenge_day := ""
 
@@ -162,7 +169,7 @@ func _ready() -> void:
 		or args.has("qa-deer") or args.has("qa-menus")
 
 	# The player's settings; tests and screenshots always use the defaults.
-	if _testing or args.has("smoke-test") or shooting or args.has("qa-haul"):
+	if _testing or args.has("smoke-test") or shooting or args.has("qa-haul") or args.has("qa-fly"):
 		Settings.save_path = ""
 		Settings.reset()
 	else:
@@ -279,9 +286,9 @@ func _ready() -> void:
 	touch_pad = TouchPad.new()
 	touch_layer.add_child(touch_pad)
 	touch_pad.should_drive = func() -> bool:  # (and on past the finish, into town; not once wrecked)
-		return Touch.active and not _testing and hud.visible and not garage.visible and not menus.any_open() \
-			and not get_tree().paused and tracker.state != RunTracker.State.WRECKED and car.driver == _driver
-	touch_pad.meter = func() -> float: return car.boost.meter
+		return Touch.active and not _testing and not garage.visible and not menus.any_open() and not get_tree().paused \
+			and (flight.active or (hud.visible and tracker.state != RunTracker.State.WRECKED and car.driver == _driver))
+	touch_pad.meter = func() -> float: return flight.plane.hopper if flight.active else car.boost.meter
 	Leaderboard.posted.connect(_on_posted)
 	hud.cops = cops
 	hud.deer = deer
@@ -297,6 +304,11 @@ func _ready() -> void:
 	haul_run.setup(car, camera, world.landmarks.sale_barn.get("docks", []))
 	haul_run.over.connect(_on_haul_over)
 	hud.haul = haul_run
+	flight = Flight.new()
+	add_child(flight)
+	flight.setup(route, world.landmarks.airpark)
+	flight.hud.touch = Touch.active
+	Touch.changed.connect(func(on: bool): flight.hud.touch = on)
 	garage = CarSelect.new()
 	add_child(garage)
 	garage.setup("" if _testing else RunTracker.SAVE_PATH)
@@ -307,7 +319,7 @@ func _ready() -> void:
 	garage.starts = _practice_starts()
 	menus = Menus.new()
 	add_child(menus)
-	menus.setup("" if _testing or args.has("qa-haul") else RunTracker.SAVE_PATH)
+	menus.setup("" if _testing or args.has("qa-haul") or args.has("qa-fly") else RunTracker.SAVE_PATH)
 	if shooting:
 		menus.farm_game.farm_save = ""  # (pictures: a farm of their own, not the player's)
 	menus.drive.connect(open_garage)
@@ -316,17 +328,23 @@ func _ready() -> void:
 	menus.restart.connect(func():
 		resume()
 		restart())
-	menus.garage.connect(func():  # (hauling: Let the trucker take them)
+	menus.garage.connect(func():  # (hauling: Let the trucker take them; flying: Drive a car instead)
 		if haul_run.active:
 			_haul_to_ring(null)
+		elif flight.active:
+			_end_flight()
+			open_garage()
 		else:
 			open_garage(_practice))
-	menus.to_title.connect(func():  # (hauling: Back to your farm)
+	menus.to_title.connect(func():  # (hauling: Back to your farm; flying: Back to Kalona)
 		if haul_run.active:
 			_haul_home()
+		elif flight.active:
+			_flight_home()
 		else:
 			open_title())
 	menus.haul.connect(start_haul)
+	menus.fly.connect(start_flight)
 	menus.to_driving.connect(_to_driving)
 	menus.to_hub.connect(_to_hub)
 	menus.quit.connect(func(): get_tree().quit())
@@ -365,6 +383,9 @@ func _ready() -> void:
 	elif _reopen == "haul":
 		_reopen = ""
 		start_haul(menus.farm_game.the_farm())
+	elif _reopen == "fly":
+		_reopen = ""
+		start_flight()
 	elif not _reopen.is_empty():
 		var practice_run := _reopen == "practice"
 		_reopen = ""
@@ -431,6 +452,8 @@ func _ready() -> void:
 				menus.farm_game.barn.skip_ahead()
 		"pause":
 			toggle_pause()
+	if args.has("fly"):
+		start_flight()
 	if args.has("haul") or args.has("qa-haul"):
 		haul_demo()
 		if args.has("haul-at") and haul_run.active:
@@ -448,6 +471,10 @@ func _ready() -> void:
 		var haul_walk := QaHaul.new()
 		haul_walk.main = self
 		add_child(haul_walk)
+	elif args.has("qa-fly"):
+		var fly_walk := QaFly.new()
+		fly_walk.main = self
+		add_child(fly_walk)
 	elif _testing:
 		var qa := QaDrive.new()
 		qa.car = car
@@ -494,6 +521,9 @@ func _pick_driver(args: Dictionary) -> DriftDriver:
 
 
 func _physics_process(delta: float) -> void:
+	if flight.active:
+		world.focus = flight.plane.global_position
+		return
 	world.focus = store.camera.global_position if _in_store else car.global_position
 	# The title screen's car: off again from Kalona if it wrecks or gets to the finish.
 	if (menus.driving.title.visible or (menus.hub.visible and not _in_store)) and (tracker.over() or car.driver == null):
@@ -514,7 +544,7 @@ func _physics_process(delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if garage.visible or menus.any_open():
 		return
-	if event.is_action_pressed("change_car") and tracker.over() and not haul_run.active:
+	if event.is_action_pressed("change_car") and tracker.over() and not haul_run.active and not flight.active:
 		open_garage(_practice)
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("restart"):
@@ -530,8 +560,11 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 ## Back to the start (Kalona, or a practice run's mile) with a fresh car and everything
-## put back (hauling: the haul from the farm's lane again).
+## put back (hauling: the haul from the farm's lane again; flying: back on the strip).
 func restart() -> void:
+	if flight.active:
+		flight.reset()
+		return
 	if haul_run.active:
 		start_haul(_haul_farm)
 		return
@@ -937,6 +970,85 @@ func _haul_labels(on: bool) -> void:
 	pause.set_subtitle("Hauling to the sale" if on else "")
 
 
+## The hub's Crop dusting (Menus.fly, BACKLOG A10): the crop duster on the Kalona airpark's
+## strip, a free flight (Flight): nothing's scored or saved, and no speed traps or deer. On a
+## route without the airpark the game reloads on Highway 22 for it first (in tests, which can't,
+## the hub says where it is).
+func start_flight() -> void:
+	if not flight.available():
+		if _testing or menus.records_path == "":
+			menus.hub.set_subtitle("Crop dusting flies from the Kalona airpark, on Highway 22")
+			return
+		menus.hub.set_subtitle("Loading Kalona...")
+		menus.hub.open(menus.hub.selected)
+		_reload_for(hub_route(Routes.current), "fly")
+		return
+	get_tree().paused = false
+	menus.close_all()
+	_leave_store()
+	garage.visible = false
+	_end_challenge()
+	_practice = false
+	tracker.practice = false
+	hud.practice = false
+	tracker.demo = true  # (nothing's saved or posted)
+	run.restart()
+	if not flight.active:
+		_flight_was = {"cops": cops.enabled, "deer": deer.enabled}
+	cops.reset(_seed)
+	cops.enabled = false
+	deer.enabled = false
+	car.driver = null
+	car.visible = false
+	car.process_mode = Node.PROCESS_MODE_DISABLED  # (out of the physics too: parked out of the way)
+	camera.crash_cam = false
+	camera.showroom = false
+	hud.visible = false
+	world.warm_up(flight.start_spot().origin)
+	props.refresh()
+	livestock.refresh()
+	corn.warm_up()
+	flight.begin()
+	weather.camera = flight.camera
+	world.night_lamps.camera = flight.camera
+	touch_pad.flying = true
+	_flight_labels(true)
+
+
+## The pause menu's Back to Kalona: the hub again, on its Crop dusting line.
+func _flight_home() -> void:
+	_end_flight()
+	open_title(true)
+	if menus.hub.visible:
+		menus.hub.open(Menus._line(menus.hub, "duster"))
+		if store != null and _in_store:
+			store.frame("duster", true)
+
+
+func _end_flight() -> void:
+	get_tree().paused = false
+	menus.close_all()
+	flight.finish()
+	touch_pad.flying = false
+	_flight_labels(false)
+	weather.camera = camera
+	world.night_lamps.camera = camera
+	camera.make_current()
+	car.process_mode = Node.PROCESS_MODE_INHERIT
+	car.visible = true
+	cops.enabled = bool(_flight_was.get("cops", cops.enabled))
+	deer.enabled = bool(_flight_was.get("deer", deer.enabled))
+
+
+## The pause menu's lines for a flight (`on`), or the driving game's.
+func _flight_labels(on: bool) -> void:
+	var pause := menus.driving.pause
+	pause.set_text("restart", "Start over on the strip" if on else "Restart the run")
+	pause.set_text("garage", "Drive a car instead" if on else "Change car")
+	pause.set_text("title", "Back to Kalona" if on else "Quit to the title screen")
+	pause.set_subtitle("Crop dusting: a free flight" if on else "")
+
+
 ## The garage picked another route: build the world again for it. The whole game reloads
 ## (a frame later, so the garage's "Loading..." shows) and the garage opens again.
 func change_route(id: String) -> void:
@@ -1030,6 +1142,9 @@ func _on_wrecked(_reason: String) -> void:
 ## The tow truck: back on the road at the nearest point, facing up the route. Costs points
 ## once the clock is running.
 func _tow() -> void:
+	if flight.active:  # (flying: back on the strip)
+		flight.reset()
+		return
 	if tracker.state == RunTracker.State.WRECKED:
 		return
 	if cops.chasing():

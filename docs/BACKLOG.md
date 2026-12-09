@@ -349,14 +349,33 @@ Where the work goes: the Kalona work is on the `kalona` branch (pull request #20
      - **Controls:** W/S or the left stick pitch, A/D roll, Shift/Ctrl, E/Q or the triggers
        work the throttle, Space sprays (`PlanePilot`).
      - **Tests:** `test_crop_duster.gd`.
-  2. **The airpark and a free flight from the hub:**
-     - the grass strip, windsock and hangar at the airpark;
-     - the hub's crop duster line starts a flight;
-     - an altitude, airspeed and hopper HUD;
-     - the camera following the plane;
-     - crash and reset;
-     - touch controls;
-     - a QA bot that takes off, flies a circuit and lands (in CI).
+  2. **The airpark and a free flight from the hub** (done):
+     - **The airpark** (`scripts/world/airpark.gd`, Highway 22's landmarks):
+       - a 520 m grass strip at the real spot, mown into the terrain in mower passes, its
+         edges marked with white tires;
+       - the fields it crosses are hay;
+       - the hangar (white steel, red trim, door open to the strip) and a gravel apron by
+         the north end, and an orange windsock.
+       - The map ends 400 m north of the strip, so the plane starts at the north end and
+         takes off south.
+     - **The flight** (`scripts/plane/flight.gd`): the hub's Crop dusting line starts it, on
+       Highway 22 (other routes reload for it).
+       - Nothing is scored or saved; no speed traps or deer.
+       - The pause menu: Start over on the strip, Drive a car instead, Back to Kalona.
+     - **The gauges** (`flight_hud.gd`): mph, feet up, the throttle and the hopper, a
+       flashing STALL near the stall.
+     - **The camera** (`plane_camera.gd`): chase, far chase and cockpit (C or Y).
+     - **The engine** (`plane_sound.gd`): a synthesized flat six with the prop beat and wind.
+     - **Crashes:** what it hit ("Flew into a tree", "a power pole", "a building", "the
+       ground"), then back on the strip 3.5 s later. Flying off the map warns first, then
+       resets.
+     - **Touch:** the same buttons fly it (POWER, IDLE, PULL UP, DIVE, SPRAY, STRIP; the
+       wheel banks).
+     - **QA:** `--qa-fly` (in CI): a bot (`flight_bot.gd`) takes off, flies a circuit at
+       about 350 ft and lands back on the strip; then a crash into the hangar, off the map,
+       and the pause menu's lines.
+     - **Not yet:** the tree crowns and the wires aren't solid (only the trunks and the
+       poles); a crash has no wreck or smoke, only the message.
   3. **One field's work order:**
      - the field marked;
      - the swath's coverage tracked, shown as a wet tint;

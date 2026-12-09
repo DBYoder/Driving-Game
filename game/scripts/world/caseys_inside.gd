@@ -434,7 +434,7 @@ func _board(st: SurfaceTool) -> void:
 		_box(st, Vector3((x.x + x.y) / 2.0 - 0.015, y.y - 0.06, z - 0.06), Vector3((x.x + x.y) / 2.0 + 0.015, y.y - 0.03, z - 0.04),
 			BAND, true)  # (a pin)
 	_bill = _text("", Vector3(-4.935, 2.19, z - 0.045), PI, 26, 0.0018, INK, 0.96)
-	_flyer = _text("AG PILOT WANTED\n\nCrop dusting out of the\nKalona airpark\n\nComing soon", Vector3(-6.225, 2.19, z - 0.045),
+	_flyer = _text("AG PILOT WANTED\n\nCrop dusting out of the\nKalona airpark\n\nNo license needed", Vector3(-6.225, 2.19, z - 0.045),
 		PI, 30, 0.0017, INK, 1.2)
 	_scores = _text("", Vector3(-6.225, 1.55, z - 0.045), PI, 24, 0.0018, INK, 1.2)
 

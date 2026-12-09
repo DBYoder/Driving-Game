@@ -104,6 +104,8 @@ func _circle(delta: float, radius: float, height: float, rate: float, view: floa
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if not current:  # (another camera's up: the crop duster's, the Casey's)
+		return
 	if event.is_action_pressed("camera_next"):
 		mode = (mode + 1) % MODES.size()
 		snap()

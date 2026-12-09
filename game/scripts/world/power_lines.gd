@@ -108,6 +108,7 @@ func _build() -> void:
 	_body.collision_layer = 1 << (Car.WORLD_LAYER - 1)
 	_body.collision_mask = 0
 	_body.set_meta("surface", "grass")
+	_body.set_meta("what", "a power pole")  # (the crop duster's crash)
 	add_child(_body)
 	var shape := CylinderShape3D.new()
 	shape.radius = POLE_RADIUS

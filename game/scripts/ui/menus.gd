@@ -14,6 +14,7 @@ signal to_title
 signal to_driving  ## the hub's Highways 1 & 22: main opens the driving title (on the garage's route)
 signal to_hub  ## the driving title's Back to Kalona: main opens the hub (in the Casey's)
 signal haul(farm: Farm)  ## your farm's Go to the sale, hauling your own: main drives the haul (then FarmMenus.hauled)
+signal fly  ## the hub's Crop dusting: main starts the crop duster's free flight (Main.start_flight)
 signal quit
 
 const VERSION := "v0.9.15"
@@ -103,7 +104,10 @@ func _on_hub(id: String) -> void:
 			hub.close()
 			farm_game.open_farm_title()
 		"duster":
-			hub.set_subtitle("Crop dusting from the Kalona airpark: coming, not built yet")
+			if fly.get_connections().is_empty():  # (no main: the tests)
+				hub.set_subtitle("Crop dusting from the Kalona airpark")
+			else:
+				fly.emit()
 		"records":
 			open_records(hub)
 		"settings":

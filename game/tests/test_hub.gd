@@ -28,7 +28,11 @@ func test_the_games() -> void:
 	check(menus.hub.visible and not menus.driving.title.visible and menus.hub.selected_id() == "driving", "and back to the hub, on the driving game")
 	menus.hub.open(ids.find("duster"))
 	menus.hub.accept()
-	check(menus.hub.visible and menus.hub._subtitle.text.contains("coming"), "the crop duster's coming, not built yet")
+	check(menus.hub.visible and menus.hub._subtitle.text.contains("airpark"), "with nothing to fly it (no main), the crop duster says where it flies from")
+	var flew := [0]
+	menus.fly.connect(func(): flew[0] += 1)
+	menus.hub.accept()
+	check(flew[0] == 1, "and with main there, Crop dusting asks it for the flight")
 	menus.hub.back()
 	check(menus.hub.selected_id() == ids[-1], "Esc on the hub: over to the last line")
 	menus.free()

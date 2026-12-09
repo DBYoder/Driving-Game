@@ -451,6 +451,45 @@
       "curbs": true,
       "lights": true,
       "clear": []
+    },
+    {
+      "id": "airpark",
+      "name": "Kalona airpark",
+      "where": "Plus code F7R6+MW, Kalona: 650 m south of IA 22 and 2 km west of the four-way (closed; restored in the game as a grass strip for the crop duster)",
+      "note": "Off the 2015 aerial photo (a long run of hay ground just west of a road lined with houses) and the 2019 lidar (flat to within 0.6 m from z -2058 to -1578; rising 4 m to IA 22 north of that). The map ends 400 m north of the strip and runs 2 km south, so the plane starts at the north end and takes off south (into a south wind). strip: its centerline's ends [x, z, x, z], the plane's end first (it starts there, facing down the strip); width: m, mown; hangar: [x0, z0, x1, z1], its door on the west side to the strip; windsock: [x, z].",
+      "x": 3164.0,
+      "z": -1820.0,
+      "strip": [
+        3164.0,
+        -2080.0,
+        3164.0,
+        -1560.0
+      ],
+      "width": 25.0,
+      "hangar": [
+        3214.0,
+        -2064.0,
+        3229.0,
+        -2046.0
+      ],
+      "windsock": [
+        3186.0,
+        -1880.0
+      ],
+      "clear": [
+        [
+          3148.0,
+          -2090.0,
+          3180.0,
+          -1550.0
+        ],
+        [
+          3210.0,
+          -2069.0,
+          3234.0,
+          -2041.0
+        ]
+      ]
     }
   ]
 }

@@ -75,7 +75,10 @@ var driver: Object  ## anything with update(plane, delta), or null: hands off
 var on_ground := false
 var wrecked := ""  ## why it crashed ("" while it hasn't)
 var alpha := 0.0  ## the wing's angle to the air, rad (as last flown)
-var ground_height: Callable  ## (Vector3) -> float: the ground under a point (default: a ray down the world)
+## (Vector3) -> float: the ground's height under a point where there's nothing solid to hit (the
+## terrain, past where the world's built its collision; flat in the tests). NaN: none.
+var ground_height: Callable
+var collide := true  ## hit the world's solid things (the ground near the focus, buildings, trunks)
 var _prop: Node3D
 
 
@@ -245,7 +248,7 @@ func _fly(delta: float) -> void:
 
 ## Into anything that isn't the ground under it (a tree, a building, a bank): wrecked.
 func _hits_something(from: Vector3, to: Vector3) -> bool:
-	if not is_inside_tree() or ground_height.is_valid():
+	if not collide or not is_inside_tree():
 		return false
 	var b := global_transform.basis
 	var space := get_world_3d().direct_space_state
@@ -253,10 +256,26 @@ func _hits_something(from: Vector3, to: Vector3) -> bool:
 		var q := PhysicsRayQueryParameters3D.create(from + tip, to + tip + (to - from) * 0.5, 1 << (Car.WORLD_LAYER - 1))
 		var hit := space.intersect_ray(q)
 		if not hit.is_empty() and Vector3(hit.normal).y < 0.6:
-			var ground := String((hit.collider as Object).get_meta("surface", "")) != ""
-			_crash("Flew into a tree" if not ground else ("Flew into a building" if Vector3(hit.normal).y < 0.2 else "Flew into the ground"))
+			crash("Flew into " + what_hit(hit))
 			return true
 	return false
+
+
+## What a ray hit: "a tree" (the scenery's trunks), "a grain bin", "a building", "the ground",
+## or a body's own "what" meta ("a power pole").
+static func what_hit(hit: Dictionary) -> String:
+	var c: Object = hit.get("collider")
+	if c != null:
+		if c.has_meta("what"):
+			return String(c.get_meta("what"))
+		return "the ground" if c.has_meta("surface") else "a building"
+	var rid: RID = hit.get("rid", RID())
+	if rid.is_valid():
+		var shape := PhysicsServer3D.body_get_shape(rid, int(hit.get("shape", 0)))
+		if shape.is_valid() and PhysicsServer3D.shape_get_type(shape) == PhysicsServer3D.SHAPE_CYLINDER:
+			var r := float((PhysicsServer3D.shape_get_data(shape) as Dictionary).get("radius", 0.0))
+			return "a tree" if r <= Scenery.TRUNK_RADIUS + 0.01 else "a grain bin"
+	return "a building"
 
 
 ## On (or into) the ground: the wheels, a wingtip, the nose.
@@ -267,11 +286,11 @@ func _touch_ground() -> void:
 	for tip: float in [-1.0, 1.0]:
 		var t := p + b.x * tip * WINGSPAN / 2.0
 		if t.y < _ground(t) + 0.2:
-			_crash("Caught a wingtip")
+			crash("Caught a wingtip")
 			return
 	var nose := p - b.z * 3.4 + b.y * 0.3
 	if nose.y < _ground(nose) + 0.3:
-		_crash("Nosed into the ground")
+		crash("Nosed into the ground")
 		return
 	var gear := gear_height()
 	if p.y - gear > ground + (0.05 if velocity.y <= 0.0 else 0.0):  # (rising: off; over a dip: still on)
@@ -280,32 +299,35 @@ func _touch_ground() -> void:
 	if not on_ground:
 		var sink := -velocity.y
 		if sink > CRASH_SINK:
-			_crash("Landed too hard")
+			crash("Landed too hard")
 			return
 		if absf(bank()) > CRASH_BANK:
-			_crash("Landed on a wing")
+			crash("Landed on a wing")
 			return
 		on_ground = true
 	global_position.y = ground + gear
 	velocity.y = maxf(velocity.y, 0.0)
 
 
-func _crash(reason: String) -> void:
+## Wrecked, for `reason` (the plane stops where it is).
+func crash(reason: String) -> void:
 	wrecked = reason
 	velocity = Vector3.ZERO
 	crashed.emit(reason)
 
 
-## The ground's height under `p`: ground_height if it's set, else the world's surfaces
-## straight down (-INF where there's nothing).
+## The ground's height under `p`: what's solid straight down (collide), else ground_height's;
+## -INF where there's neither.
 func _ground(p: Vector3) -> float:
+	if collide and is_inside_tree():
+		var q := PhysicsRayQueryParameters3D.create(Vector3(p.x, p.y + 3.0, p.z), Vector3(p.x, p.y - 400.0, p.z), 1 << (Car.WORLD_LAYER - 1))
+		var hit := get_world_3d().direct_space_state.intersect_ray(q)
+		if not hit.is_empty():
+			return float(hit.position.y)
 	if ground_height.is_valid():
-		return float(ground_height.call(p))
-	if not is_inside_tree():
-		return -INF
-	var q := PhysicsRayQueryParameters3D.create(Vector3(p.x, p.y + 3.0, p.z), Vector3(p.x, p.y - 400.0, p.z), 1 << (Car.WORLD_LAYER - 1))
-	var hit := get_world_3d().direct_space_state.intersect_ray(q)
-	return float(hit.position.y) if not hit.is_empty() else -INF
+		var h := float(ground_height.call(p))
+		return -INF if is_nan(h) else h
+	return -INF
 
 
 ## The plane: a lofted fuselage (the cowl, the hopper, the high cockpit, the tail cone), the

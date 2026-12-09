@@ -55,6 +55,8 @@ func build(r: RouteData) -> void:
 	landmarks = Landmarks.new()
 	add_child(landmarks)
 	landmarks.setup(route)
+	if not landmarks.airpark.is_empty():
+		streamer.set_airstrip(landmarks.airpark.a, landmarks.airpark.b, landmarks.airpark.half_width)
 	roadside = Roadside.new()
 	add_child(roadside)
 	roadside.setup(route, streamer.streets)

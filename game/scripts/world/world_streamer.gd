@@ -186,6 +186,18 @@ func _wanted_lod(kind: String, key: String, d: float) -> int:
 	return 1 if d > switch_at else 0
 
 
+## The airpark's strip (Landmarks.airpark), from `a` to `b` on the ground and `half_width` either
+## side, mown into the ground, and the fields it crosses hay (Fields.hay_cells: no corn on it, no
+## cattle grazing it).
+func set_airstrip(a: Vector3, b: Vector3, half_width: float) -> void:
+	var c0 := fields.cell_at(minf(a.x, b.x) - half_width, minf(a.z, b.z) - half_width)
+	var c1 := fields.cell_at(maxf(a.x, b.x) + half_width, maxf(a.z, b.z) + half_width)
+	fields.hay_cells = Rect2i(c0, c1 - c0 + Vector2i.ONE)
+	_terrain_material.set_shader_parameter("hay_cells", Vector4(c0.x, c0.y, c1.x, c1.y))
+	_terrain_material.set_shader_parameter("airstrip", Vector4(a.x, a.z, b.x, b.z))
+	_terrain_material.set_shader_parameter("airstrip_half", half_width)
+
+
 ## Paint the land for a condition: crop, grass and road colors, and which corn fields are
 ## already cut (the corn canopies on loaded tiles are rebuilt when that changes), and
 ## the road built for snowbanks or not (likewise).

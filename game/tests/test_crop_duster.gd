@@ -9,6 +9,7 @@ func _plane() -> CropDuster:
 	var plane := CropDuster.new()
 	(Engine.get_main_loop() as SceneTree).root.add_child(plane)
 	plane.ground_height = func(_p: Vector3) -> float: return 0.0
+	plane.collide = false
 	return plane
 
 
@@ -205,4 +206,30 @@ func test_the_model() -> void:
 	var tail := plane.to_global(Vector3(0.0, CropDuster.TAIL_WHEEL.y, CropDuster.TAIL_WHEEL.x))
 	var main := plane.to_global(Vector3(0.0, -CropDuster.GEAR_HEIGHT, CropDuster.MAIN_GEAR_Z))
 	check(absf(tail.y) < 0.03 and absf(main.y) < 0.03, "sitting, both the tailwheel (%.2f) and the mains (%.2f) on the ground" % [tail.y, main.y])
+	plane.free()
+
+
+func test_flying_into_things() -> void:
+	var plane := _plane()
+	plane.collide = true
+	var barn := StaticBody3D.new()
+	barn.collision_layer = 1 << (Car.WORLD_LAYER - 1)
+	var shape := CollisionShape3D.new()
+	shape.shape = BoxShape3D.new()
+	(shape.shape as BoxShape3D).size = Vector3(30.0, 14.0, 10.0)
+	barn.add_child(shape)
+	barn.position = Vector3(0.0, 7.0, -60.0)  # (before it's in the world: a static body's not moved after)
+	(Engine.get_main_loop() as SceneTree).root.add_child(barn)
+	plane.place_in_air(Vector3(0.0, 8.0, 0.0), Vector3.FORWARD, 40.0)
+	_fly(plane, 3.0)
+	check(plane.wrecked == "Flew into a building", "low, into a barn: %s" % plane.wrecked)
+	check(plane.global_position.z > -56.0, "and stopped at its wall (%.1f)" % plane.global_position.z)
+	barn.set_meta("what", "a power pole")
+	plane.place_in_air(Vector3(0.0, 8.0, 0.0), Vector3.FORWARD, 40.0)
+	_fly(plane, 3.0)
+	check(plane.wrecked == "Flew into a power pole", "what it's called: %s" % plane.wrecked)
+	plane.place_in_air(Vector3(0.0, 30.0, 0.0), Vector3.FORWARD, 40.0)
+	_fly(plane, 2.0)
+	check(plane.wrecked == "" and plane.global_position.z < -70.0, "high enough, over it")
+	barn.free()
 	plane.free()

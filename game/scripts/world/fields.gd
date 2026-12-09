@@ -16,6 +16,9 @@ var offset := Vector2.ZERO  ## world x/z of one section corner
 ## Share of the corn fields already harvested (Condition.harvested). Which ones comes from
 ## a second hash of the cell, the same in terrain.gdshader and corn_canopy.gdshader.
 var harvested := 0.0
+## Cells that are hay whatever their hash says (the fields round the airpark's strip), and
+## the same in terrain.gdshader's hay_cells. Empty: none.
+var hay_cells := Rect2i()
 
 
 func _init(route: RouteData) -> void:
@@ -31,6 +34,8 @@ func crop_at(x: float, z: float) -> String:
 	var cx := floori((x - offset.x) / FIELD_SIZE)
 	var cz := floori((z - offset.y) / FIELD_SIZE)
 	var h := cell_hash(cx, cz)
+	if hay_cells.has_area() and hay_cells.has_point(Vector2i(cx, cz)):
+		return HAY
 	if h < 0.45:
 		return STUBBLE if cell_hash(cx + 57, cz + 13) < harvested else CORN
 	if h < 0.85:
@@ -46,3 +51,8 @@ static func cell_hash(cx: int, cz: int) -> float:
 	h = ((h ^ (h >> 13)) * 0x5bd1e995) & 0xFFFFFFFF
 	h ^= h >> 15
 	return float(h & 0xFFFFFF) / 16777216.0
+
+
+## The cell (x, z) a world point is in.
+func cell_at(x: float, z: float) -> Vector2i:
+	return Vector2i(floori((x - offset.x) / FIELD_SIZE), floori((z - offset.y) / FIELD_SIZE))
