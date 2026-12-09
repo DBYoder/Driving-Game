@@ -141,7 +141,7 @@ func apply_light() -> void:
 	RenderingServer.global_shader_parameter_set("haze_color", Vector3(haze.r, haze.g, haze.b))
 	RenderingServer.global_shader_parameter_set("haze_range", Vector2(condition.fog_begin, condition.fog_end))
 	RenderingServer.global_shader_parameter_set("sky_sheen", condition.sky_sheen)
-	RenderingServer.global_shader_parameter_set("cloud_shadows", Vector2(condition.cloud_cover, condition.cloud_shadows))
+	RenderingServer.global_shader_parameter_set("cloud_shadows", cloud_shadows(condition))
 	RenderingServer.global_shader_parameter_set("ground_wet", condition.rain)
 	RenderingServer.global_shader_parameter_set("ground_snow", condition.snow)
 	if light.shadows:
@@ -149,6 +149,12 @@ func apply_light() -> void:
 		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if Settings.shadow_splits() >= 4 \
 			else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 		sun.directional_shadow_max_distance = Settings.shadow_distance()
+
+
+## The clouds' shadows for the shaders (clouds.gdshaderinc): the share of the ground under
+## one and how much of the sun one keeps off; none where the preset leaves them out.
+static func cloud_shadows(c: Condition) -> Vector2:
+	return Vector2(c.cloud_cover, c.cloud_shadows if Settings.cloud_shadows() else 0.0)
 
 
 ## One of the five conditions over the world: the sky, the haze, the sun, the ground and

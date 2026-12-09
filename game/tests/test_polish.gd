@@ -232,6 +232,21 @@ func test_the_ground_eases_its_facets_and_keeps_its_detail_off_on_low() -> void:
 	s.free()
 
 
+func test_no_cloud_shadows_on_low() -> void:
+	var was := [Settings.preset, Settings.render_scale, Settings.scenery, Settings.shadows]
+	var summer := Condition.preset("summer")
+	Settings.set_preset("low", false)
+	check(not Settings.cloud_shadows() and WorldBuilder.cloud_shadows(summer).y == 0.0, "Low: no clouds' shadows")
+	Settings.set_preset("medium", false)
+	check(Settings.cloud_shadows() and WorldBuilder.cloud_shadows(summer) == Vector2(summer.cloud_cover, summer.cloud_shadows),
+		"Medium: the summer's (%s)" % WorldBuilder.cloud_shadows(summer))
+	check(summer.cloud_shadows > 0.0, "which has some")
+	Settings.set_preset(was[0], false)
+	Settings.render_scale = was[1]
+	Settings.scenery = was[2]
+	Settings.shadows = was[3]
+
+
 func test_the_lamps_light_the_ground_at_night() -> void:
 	var yard := Scenery.yard_lamps(route)
 	check(yard.size() > 500, "a yard light at most farmhouses (%d)" % yard.size())

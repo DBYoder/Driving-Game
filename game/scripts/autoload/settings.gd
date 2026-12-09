@@ -20,14 +20,15 @@ const PRESET_NAMES := {"low": "Low (slow PCs)", "medium": "Medium", "high": "Hig
 ## buildings and trees get their detailed models (m), how much rain and snow, the sun's
 ## shadows (whether, how far from the camera, m, and in how many steps of detail), and the
 ## ground's fine detail (crop rows, grain, stones: shaders/ground.gdshaderinc; 0 on Low,
-## only the broad patches).
+## only the broad patches), and the clouds' shadows drifting over (shaders/clouds.gdshaderinc:
+## not on Low, where they were the dearest thing on the ground, docs/GRAPHICS_NEXT.md A2).
 const PRESET_VALUES := {
 	"low": {"render_scale": 0.75, "scenery": 0.5, "msaa": false, "detail": 300.0, "particles": 0.5,
-		"shadows": false, "shadow_distance": 120.0, "shadow_splits": 2, "ground": 0.0},
+		"shadows": false, "shadow_distance": 120.0, "shadow_splits": 2, "ground": 0.0, "clouds": false},
 	"medium": {"render_scale": 1.0, "scenery": 1.0, "msaa": false, "detail": 450.0, "particles": 1.0,
-		"shadows": true, "shadow_distance": 160.0, "shadow_splits": 2, "ground": 1.0},
+		"shadows": true, "shadow_distance": 160.0, "shadow_splits": 2, "ground": 1.0, "clouds": true},
 	"high": {"render_scale": 1.0, "scenery": 1.0, "msaa": true, "detail": 800.0, "particles": 1.0,
-		"shadows": true, "shadow_distance": 280.0, "shadow_splits": 4, "ground": 1.0},
+		"shadows": true, "shadow_distance": 280.0, "shadow_splits": 4, "ground": 1.0, "clouds": true},
 }
 const RENDER_SCALES := [0.5, 0.6, 0.7, 0.75, 0.8, 0.9, 1.0]
 const SCENERY_LEVELS := [1.0, 0.5, 0.0]
@@ -90,6 +91,11 @@ func particles() -> float:
 
 func ground_detail() -> float:
 	return PRESET_VALUES[preset].ground
+
+
+## The clouds' shadows on the ground (Condition.cloud_shadows), or none.
+func cloud_shadows() -> bool:
+	return PRESET_VALUES[preset].clouds
 
 
 func shadow_distance() -> float:

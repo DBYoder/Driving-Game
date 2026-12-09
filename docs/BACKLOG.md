@@ -225,7 +225,7 @@ Where the work goes: the Kalona work is on the `kalona` branch (pull request #20
     (`any_open`), so the pause key opened the pause menu over them, and `close_all` left How
     it works up. Each game now lists its screens once (`screens()`), and both use the list.
 
-### A6. What the graphics cost, measured as well as can be here
+### A6. What the graphics cost, measured as well as can be here (done)
 - **Why:** `GRAPHICS_NEXT.md` A2 needs a real device. Until then: the software renderer runs
   the shaders on the processor, so its frame time rises and falls with what they cost. That
   makes it a rough stand-in.
@@ -233,6 +233,17 @@ Where the work goes: the Kalona work is on the `kalona` branch (pull request #20
   the same preset. Where the branch is slower, put each shader back in turn to find the cost.
 - **Done when:** a table goes in `GRAPHICS_NEXT.md` A2. Anything that costs a lot and shows
   little is cut or made a setting.
+- **What it found** (the tables are in `GRAPHICS_NEXT.md` A2):
+  - In software the branch is 10 to 22% slower than `v0.9.8` on Low and Medium, in every
+    condition. It's the shaders' work per pixel: the draw calls and triangles barely moved,
+    and with the old shaders put back the branch is as fast as `v0.9.8`.
+  - The clouds' shadows were the dearest single thing (4.7 ms of Low's 8.5 ms more), then the
+    ground's shader (2.4) and the buildings' and trees' (2.2).
+  - Software charges for code a frame doesn't use (both sides of a branch), so these are the
+    most it could cost. Only a real device can say what it does cost (still on the owner's
+    list).
+- **Done about it:** Low has no clouds' shadows now, as it has no sun shadows. On a GPU it
+  skips their code. Medium and High are unchanged.
 
 ### A7. Sound that's recorded, not made up
 - **Why:** every sound in the game is made by code: the engine, the tires, rain, the sirens,
@@ -283,6 +294,9 @@ Where the work goes: the Kalona work is on the `kalona` branch (pull request #20
 
 ## Done
 (Newest first.)
+- **A6. The graphics' cost, in software.** 10 to 22% slower than `v0.9.8` on Low and
+  Medium, all of it the shaders' work per pixel; the clouds' shadows the most, then the
+  ground's and the buildings' shaders. Low leaves the clouds' shadows out now.
 - **A5. Split `menus.gd` by game.** The hub, settings and records stay in `Menus`; the
   driving game's screens, the farm's and the farm's cards have files of their own. Nothing
   changes on screen.
