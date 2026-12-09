@@ -558,9 +558,9 @@ func _settle_yours(lot: Lot) -> void:
 		var fee := farm.no_sale(lot)
 		money = farm.spendable()
 		passed += 1
-		result = "%s They go home with you: the barn's no-sale fee and the trucking there and back, %s." % [
+		result = "%s They go home with you: the barn's no-sale fee%s, %s." % [
 			"No sale at %s: under your floor of %s." % [_price(auction.bid), _price(lot.floor)] if auction.high else "No sale: nobody'd start them.",
-			_money(fee)]
+			" (in your own trailer)" if lot.hauled else " and the trucking there and back", _money(fee)]
 		return
 	var into := lot.into()
 	var net := farm.sold(lot, auction.bid)
@@ -570,8 +570,9 @@ func _settle_yours(lot: Lot) -> void:
 	sold_margin += net - into
 	if auction.high is Regular:
 		(auction.high as Regular).bought(lot, auction.bid)
-	result = "Sold to %s at %s: %s after the barn's fees and the trucking, %s on what was in them (%s a head)." % [
-		_who_is(auction.high), _price(auction.bid), _money(net), _signed(net - into), _signed((net - into) / lot.head)]
+	result = "Sold to %s at %s: %s after the barn's fees%s, %s on what was in them (%s a head)." % [
+		_who_is(auction.high), _price(auction.bid), _money(net), "" if lot.hauled else " and the trucking", _signed(net - into),
+		_signed((net - into) / lot.head)]
 
 
 ## The sale's over: how you did.
@@ -731,9 +732,9 @@ func _refresh() -> void:
 	_guide.text = "This week, most cattle like these bring %s to %s." % [_price(snappedf(low, 1.0)), _price(snappedf(high, 1.0))]
 	if lot.mine():
 		var each := lot.into() / lot.head
-		_plan_text.text = "In them: %s a head, what you paid and the feed since. They break even at %s, after the commission (%s), and the yardage, the checkoff and the trucking ($%d a head).%s%s" % [
-			_money(each), _price(snappedf(break_even(lot), 0.25)), Notebook.commission(), roundi(Farm.selling_fees()),
-			"\nBuyers see an uneven lot." if lot.uneven() else "", _grid_text(lot)]
+		_plan_text.text = "In them: %s a head, what you paid and the feed since. They break even at %s, after the commission (%s), and the yardage, the checkoff%s ($%d a head).%s%s%s" % [
+			_money(each), _price(snappedf(break_even(lot), 0.25)), Notebook.commission(), " (you hauled them)" if lot.hauled else " and the trucking",
+			roundi(Farm.selling_fees(lot.hauled)), _haul_text(lot), "\nBuyers see an uneven lot." if lot.uneven() else "", _grid_text(lot)]
 		_top.text = "Your floor:  %s" % _price(lot.floor) if lot.floor > 0.0 else "No floor: they'll sell"
 	elif plan.ok and plan.has("calf"):
 		_plan_text.text = "Keep them for their calves: calving about %s, weaned about %s at %s# (%s then). Bred back, she'd bring about %s.\n%s a head after her keep, the bull and selling.\nBreak-even today: %s" % [
@@ -793,8 +794,15 @@ func _who_is(b: Bidder) -> String:
 ## What your own `lot` has to bring to pay what's in them, $/cwt (or a head), before the barn's
 ## commission, its yardage, the checkoff and the trucking there come out.
 static func break_even(lot: Lot) -> float:
-	var each := (lot.into() / lot.head + Farm.selling_fees()) / (1.0 - Notebook.COMMISSION)
+	var each := (lot.into() / lot.head + Farm.selling_fees(lot.hauled)) / (1.0 - Notebook.COMMISSION)
 	return each if CattleMarket.per_head(lot.kind) else each / lot.weight * 100.0
+
+
+## What your haul did to `lot` (Haul), if it came in your trailer: "" if not.
+static func _haul_text(lot: Lot) -> String:
+	if lot.shrink < 0.0:
+		return "\nThey came off your trailer fresh."
+	return "\nThey shrank %.1f%% on the way in." % (lot.shrink * 100.0) if lot.shrink > 0.0 else ""
 
 
 ## "$312.25" a hundredweight, "$2,650 a head".

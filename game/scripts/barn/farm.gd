@@ -97,6 +97,9 @@ var bqa := ""  ## the Thursday you were BQA certified ("": never): the packers b
 var sale_lot := 0  ## how far this Thursday's sale's got (the ring's next lot, plus one; 0: not started)
 var hay_lot := 0  ## and the hay sale
 var next_tag := 0  ## the last ear tag put in (item 25: Herd)
+var haul_own := false  ## you haul what you sell yourself, a load of it, in your pickup and trailer (BACKLOG A8: Haul)...
+var haul_stress := -1.0  ## ...this Thursday's haul: how hard it was on them (-1: no haul yet)...
+var haul_trucked := false  ## ...and it ended in a wreck, so the trucker brought them after all
 var seed_value := 0
 var rng := RandomNumberGenerator.new()
 
@@ -461,7 +464,48 @@ func consign(market: CattleMarket) -> Array[Lot]:
 				var worth := market.price(lot.kind, day, lot.quality, lot.weight, lot.sex, lot.holstein)
 				lot.floor = snappedf(floor_share * worth, 5.0 if CattleMarket.per_head(lot.kind) else 0.25)
 			lots.append(lot)
+	if haul_stress >= 0.0:  # (the floors are on what they'd have been worth: the haul's yours to answer for)
+		for lot: Lot in Haul.load_of(lots):
+			lot.hauled = not haul_trucked
+			Haul.apply(lot, haul_stress)
 	return lots
+
+
+## The lots the pens marked to sell that'd go in your trailer, one load (Haul.load_of()).
+func haul_load(market_: CattleMarket) -> Array[Lot]:
+	var keep := haul_stress
+	haul_stress = -1.0
+	var lots := Haul.load_of(consign(market_))
+	haul_stress = keep
+	return lots
+
+
+## You've hauled this Thursday's load to the barn (`haul`): its lots go through the ring as the
+## haul left them (consign()), and it's news.
+func haul_done(haul: Haul, market_: CattleMarket) -> void:
+	var load := haul_load(market_)
+	var head := 0
+	for lot: Lot in load:
+		head += lot.head
+	haul_stress = haul.stress
+	haul_trucked = haul.wrecked
+	notes.insert(0, haul_news(head, haul))
+
+
+## What's said of a haul of `head` head: how the ride was, and what it cost them.
+static func haul_news(head: int, haul: Haul) -> String:
+	if haul.wrecked:
+		return "Your haul ended in a wreck: the trucker brought your %d head in, shook up (%s of their weight off them)." % [head,
+			_share(Haul.shrink_for(haul.stress))]
+	var shrink := Haul.shrink_for(haul.stress)
+	var said := "You hauled %d head to the sale yourself, a %s ride: " % [head, haul.ride()]
+	if shrink <= 0.0:
+		return said + "they came off fresh, and you saved the trucker's %s." % SaleRingScreen._money(TRUCKING * head)
+	return said + "they shrank %s on the way in%s." % [_share(shrink), ", and bruised" if Haul.bruise_for(haul.stress) > 0.0 else ""]
+
+
+static func _share(x: float) -> String:
+	return "%.1f%%" % (x * 100.0)
 
 
 ## `cattle` sorted into lots: each kind apart (a feeder fed heavy enough's fat cattle), and
@@ -492,14 +536,16 @@ static func sort_out(cattle: Array, by_weight: bool) -> Array:
 
 
 ## Your `lot` sold at `price`: out of the pens, and what it brought, less the barn's commission,
-## its yardage and the checkoff, and the trucking there, in the bank. Returns that.
+## its yardage and the checkoff, and the trucking there (unless you hauled them), in the bank.
+## Returns that.
 func sold(lot: Lot, price: float) -> float:
 	var gross := lot.total(price)
-	var net := gross * (1.0 - Notebook.COMMISSION) - selling_fees() * lot.head
+	var net := gross * (1.0 - Notebook.COMMISSION) - selling_fees(lot.hauled) * lot.head
 	bank.pay("commission", gross * Notebook.COMMISSION)
 	bank.pay("yardage", YARDAGE * lot.head)
 	bank.pay("checkoff", Notebook.CHECKOFF * lot.head)
-	bank.pay("trucking", TRUCKING * lot.head)
+	if not lot.hauled:
+		bank.pay("trucking", TRUCKING * lot.head)
 	for pen: Pen in pens:
 		for a: Bovine in lot.cattle + lot.calves:
 			pen.cattle.erase(a)
@@ -508,19 +554,21 @@ func sold(lot: Lot, price: float) -> float:
 
 
 ## Your `lot` didn't sell: home again, at the barn's fee and the trucking there and back
-## (returned).
+## (in your own trailer: just the fee). Returns what it cost.
 func no_sale(lot: Lot) -> float:
-	var fee := (NO_SALE_FEE + 2.0 * TRUCKING) * lot.head
+	var trucking := 0.0 if lot.hauled else 2.0 * TRUCKING * lot.head
+	var fee := NO_SALE_FEE * lot.head + trucking
 	bank.pay("no-sale", NO_SALE_FEE * lot.head)
-	bank.pay("trucking", 2.0 * TRUCKING * lot.head)
+	if trucking > 0.0:
+		bank.pay("trucking", trucking)
 	cash -= fee
 	return fee
 
 
 ## $ a head that comes off what one of yours brings besides the commission: the yardage, the
-## checkoff and the trucking to the barn.
-static func selling_fees() -> float:
-	return YARDAGE + Notebook.CHECKOFF + TRUCKING
+## checkoff and the trucking to the barn (none, `hauled` in your own trailer).
+static func selling_fees(hauled := false) -> float:
+	return YARDAGE + Notebook.CHECKOFF + (0.0 if hauled else TRUCKING)
 
 
 ## What `lot` at `price` costs you to get home: what you pay, the trucking, and the shots if
@@ -619,6 +667,8 @@ func week() -> void:
 	hay_to_sale = SaleDay.special_on(date) != SaleDay.THANKSGIVING  # (no hay sale on Thanksgiving)
 	sale_lot = 0
 	hay_lot = 0
+	haul_stress = -1.0
+	haul_trucked = false
 	rain_chance = forecast()
 	var hay_news: Array[String] = []  # (first: the pens' news can wait)
 	if last_bought_in > 0.01:
