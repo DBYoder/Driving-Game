@@ -40,7 +40,7 @@ UTM 15N E 602197, z is metres south of N 4592402.
 |---|---|---|---|
 | The four-way (both routes' start) | 1st St & E Ave | (5121, −1093) | Yes |
 | **Casey's** | 601 E Ave: the 6th St corner of E Ave | ≈ (5960, −1140), 840 m east of the four-way | Ground and lidar buildings yes. E Ave east of the route's end isn't a road in the data. |
-| **Kalona Sales Barn** | 121 9th St | ≈ (6290, −775), 9th St between A and B Ave | At the edge: the lidar buildings reach ±1000 m from the road and the barn is 999 m out. The streets stop at 7th St. |
+| **Kalona Sales Barn** | 121 9th St | ≈ (6290, −775), 9th St between A and B Ave | Yes: built at its spot by hand since BACKLOG A9 (`sale_barn.gd`): the sale building, its pens and two unloading chutes. |
 | **Kalona airpark** (closed) | F7R6+MW → 41.4917 N, 91.7377 W | (3174, −1708), 650 m south of IA 22, about 2 km west of the four-way | Yes, well inside |
 
 The Casey's and the barn positions come from the street grid and the address numbers. I'll

@@ -273,10 +273,30 @@ Where the work goes: the Kalona work is on the `kalona` branch (pull request #20
 - **Done when:** it can be played from the farm's screen and back, with tests and a QA walk.
   It needs A9.
 
-### A9. The sale barn built in town
-- **Why:** the haul needs somewhere to go, and the town has an empty lot where the barn is.
+### A9. The sale barn built in town (done)
+- **Why:** the haul needs somewhere to go. The town had the lidar's plain boxes where the
+  barn is.
 - **Do:** the barn's outside, the pens and the unloading chute at its real place.
 - **Done when:** it's in the town bake, with pictures.
+- **What's in** (`scripts/world/sale_barn.gd`, Highway 22's `landmarks.json`): at 121 9th
+  St, the lidar's boxes there make way for:
+  - **The sale building**, built to the owner's photo of its north side. It's white-painted
+    block, two stories, under a parapet that steps up toward 9th St. KALONA SALES BARN runs
+    across it in black, over two roll-up doors. It has a man door, windows in dark frames, the
+    exhaust fan and a floodlight, and a low wing on the east end under a dark steel roof.
+  - **The pen barn** behind it, south to the yard. A tall middle under a galvanized gable
+    covers the alley, with lean-tos each side over pipe-fenced pens.
+  - **The covered pens** east of that, and two steel sheds.
+  - **About 70 head of cattle** in most of the pens.
+  - **Two unloading chutes** at the pen barn's south end, off the gravel yard. Each has solid
+    sides and a floor at a trailer's height that slopes down into the barn. Yellow bumper
+    posts stand at the mouth, with the chute's number and a light over it.
+  - The windows and lights come on at night.
+- **For A8:** `Landmarks.sale_barn.docks` gives each chute's mouth, at a trailer's floor
+  height and facing the yard. A trailer backs north into it. The tests check that the chutes
+  and 20 m of yard in front of them are clear.
+- **Left as the lidar has them:** the big shed north-east of the barn and the small building
+  at its north-west corner. Nothing says what they are.
 
 ### A10. The crop duster
 - **Do:** start with flying one field from the airpark (`COLLECTION_PLAN.md` §5).
@@ -306,6 +326,10 @@ Where the work goes: the Kalona work is on the `kalona` branch (pull request #20
 
 ## Done
 (Newest first.)
+- **A9. The sale barn built in town.** At 121 9th St, after the owner's photo:
+  - the white block sale building with its name across the north side;
+  - the pen barn and covered pens, with cattle;
+  - two unloading chutes off the gravel yard, ready for the haul (A8).
 - **A6. The graphics' cost, in software.** 10 to 22% slower than `v0.9.8` on Low and
   Medium, all of it the shaders' work per pixel; the clouds' shadows the most, then the
   ground's and the buildings' shaders. Low leaves the clouds' shadows out now.

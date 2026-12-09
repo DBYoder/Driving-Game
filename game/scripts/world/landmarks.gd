@@ -12,8 +12,8 @@ extends Node3D
 ## brick smokestack, steel silos and the big metal plant buildings. Sizes and heights
 ## are off the 2019 lidar; the look is off a photo.
 ##
-## Highway 22's are in wellman.gd (downtown Wellman and its water tower) and caseys.gd (the
-## Casey's in Kalona), Mid-Prairie High School here.
+## Highway 22's are in wellman.gd (downtown Wellman and its water tower), caseys.gd (the
+## Casey's in Kalona) and sale_barn.gd (the Kalona Sales Barn), Mid-Prairie High School here.
 ##
 ## Drawn with the scenery's shader, so the roofs take the snow and the windows light up
 ## at night. Solid, like the rest of the buildings.
@@ -72,6 +72,9 @@ var lamps := {"street": PackedVector3Array(), "lot": PackedVector3Array(), "glob
 ## The Casey's, on a route that has it (CaseysLandmark): {floor: its floor's Transform3D (x east,
 ## z out its front), width, depth}, for the hub's view from inside (CaseysInside). Empty if not.
 var caseys := {}
+## The sale barn, on a route that has it (SaleBarnLandmark): {docks: each unloading chute's
+## Transform3D at its mouth, at a trailer's floor height, z out of the chute}. Empty if not.
+var sale_barn := {}
 
 
 func setup(r: RouteData) -> void:
@@ -94,6 +97,8 @@ func setup(r: RouteData) -> void:
 				WellmanLandmarks.new(self).water_tower(l)
 			"caseys":
 				CaseysLandmark.new(self).build(l)
+			"sale_barn":
+				SaleBarnLandmark.new(self).build(l)
 			"town_street":
 				if l.get("lights", false):
 					_street_lights(l)

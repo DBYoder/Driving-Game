@@ -339,6 +339,110 @@
       ]
     },
     {
+      "id": "sale_barn",
+      "name": "Kalona Sales Barn",
+      "where": "121 9th St: the east side of 9th St between A Ave and B Ave, 390 m south of IA 22 and 1.2 km east of the four-way",
+      "note": "Off the 2019 lidar (the sale building's 27 x 21 m and 8.2 m; the pen barn's lean-tos and tall middle; the covered pens east of it), the aerial photo's lots (the yard south of the pens where trucks unload) and the owner's photo of the north side. barn, wing, pens, east_pens: [x0, z0, x1, z1]; docks: each unloading chute's mouth [x, z], west to east (a trailer backs north into it, to the pen barn's south end); sheds: [x0, z0, x1, z1, eave, ridge] (the lidar's); gravel: [x0, z0, x1, z1] each; lights: lot lights [x, z].",
+      "x": 6274.0,
+      "z": -762.0,
+      "barn": [
+        6257.0,
+        -800.0,
+        6284.0,
+        -779.0
+      ],
+      "wing": [
+        6284.0,
+        -800.0,
+        6291.0,
+        -790.0
+      ],
+      "pens": [
+        6260.0,
+        -779.0,
+        6289.0,
+        -723.0
+      ],
+      "east_pens": [
+        6294.0,
+        -766.0,
+        6327.0,
+        -729.0
+      ],
+      "docks": [
+        [
+          6274.5,
+          -716.0
+        ],
+        [
+          6283.0,
+          -716.0
+        ]
+      ],
+      "sheds": [
+        [
+          6312.0,
+          -775.7,
+          6327.0,
+          -768.7,
+          4.7,
+          6.9
+        ],
+        [
+          6294.0,
+          -777.2,
+          6309.0,
+          -773.2,
+          3.8,
+          4.5
+        ]
+      ],
+      "gravel": [
+        [
+          6262.0,
+          -723.0,
+          6294.0,
+          -716.0
+        ],
+        [
+          6251.5,
+          -716.0,
+          6266.0,
+          -706.0
+        ]
+      ],
+      "lights": [
+        [
+          6297.0,
+          -803.0
+        ],
+        [
+          6296.0,
+          -716.0
+        ]
+      ],
+      "clear": [
+        [
+          6256.0,
+          -801.0,
+          6292.0,
+          -778.0
+        ],
+        [
+          6259.0,
+          -779.0,
+          6290.0,
+          -711.0
+        ],
+        [
+          6293.0,
+          -778.0,
+          6328.0,
+          -728.0
+        ]
+      ]
+    },
+    {
       "id": "town_street",
       "name": "IA 22 through Wellman",
       "where": "from 1st Ave SE to the co-op on the west edge of town",
