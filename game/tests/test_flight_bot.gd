@@ -35,3 +35,33 @@ func test_round_the_circuit_and_down() -> void:
 	check(plane.hopper < 0.5, "and sprayed most of the load out on the way round (%.0f%% left)" % (plane.hopper * 100.0))
 	check(t < 360.0, "in %.0f s" % t)
 	plane.free()
+
+
+## A spraying pass (fly_line, the QA walk's): low and straight over rolling ground, on the line.
+func test_a_low_pass() -> void:
+	var plane := CropDuster.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(plane)
+	var ground := func(p: Vector3) -> float: return 3.0 * sin(p.z / 120.0)
+	plane.ground_height = ground
+	plane.collide = false
+	var bot := FlightBot.new(START, FAR)
+	var from := Vector3(10.0, 0.0, 0.0)
+	var to := Vector3(10.0, 0.0, -600.0)
+	plane.place_in_air(Vector3(4.0, ground.call(from) + 4.0 + CropDuster.GEAR_HEIGHT, 0.0), Vector3.FORWARD, FlightBot.CRUISE)
+	bot.fly_line(from, to, 4.0)
+	plane.driver = bot
+	var t := 0.0
+	var lowest := INF
+	var highest := 0.0
+	var widest := 0.0
+	while bot.phase == "line" and t < 30.0 and plane.wrecked == "":
+		plane.step(DT)
+		t += DT
+		if plane.global_position.z < -150.0:  # (settled on the line)
+			lowest = minf(lowest, plane.height())
+			highest = maxf(highest, plane.height())
+			widest = maxf(widest, absf(plane.global_position.x - 10.0))
+	check(plane.wrecked == "" and bot.phase == "lined", "flew the pass to its end (%s, %s)" % [plane.wrecked, bot.phase])
+	check(lowest > 2.0 and highest < 7.0, "low over the ground, up and down with it: %.1f to %.1f m" % [lowest, highest])
+	check(widest < 2.0, "on the line (%.1f m off at most)" % widest)
+	plane.free()

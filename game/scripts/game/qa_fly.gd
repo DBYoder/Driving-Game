@@ -3,14 +3,19 @@ extends Node
 ## A scripted walk through the crop duster's free flight (docs/BACKLOG.md A10), the way a player
 ## would go:
 ##   HighwayOne --headless --fixed-fps 60 -- --qa-fly --route=highway22
-## The hub's Crop dusting line → in the plane on the airpark's strip → the bot (FlightBot) takes
-## off, flies a circuit and lands back on the strip → flown into the hangar (back on the strip a
+## The hub's Crop dusting line → in the plane on the airpark's strip, a job to do → the bot
+## (FlightBot) takes off, flies a circuit and lands back on the strip, where the tender fills the
+## hopper → the job's field sprayed pass by pass, low (landing to reload when the hopper runs dry),
+## and paid on the strip (the job card) → the next job → flown into the hangar (back on the strip a
 ## few seconds later) → off the north edge of the map (the warning, then back on the strip) → the
 ## pause menu's lines for a flight, Start over on the strip, Back to Kalona (the car and the hub
 ## put back) → in again and Drive a car instead (the garage). Checks each does what it should;
 ## prints a report and exits 0/1.
 
 const FLY_LIMIT := 420.0  ## s: the bot's circuit should be flown in this
+const PASS_GAP := 18.0  ## m between the passes over the field: a swath apart
+const LEAD_IN := 200.0  ## m: each pass starts this far short of the field
+const SPRAY_OVER := 4.0  ## m: the wheels over the crop on a pass
 
 var main: Node
 var _steps: Array[Callable] = []
@@ -22,6 +27,17 @@ var _bot: FlightBot
 var _flown := 0.0
 var _crash := ""  ## the last crash's reason
 var _warned := ""  ## the edge-of-the-map warning, once it's up
+var _passes: Array = []  ## [from, to] (x/z on the ground): over the field and on past it
+var _pass := -1  ## the pass being flown (-1: none)
+var _resume := -INF  ## m along the pass: spray from here (after a reload, where it ran dry)
+var _reloading := false
+var _reloads := 0
+var _passes_done := false
+var _job_title := ""
+var _job_rect := Rect2()
+var _hopper_left := 1.0  ## (what's left in it, from pass to pass)
+var _paid := {}
+var _before := [0.0, 0.0, 0.0]  ## the order's on_field, twice and off_field before the passes
 
 
 func _ready() -> void:
@@ -71,6 +87,67 @@ func _ready() -> void:
 			_expect(plane.on_ground and side < float(flight.airpark.half_width) and down > 0.0 and down < a.distance_to(b),
 				"stopped on the strip (%.0f m from its middle, %.0f m down it)" % [side, down])
 			_expect(_flown < FLY_LIMIT, "in %.0f s" % _flown)
+			# The job.
+			var order := flight.order
+			_expect(order != null and flight.marker != null and order.wet == 0,
+				"a job: %s (%d acres of %s, %s), %s" % [order.title, roundi(order.acres()), order.crop, order.product,
+				order.bearing_from(plane.global_position)] if order != null else "a job")
+			_expect(order != null and order.off_field > 0.0, "the bot's spray round the circuit all drifted off (from 380 ft up)")
+			_expect(flight.hud.loading and flight.hud._job.text.contains("Loading the hopper"),
+				"stopped on the strip, the tender fills the hopper (\"%s\")" % flight.hud._job.text.get_slice("\n", 3))
+			_hold(Flight.RELOAD_SECONDS + 1.0, func() -> bool: return plane.hopper >= 1.0),
+		func():
+			var plane := flight.plane
+			_expect(plane.hopper >= 1.0, "full again")
+			_before = [flight.order.on_field, flight.order.twice, flight.order.off_field]
+			# Pass after pass up and down the field, low (the plane flies through any fence-row trees
+			# on the way in: this checks the job, not the flying).
+			_job_title = flight.order.title
+			_job_rect = flight.order.rect
+			_plan_passes(flight.order)
+			plane.collide = false
+			_pass = 0
+			_fly_pass()
+			_hold(900.0, func() -> bool: return _passes_done),
+		func():
+			var plane := flight.plane
+			var order := flight.order
+			plane.collide = true
+			plane.spray = false
+			_expect(_pass >= _passes.size() and flight._since_crash < 0.0, "%d passes over the field, no crash" % _passes.size())
+			_expect(_reloads >= 1, "landed to reload when the hopper ran dry (%d time%s)" % [_reloads, "" if _reloads == 1 else "s"])
+			_expect(order.done(), "the field's done: %d%% of it wet" % floori(order.coverage() * 100.0))
+			var on: float = order.on_field - _before[0]
+			var twice: float = order.twice - _before[1]
+			var off: float = order.off_field - _before[2]
+			var total := on + twice + off
+			_expect(off / total < 0.12 and twice / total < 0.3, "on the passes, %d%% drifted off it and %d%% went on twice (where they overlap), of %.1f hoppers"
+				% [roundi(off / total * 100.0), roundi(twice / total * 100.0), total])
+			_expect(flight.hud._job.text.contains("land on the strip to be paid"), "the gauges say to land and be paid")
+			# Down on the strip.
+			plane.driver = null
+			var at := flight.start_spot()
+			plane.place_on_ground(at.origin + Vector3.UP * 2.0, -at.basis.z)
+			_hold(2.0),
+		func():
+			var card: Menu = main.menus.job_card
+			_expect(flight.paid and card.visible and get_tree().paused, "stopped on the strip: paid, the job card's up")
+			_paid = flight.order.pay()
+			var text := _texts(card)
+			_expect(text.contains("The pay") and text.contains(DusterRecords.money(_paid.total)),
+				"the job card: %s for %s (%s flying it, %s of product wasted)" % [DusterRecords.money(_paid.total), _job_title,
+				DusterRecords.money(_paid.fee), DusterRecords.money(_paid.wasted)])
+			_expect(_paid.total > 0.0, "it paid")
+			card.open(QaMenus._line(card, "next"))
+			card.accept()
+			_hold(1.0),
+		func():
+			var plane := flight.plane
+			var order := flight.order
+			_expect(not main.menus.job_card.visible and not get_tree().paused and order != null and order.wet == 0 and not flight.paid
+				and order.rect != _job_rect, "Take the next job: %s" % (order.title if order != null else "none"))
+			_expect(plane.on_ground and plane.global_position.distance_to(flight.start_spot().origin) < 3.0 and plane.hopper >= 1.0,
+				"on the strip, the hopper full")
 			# Into the hangar, low, hands off.
 			plane.driver = null
 			plane.pitch_in = 0.0
@@ -152,10 +229,107 @@ func _physics_process(delta: float) -> void:
 	var flight: Flight = main.flight
 	if not flight.active:
 		return
-	if _bot != null and flight.plane.driver == _bot:
+	if _bot != null and flight.plane.driver == _bot and _pass < 0:
 		_flown += delta
+	_drive_passes()
 	if flight.hud.warning != "":
 		_warned = flight.hud.warning
+
+
+## The passes over `order`'s field: north and south (its long way), PASS_GAP apart, each from
+## LEAD_IN short of it to just past it.
+func _plan_passes(order: WorkOrder) -> void:
+	_passes.clear()
+	var r := order.rect
+	var x := r.position.x + PASS_GAP / 2.0
+	var south := true
+	while x < r.end.x + PASS_GAP / 2.0 - 2.0:
+		var x_ := minf(x, r.end.x - PASS_GAP / 2.0)
+		var north_end := Vector3(x_, 0.0, r.position.y)
+		var south_end := Vector3(x_, 0.0, r.end.y)
+		if south:
+			_passes.append([north_end + Vector3(0, 0, -LEAD_IN), south_end + Vector3(0, 0, 10.0)])
+		else:
+			_passes.append([south_end + Vector3(0, 0, LEAD_IN), north_end + Vector3(0, 0, -10.0)])
+		south = not south
+		x += PASS_GAP
+
+
+## Onto pass `_pass`, at its start (or LEAD_IN short of where it ran dry), low and level.
+func _fly_pass() -> void:
+	var flight: Flight = main.flight
+	var plane := flight.plane
+	var from: Vector3 = _passes[_pass][0]
+	var to: Vector3 = _passes[_pass][1]
+	var along := (to - from).normalized()
+	var start := from
+	if _resume > -INF:
+		start = from + along * maxf(_resume - LEAD_IN, 0.0)
+	var over := flight.order.top + SPRAY_OVER
+	start.y = flight.route.terrain.height_at(start.x, start.z) + over + CropDuster.GEAR_HEIGHT
+	main.world.warm_up(start)
+	plane.place_in_air(start, along, FlightBot.CRUISE)
+	plane.hopper = _hopper_left
+	plane.spray = false
+	_bot.fly_line(from, to, over)
+	plane.driver = _bot
+
+
+## The passes, flown a tick at a time: the spray on over the field, a landing to reload when the
+## hopper runs dry, and on to the next pass at the end of one.
+func _drive_passes() -> void:
+	if _pass < 0 or _passes_done:
+		return
+	var flight: Flight = main.flight
+	var plane := flight.plane
+	if flight._since_crash >= 0.0:
+		_passes_done = true
+		return
+	if _reloading:
+		if plane.hopper >= 1.0:
+			_reloading = false
+			_hopper_left = 1.0
+			_fly_pass()
+		return
+	var p := plane.global_position
+	var from: Vector3 = _passes[_pass][0]
+	var to: Vector3 = _passes[_pass][1]
+	var along := (to - from).normalized()
+	var done_along := (Vector3(p.x, 0.0, p.z) - from).dot(along)
+	plane.spray = flight.order.rect.has_point(Vector2(p.x, p.z)) and done_along >= _resume
+	_hopper_left = plane.hopper
+	if plane.hopper <= 0.0:
+		# Dry: down on the strip (stopped, empty) for the tender, then back where it ran dry.
+		_reloads += 1
+		_reloading = true
+		_resume = done_along - 2.0
+		plane.spray = false
+		plane.driver = null
+		plane.pitch_in = 0.0
+		plane.roll_in = 0.0
+		plane.throttle_in = 0.0
+		var at := flight.start_spot()
+		plane.place_on_ground(at.origin + Vector3.UP * 2.0, -at.basis.z)
+		plane.hopper = 0.0
+		return
+	if _bot.phase == "lined":
+		_pass += 1
+		_resume = -INF
+		if _pass >= _passes.size():
+			_passes_done = true
+			plane.spray = false
+			return
+		_fly_pass()
+
+
+## Every label's text in a menu (its body included), one string.
+func _texts(node: Node) -> String:
+	var out := ""
+	for child in node.get_children():
+		if child is Label:
+			out += (child as Label).text + "\n"
+		out += _texts(child)
+	return out
 
 
 func _process(delta: float) -> void:

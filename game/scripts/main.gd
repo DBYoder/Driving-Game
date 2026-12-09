@@ -62,10 +62,11 @@ extends Node3D
 ##                        barn's yard, backed up to a chute and into the ring; then a wreck, the
 ##                        pause menu's trucker, Start the haul over and Back to your farm; exit 0/1
 ##                        (on Highway 22 either way: --route=highway22 or highway22_east)
-##   --fly                the crop duster: a free flight from the Kalona airpark's strip (Highway 22)
+##   --fly                the crop duster: a job from the Kalona airpark's strip (Highway 22)
 ##   --qa-fly             the flight: from the hub's Crop dusting line, the bot's takeoff, circuit and
-##                        landing, a crash and back on the strip, off the edge of the map, the pause
-##                        menu's lines and back to the hub; exit 0/1 (on Highway 22)
+##                        landing, the job's field sprayed pass by pass (a reload on the way) and paid,
+##                        a crash and back on the strip, off the edge of the map, the pause menu's
+##                        lines and back to the hub; exit 0/1 (on Highway 22)
 ##   --smoke-test         load everything, drop the car on the road, check it, exit 0/1
 ##   --benchmark          autopilot at 70 mph for 40 s, print fps, draw calls, triangles
 ##                        (--budget-draw-calls=<n> --budget-triangles=<k>: exit 1 if over;
@@ -135,7 +136,7 @@ var challenge: Challenge  ## the daily challenge being driven, or null
 var haul_run: HaulRun  ## your farm's cattle to the sale in the pickup and stock trailer (start_haul)
 var _haul_farm: Farm  ## the farm whose cattle are on the trailer
 var _cops_were := true  ## (the haul turns the speed traps off, and back as they were)
-var flight: Flight  ## the crop duster's free flight from the airpark (start_flight)
+var flight: Flight  ## the crop duster, on a job from the airpark (start_flight)
 var _flight_was := {}  ## (the flight turns the speed traps and the deer off: as they were)
 ## Set when the game reloaded on another route: open the garage again ("garage" or
 ## "practice") on the new route, which takes over from --route; "challenge": start the daily
@@ -306,7 +307,8 @@ func _ready() -> void:
 	hud.haul = haul_run
 	flight = Flight.new()
 	add_child(flight)
-	flight.setup(route, world.landmarks.airpark)
+	flight.setup(route, world.landmarks.airpark, world.fields)
+	flight.job_done.connect(_on_job_done)
 	flight.hud.touch = Touch.active
 	Touch.changed.connect(func(on: bool): flight.hud.touch = on)
 	garage = CarSelect.new()
@@ -345,6 +347,12 @@ func _ready() -> void:
 			open_title())
 	menus.haul.connect(start_haul)
 	menus.fly.connect(start_flight)
+	menus.job_card.chosen.connect(func(id: String):
+		if id == "home":
+			_flight_home()
+		else:
+			_next_job())
+	menus.job_card.closed.connect(_next_job)
 	menus.to_driving.connect(_to_driving)
 	menus.to_hub.connect(_to_hub)
 	menus.quit.connect(func(): get_tree().quit())
@@ -971,7 +979,7 @@ func _haul_labels(on: bool) -> void:
 
 
 ## The hub's Crop dusting (Menus.fly, BACKLOG A10): the crop duster on the Kalona airpark's
-## strip, a free flight (Flight): nothing's scored or saved, and no speed traps or deer. On a
+## strip with a job to do (Flight, WorkOrder), on a summer day, no speed traps or deer. On a
 ## route without the airpark the game reloads on Highway 22 for it first (in tests, which can't,
 ## the hub says where it is).
 func start_flight() -> void:
@@ -1001,6 +1009,8 @@ func start_flight() -> void:
 	car.driver = null
 	car.visible = false
 	car.process_mode = Node.PROCESS_MODE_DISABLED  # (out of the physics too: parked out of the way)
+	if condition == null or condition.id != "summer":  # (spraying season)
+		apply_condition(Condition.preset("summer"))
 	camera.crash_cam = false
 	camera.showroom = false
 	hud.visible = false
@@ -1008,11 +1018,26 @@ func start_flight() -> void:
 	props.refresh()
 	livestock.refresh()
 	corn.warm_up()
-	flight.begin()
+	flight.begin(true)
 	weather.camera = flight.camera
 	world.night_lamps.camera = flight.camera
 	touch_pad.flying = true
 	_flight_labels(true)
+
+
+## A job done (Flight.job_done): kept in the records, and its pay on the job card.
+func _on_job_done(order: WorkOrder) -> void:
+	var best := DusterRecords.add_job(menus.records_path, order)
+	get_tree().paused = true
+	menus.open_job_card(order, best)
+
+
+## The job card's Take the next job: another field, from the strip.
+func _next_job() -> void:
+	menus.job_card.close()
+	get_tree().paused = false
+	flight.new_job(flight.job + 1)
+	flight.reset()
 
 
 ## The pause menu's Back to Kalona: the hub again, on its Crop dusting line.
@@ -1046,7 +1071,7 @@ func _flight_labels(on: bool) -> void:
 	pause.set_text("restart", "Start over on the strip" if on else "Restart the run")
 	pause.set_text("garage", "Drive a car instead" if on else "Change car")
 	pause.set_text("title", "Back to Kalona" if on else "Quit to the title screen")
-	pause.set_subtitle("Crop dusting: a free flight" if on else "")
+	pause.set_subtitle("Crop dusting" if on else "")
 
 
 ## The garage picked another route: build the world again for it. The whole game reloads

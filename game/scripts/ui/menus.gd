@@ -22,6 +22,7 @@ const SETTINGS := [["preset", "Graphics"], ["render_scale", "Resolution"], ["sce
 	["shadows", "Shadows"], ["fullscreen", "Display"], ["master_volume", "Volume"], ["effects_volume", "Car and effects"],
 	["radio_volume", "Radio"], ["rumble", "Controller rumble"], ["shake", "Camera shake"], ["ghost", "Ghost car"], ["touch_controls", "Touch controls"], ["farm_notes", "Notes on the farm"]]
 
+var job_card: Menu  ## the crop duster's job done: the pay (main opens it: open_job_card)
 var hub: Menu  ## where the game starts: pick a game (in the Casey's: main's CaseysInside); each has its own start screen
 var settings: Menu
 var records: Menu
@@ -64,6 +65,10 @@ func setup(path: String) -> void:
 	settings.chosen.connect(func(_id): go_back(settings, "settings"))
 	settings.closed.connect(func(): go_back(settings, "settings"))
 
+	job_card = new_menu(self, "JOB DONE", "", "center", 40, 7)
+	job_card.add_button("next", "Take the next job")
+	job_card.add_button("home", "Back to Kalona")
+
 	records = new_menu(self, "RECORDS", "Kept by game", "center", 40, 8)
 	records.add_button("back", "Back")
 	records.set_footer("Esc / B: back")
@@ -84,6 +89,38 @@ static func new_menu(parent: Node, text: String, subtitle: String, side: String,
 	parent.add_child(m)
 	m.setup(text, subtitle, side, size, panel_layer)
 	return m
+
+
+## The crop duster's job done (WorkOrder): the field, how it went, and the pay (`best`: the best
+## job yet).
+func open_job_card(order: WorkOrder, best: bool) -> void:
+	var pay := order.pay()
+	job_card.set_subtitle("%s: %d acres of %s, %s" % [order.title, roundi(order.acres()), order.crop, order.product])
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 4)
+	var how := CarSelect._label("%d%% of it wet in %d:%02d    %d%% drifted off it, %d%% sprayed twice" % [floori(order.coverage() * 100.0),
+		int(order.elapsed) / 60, int(order.elapsed) % 60, roundi(order.drift_share() * 100.0), roundi(order.twice_share() * 100.0)], 18, Look.SOFT)
+	box.add_child(how)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 40)
+	var rows := [["Flying it: %d acres at $%d" % [roundi(order.acres()), roundi(WorkOrder.RATE)], pay.fee],
+		["The product wasted", -pay.wasted]]
+	if order.crashes > 0:
+		rows.append(["%d %s" % [order.crashes, "crash" if order.crashes == 1 else "crashes"], -pay.crashes])
+	rows.append(["The pay", pay.total])
+	for r: Array in rows:
+		var name := CarSelect._label(r[0], 20, Look.INK)
+		name.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		var amount := CarSelect._label(DusterRecords.money(r[1]), 20, Look.RED if r[0] == "The pay" else Look.INK)
+		amount.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		grid.add_child(name)
+		grid.add_child(amount)
+	box.add_child(grid)
+	if best:
+		box.add_child(CarSelect._label("Your best job yet", 20, Look.RED))
+	job_card.set_body(box)
+	job_card.open()
 
 
 ## Where a menu's line is (its first, if it hasn't one).
@@ -118,11 +155,11 @@ func _on_hub(id: String) -> void:
 
 ## A screen of any game is up.
 func any_open() -> bool:
-	return ([hub, settings, records] + driving.screens() + farm_game.screens()).any(func(m: CanvasLayer): return m.visible)
+	return ([hub, settings, records, job_card] + driving.screens() + farm_game.screens()).any(func(m: CanvasLayer): return m.visible)
 
 
 func close_all() -> void:
-	for m: CanvasLayer in [hub, settings, records] + driving.screens() + farm_game.screens():
+	for m: CanvasLayer in [hub, settings, records, job_card] + driving.screens() + farm_game.screens():
 		m.visible = false
 
 
@@ -171,4 +208,9 @@ func _records_body() -> VBoxContainer:
 	box.add_child(CarSelect._label("KALONA SALES BARN", 18, Look.RED))
 	barn_records = CarSelect._label(BarnRecords.describe(records_path) + farm_game.farm_record(), 18, Look.INK)
 	box.add_child(barn_records)
+	var gap2 := Control.new()
+	gap2.custom_minimum_size = Vector2(0, 10)
+	box.add_child(gap2)
+	box.add_child(CarSelect._label("CROP DUSTING", 18, Look.RED))
+	box.add_child(CarSelect._label(DusterRecords.describe(records_path), 18, Look.INK))
 	return box

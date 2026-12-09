@@ -80,6 +80,7 @@ var alpha := 0.0  ## the wing's angle to the air, rad (as last flown)
 var ground_height: Callable
 var collide := true  ## hit the world's solid things (the ground near the focus, buildings, trunks)
 var _prop: Node3D
+var _plume: MeshInstance3D  ## the spray, while it's spraying
 
 
 func _ready() -> void:
@@ -176,6 +177,8 @@ func step(delta: float) -> void:
 	_fly(delta)
 	if _prop:
 		_prop.rotate_z(-(20.0 + 140.0 * throttle) * delta)
+	if _plume:
+		_plume.visible = spraying()
 
 
 ## The stick and the turn: roll, pitch, and the nose round with the bank.
@@ -401,3 +404,31 @@ func _build() -> void:
 	var blades := MeshInstance3D.new()
 	blades.mesh = MeshKit.finish(pt)
 	_prop.add_child(blades)
+	_plume = MeshInstance3D.new()
+	_plume.mesh = _spray_plume()
+	var mist := ShaderMaterial.new()
+	mist.shader = preload("res://shaders/crop_spray.gdshader")
+	_plume.material_override = mist
+	_plume.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_plume.visible = false
+	add_child(_plume)
+
+
+## The spray off the boom: three sheets of mist fanning back and down behind the wing, spreading
+## a little as they go (crop_spray.gdshader).
+static func _spray_plume() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	const LENGTH := 14.0
+	const ROWS := 6
+	for drop: float in [2.2, 3.4, 4.6]:
+		var row := func(f: float, u: float) -> Vector3:
+			var half := WINGSPAN / 2.0 - 0.4 + f * 1.6
+			return Vector3(lerpf(-half, half, u), -0.5 - drop * pow(f, 1.4), 1.2 + f * LENGTH)
+		for i in ROWS:
+			var f0 := float(i) / ROWS
+			var f1 := float(i + 1) / ROWS
+			for v: Vector2 in [Vector2(0, f0), Vector2(1, f0), Vector2(1, f1), Vector2(0, f0), Vector2(1, f1), Vector2(0, f1)]:
+				st.set_uv(v)
+				st.add_vertex(row.call(v.y, v.x))
+	return st.commit()

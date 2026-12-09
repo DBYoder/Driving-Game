@@ -195,7 +195,7 @@ func test_the_model() -> void:
 	var first := true
 	for child in plane.get_children():
 		var mi := child as MeshInstance3D
-		if mi and mi.mesh:
+		if mi and mi.mesh and mi.visible:  # (not the spray: it's only up spraying)
 			var b := mi.transform * mi.mesh.get_aabb()
 			box = b if first else box.merge(b)
 			first = false

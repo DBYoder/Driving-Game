@@ -30,6 +30,9 @@ var corners: Array[Vector3] = []
 var top_height := 0.0  ## m: the most it's been over the ground
 var seen: Array[String] = ["takeoff"]  ## the phases flown, in order
 var _dir := Vector3.FORWARD  ## down the strip, the way it takes off (flat)
+var _line_from := Vector3.ZERO  ## fly_line's
+var _line_to := Vector3.ZERO
+var _line_over := 5.0
 
 
 ## Off the strip from `start` toward `far`, and back down onto it the other way.
@@ -46,6 +49,15 @@ func _init(start: Vector3, far: Vector3) -> void:
 		end + _dir * FAR + right * SIDE,
 		end + _dir * FAR + right * TURN_IN,
 	]
+
+
+## Fly straight from `from` to `to` (x/z) `over` m over the ground: a pass over a field (the QA
+## walk's spraying; phase "line" till it's past `to`, then "lined").
+func fly_line(from: Vector3, to: Vector3, over: float) -> void:
+	_line_from = Vector3(from.x, 0.0, from.z)
+	_line_to = Vector3(to.x, 0.0, to.z)
+	_line_over = over
+	_next("line")
 
 
 func update(plane: CropDuster, _delta: float) -> void:
@@ -102,6 +114,19 @@ func update(plane: CropDuster, _delta: float) -> void:
 		"stopped":
 			_throttle(plane, 0.0)
 			plane.roll_in = 0.0
+		"line", "lined":
+			var along := _toward(_line_from, _line_to)
+			var off := (Vector3(p.x, 0.0, p.z) - _line_from).dot(_left_of(along))
+			var want := (along - _left_of(along) * clampf(off * 0.012, -0.5, 0.5)).normalized()
+			plane.roll_in = clampf(_heading_error(plane, want) * 4.0, -MAX_BANK, MAX_BANK)  # (tighter than _steer: on the line)
+			var ground := p.y - plane.gear_height() - h
+			var ahead: float = plane.ground_height.call(p + along * 40.0) if plane.ground_height.is_valid() else NAN
+			if is_finite(ahead):
+				ground = maxf(ground, ahead)
+			_hold_height(plane, ground + plane.gear_height() + _line_over)
+			_hold_speed(plane, CRUISE)
+			if phase == "line" and (Vector3(p.x, 0.0, p.z) - _line_to).dot(along) > 0.0:
+				_next("lined")
 
 
 ## The approach's airspeed: a third over the stall, at the weight it's carrying.

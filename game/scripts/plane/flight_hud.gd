@@ -3,7 +3,9 @@ extends CanvasLayer
 ## The crop duster's gauges over the world (Flight): the airspeed and the height over the ground
 ## at the bottom right, the throttle and the hopper at the bottom left, and in the middle the
 ## stall warning, a warning off the edge of the map and a crash's message; the keys for the
-## first few seconds (and while paused), the camera's view when it changes.
+## first few seconds (and while paused), the camera's view when it changes. On a job (`order`),
+## the work order at the top left: the field, which way it is (the pointer turns with the plane),
+## how much of it's wet and how much has drifted off it, and what to do next.
 
 const HINT_SHOWN := 12.0
 const HINT_FADE := 1.5
@@ -14,6 +16,10 @@ const FEET := 3.28084
 var plane: CropDuster
 var warning := ""  ## Flight's (the edge of the map)
 var touch := false
+var order: WorkOrder  ## the job (Flight's; null: a free flight)
+var loading := false  ## the tender truck's filling the hopper (Flight says)
+var _job: Label
+var _pointer: Control
 var _speed: Label
 var _height: Label
 var _throttle: ProgressBar
@@ -44,6 +50,13 @@ func setup(p: CropDuster) -> void:
 	_view = _label(22, Control.PRESET_CENTER_TOP, Vector2(0, 76))
 	_view.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_hint = _label(15, Control.PRESET_BOTTOM_LEFT, Vector2(24, -96))
+	_job = _label(20, Control.PRESET_TOP_LEFT, Vector2(64, 18))
+	_pointer = Control.new()
+	_pointer.position = Vector2(20, 20)
+	_pointer.size = Vector2(32, 32)
+	_pointer.pivot_offset = Vector2(16, 16)
+	_pointer.draw.connect(_draw_pointer)
+	add_child(_pointer)
 	visible = false
 
 
@@ -87,14 +100,48 @@ func _process(delta: float) -> void:
 	_view_left -= delta
 	_view.visible = _view_left > 0.0
 	_hint.text = _keys()
+	_show_job()
 	_hint.modulate.a = 1.0 if get_tree().paused else clampf((HINT_SHOWN + HINT_FADE - _clock) / HINT_FADE, 0.0, 1.0)
 
 
 func _keys() -> String:
 	if touch:
-		return "Slide on the left: bank    PULL UP / NOSE DOWN: the stick    POWER / IDLE: the throttle    SPRAY: hold"
+		return "Slide on the left: bank    PULL UP / DIVE: the stick    POWER / IDLE: the throttle    SPRAY: hold"
 	return "W/S or stick: nose down/up    A/D or stick: bank    Shift/Ctrl, E/Q or triggers: throttle    Space or A: spray\n" \
 		+ "C or Y: camera    R or Back: back on the strip    Esc or Start: menu"
+
+
+## The work order's lines, and the pointer turned toward the field.
+func _show_job() -> void:
+	_job.visible = order != null
+	_pointer.visible = order != null
+	if order == null:
+		return
+	var lines := ["%s: %s, %s" % [order.title, order.crop, order.product]]
+	var here := plane.global_position
+	var way := order.bearing_from(here)
+	lines.append("Over the field" if way == "here" else "The field: " + way)
+	lines.append("Wet: %d%%    Drifted off: %d%%" % [floori(order.coverage() * 100.0), roundi(order.drift_share() * 100.0)])
+	if loading:
+		lines.append("Loading the hopper: %d%%" % roundi(plane.hopper * 100.0))
+	elif order.done():
+		lines.append("Done: land on the strip to be paid")
+	elif plane.hopper <= 0.0:
+		lines.append("The hopper's empty: land on the strip to reload")
+	elif order.coverage() == 0.0:
+		lines.append("Spray it low, 10 to 15 ft over the crop")
+	_job.text = "\n".join(lines)
+	var to := order.rect.get_center() - Vector2(here.x, here.z)
+	var ahead := -plane.global_basis.z
+	_pointer.rotation = 0.0 if way == "here" else atan2(to.x, -to.y) - atan2(ahead.x, -ahead.z)
+	_pointer.queue_redraw()
+
+
+## A gold arrowhead in a dark ring: up is straight ahead.
+func _draw_pointer() -> void:
+	var c := Vector2(16, 16)
+	_pointer.draw_circle(c, 15.0, Color(0, 0, 0, 0.45))
+	_pointer.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -11), c + Vector2(8, 8), c + Vector2(0, 3), c + Vector2(-8, 8)]), Look.GOLD)
 
 
 func _label(size: int, preset: Control.LayoutPreset, offset: Vector2) -> Label:

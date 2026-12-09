@@ -4,12 +4,20 @@ extends Node3D
 ## (Landmarks.airpark), flown by you (PlanePilot) or by a bot, with its camera (PlaneCamera) and its
 ## gauges (FlightHud). A crash puts it back on the strip a few seconds later; so does flying off the
 ## map (the corridor's detailed ground), with a warning on the way to the edge.
+##
+## On a job (begin(true), BACKLOG A10 part 3) there's a work order (WorkOrder): a field marked on
+## the ground (FieldMarker) to spray. Stopped on the strip, the tender truck by the hangar fills
+## the hopper; with the field done, stopping on the strip finishes the job (job_done: main shows
+## the pay).
 
 signal crashed(reason: String)
+signal job_done(order: WorkOrder)
 
 const RESET_AFTER := 3.5  ## s after a crash, back on the strip
 const EDGE_LOOK := 350.0  ## m ahead: the edge of the map there, the warning's up
 const OFF_MAP_HOLD := 3.0  ## s off the map: back on the strip
+const RELOAD_SECONDS := 10.0  ## s to fill an empty hopper, stopped on the strip
+const BOOM_UP := 0.85  ## m: the boom over the wheels' bottoms
 
 var plane: CropDuster
 var camera: PlaneCamera
@@ -17,16 +25,24 @@ var hud: FlightHud
 var sound: PlaneSound
 var route: RouteData
 var airpark := {}  ## Landmarks.airpark
+var fields: Fields  ## what's growing where (the jobs are on corn and soybeans)
+var order: WorkOrder  ## the job (null: a free flight)
+var job := 0  ## which job it is (WorkOrder.pick)
+var paid := false  ## the job's finished
+var marker: FieldMarker
+var tender: MeshInstance3D  ## the tender truck by the hangar
 var active := false
 var pilot: Object = PlanePilot.new()  ## who flies it (anything with update(plane, delta))
 var crashes := 0
 var _since_crash := -1.0
 var _off_map := 0.0
+var _redrawn := 0.0  ## s since the field's tint was redrawn
 
 
-func setup(r: RouteData, park: Dictionary) -> void:
+func setup(r: RouteData, park: Dictionary, f: Fields = null) -> void:
 	route = r
 	airpark = park
+	fields = f if f != null else Fields.new(r)
 	plane = CropDuster.new()
 	plane.visible = false
 	plane.process_mode = Node.PROCESS_MODE_DISABLED
@@ -43,6 +59,8 @@ func setup(r: RouteData, park: Dictionary) -> void:
 	sound = PlaneSound.new()
 	sound.plane = plane
 	add_child(sound)
+	if available():
+		_park_tender()
 
 
 ## Is there an airpark on this route to fly from?
@@ -55,8 +73,13 @@ func start_spot() -> Transform3D:
 	return airpark.start
 
 
-## In the plane on the strip, the camera behind it and the gauges up.
-func begin() -> void:
+## In the plane on the strip, the camera behind it and the gauges up; on a job (`working`), the
+## next work order.
+func begin(working := false) -> void:
+	if working:
+		new_job(job)
+	else:
+		_drop_job()
 	active = true
 	plane.process_mode = Node.PROCESS_MODE_INHERIT
 	plane.visible = true
@@ -75,6 +98,52 @@ func finish() -> void:
 	hud.visible = false
 	sound.on = false
 	camera.clear_current(false)
+	_drop_job()
+
+
+## Work order number `n` (WorkOrder.pick): its field marked, the hopper full, nothing sprayed.
+func new_job(n: int) -> void:
+	_drop_job()
+	job = n
+	order = WorkOrder.pick(route, fields, airpark, n)
+	if order == null:
+		return
+	marker = FieldMarker.new()
+	add_child(marker)
+	marker.setup(order, route.terrain)
+	hud.order = order
+	paid = false
+
+
+func _drop_job() -> void:
+	if marker != null:
+		marker.queue_free()
+		marker = null
+	order = null
+	hud.order = null
+	hud.loading = false
+	paid = false
+
+
+## Is (x, z) on the strip (or just off its edge)?
+func on_strip(p: Vector3) -> bool:
+	var a: Vector3 = airpark.a
+	var b: Vector3 = airpark.b
+	var q := Geometry2D.get_closest_point_to_segment(Vector2(p.x, p.z), Vector2(a.x, a.z), Vector2(b.x, b.z))
+	return q.distance_to(Vector2(p.x, p.z)) < float(airpark.half_width) + 5.0
+
+
+## The tender truck (a grain truck, its box full of the mix) parked on the apron by the hangar.
+func _park_tender() -> void:
+	var hangar: Rect2 = airpark.hangar
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 22
+	tender = MeshInstance3D.new()
+	tender.mesh = TrafficModels.build("grain_truck", rng)
+	var at := Vector3(hangar.position.x - 9.0, 0.0, hangar.end.y - 3.0)
+	at.y = route.terrain.height_at(at.x, at.z)
+	tender.transform = Transform3D(Basis(Vector3.UP, PI / 2.0), at)  # (facing the strip, west)
+	add_child(tender)
 
 
 ## Back on the strip at its start end, stopped, the hopper full.
@@ -94,6 +163,8 @@ func reset() -> void:
 
 func _on_crashed(reason: String) -> void:
 	crashes += 1
+	if order != null and not paid:
+		order.crashes += 1
 	_since_crash = 0.0
 	hud.message(reason, RESET_AFTER)
 	crashed.emit(reason)
@@ -116,3 +187,28 @@ func _physics_process(delta: float) -> void:
 	_off_map = _off_map + delta if is_nan(here) else 0.0
 	if _off_map > OFF_MAP_HOLD:
 		plane.crash("Flew off the map")
+		return
+	_work(delta)
+
+
+## The job: the spray onto the field, the hopper filled on the strip, and paid at the end.
+func _work(delta: float) -> void:
+	var stopped := plane.on_ground and plane.speed() < 1.0 and on_strip(plane.global_position)
+	hud.loading = stopped and plane.hopper < 1.0
+	if hud.loading:
+		plane.hopper = minf(plane.hopper + delta / RELOAD_SECONDS, 1.0)
+	if order == null or paid:
+		return
+	order.elapsed += delta
+	if plane.spraying():
+		order.spray(plane.global_position, plane.global_basis.x, plane.height() + BOOM_UP,
+			minf(delta / CropDuster.SPRAY_SECONDS, plane.hopper), order.elapsed)
+	_redrawn += delta
+	if order.changed and marker != null and _redrawn > 0.1:
+		marker.refresh()
+		_redrawn = 0.0
+	if order.done() and stopped:
+		paid = true
+		if marker != null:
+			marker.refresh()
+		job_done.emit(order)

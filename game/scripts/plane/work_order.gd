@@ -1,0 +1,220 @@
+class_name WorkOrder
+extends RefCounted
+## One field's work order for the crop duster (docs/BACKLOG.md A10, part 3): half of a
+## quarter-quarter section (20 acres) of corn or soybeans near the airpark, to spray with a
+## fungicide. Flight feeds it the spray as it's flown (spray()); it keeps which of the field's
+## 4 m squares are wet, what was sprayed twice, and what drifted off it, and works out the pay.
+##
+## - **The swath:** 18 m wide under the boom (a real Pawnee's is about 15).
+## - **Drift:** the droplets settle at FALL m/s while the wind carries them, so they land
+##   wind × height / FALL downwind: 4 m at 3 m up in this breeze, 20 m at 15. Above TOP it all
+##   blows away.
+## - **Done** at DONE_AT of the field wet: land on the strip to be paid.
+## - **The pay:** the acres at RATE, less the product wasted (sprayed twice or off the field,
+##   at LOAD_COST a hopper) and CRASH_COST a crash.
+
+const CELL := 4.0  ## m: the coverage's squares
+const SWATH := 18.0  ## m across, under the boom
+const TOP := 15.0  ## m up: sprayed from higher, it all drifts away
+const FALL := 2.5  ## m/s: how fast the droplets settle
+const AGAIN_AFTER := 2.0  ## s: a square sprayed again after this was sprayed twice
+const DONE_AT := 0.95  ## of the field wet: the job's done
+const RATE := 28.0  ## $ an acre, flown
+const LOAD_COST := 300.0  ## $ of product in a full hopper
+const CRASH_COST := 1500.0  ## $ a crash
+const ACRE := 4046.86  ## m²
+const HEADLAND := 8.0  ## m in from the cell's edge: the field's edge (a fence row, a lane)
+const NEAREST := 500.0  ## m from the strip's middle: the jobs are this far out...
+const FURTHEST := 2600.0  ## ...to this
+const ROOM := 300.0  ## m of map past each end of the field, to turn round in
+## Made-up farmers whose fields these are.
+const FARMERS := ["Ammerdahl", "Brucklin", "Feldmeier", "Grabill", "Hoverstock", "Kesselring", "Plattner",
+	"Rensberg", "Stutzheim", "Wendling", "Oberlin", "Zehrfeld"]
+
+var title := ""  ## "Kesselring's east 20"
+var crop := ""  ## Fields.CORN or Fields.SOYBEANS
+var product := "fungicide"
+var rect := Rect2()  ## the field, world x/z
+var top := 0.3  ## m: the crop's top over the ground (corn's canopy: it's tall)
+var wind := Vector2(1.0, -2.8)  ## m/s on the ground's x/z: the windsock's south breeze
+var cols := 0
+var rows := 0
+var sprayed := PackedFloat32Array()  ## when each square's last pass started (s; -1: never)
+var coats := PackedByteArray()  ## how many passes each square's had (to 255)
+var wet := 0  ## squares wet
+var on_field := 0.0  ## of a hopper: onto dry squares of the field (doing the job)
+var twice := 0.0  ## of a hopper: onto squares already wet (wasted)
+var off_field := 0.0  ## of a hopper: drifted off the field, or blew away (wasted, and the neighbors')
+var crashes := 0
+var elapsed := 0.0  ## s on the job
+var changed := false  ## (set by spray(): the field's tint wants redrawing)
+
+
+## A job on `field` (world x/z) growing `crop_`.
+func _init(field := Rect2(), crop_ := Fields.SOYBEANS, title_ := "") -> void:
+	rect = field
+	crop = crop_
+	title = title_
+	top = CornCanopy.HEIGHT if crop == Fields.CORN else 0.3
+	cols = maxi(int(ceil(rect.size.x / CELL)), 1)
+	rows = maxi(int(ceil(rect.size.y / CELL)), 1)
+	sprayed.resize(cols * rows)
+	sprayed.fill(-1.0)
+	coats.resize(cols * rows)
+
+
+## The `job`th work order out of the airpark (Landmarks.airpark): a field of corn or soybeans
+## NEAREST..FURTHEST from the strip, on the map with ROOM to turn at its ends, clear of the
+## road, the buildings and the trees. Null if there's none.
+static func pick(route: RouteData, fields: Fields, airpark: Dictionary, job: int) -> WorkOrder:
+	var spots := candidates(route, fields, airpark)
+	if spots.is_empty():
+		return null
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(job) + 7
+	var spot: Array = spots[(job * 7 + rng.randi() % 5) % spots.size()]
+	var farmer: String = FARMERS[rng.randi() % FARMERS.size()]
+	var o := WorkOrder.new(spot[0], spot[1], "%s's %s 20" % [farmer, spot[2]])
+	o.product = "fungicide" if spot[1] == Fields.CORN or rng.randf() < 0.6 else "insecticide (aphids)"
+	return o
+
+
+## Every field a job could be on: [Rect2, crop, "east" / "west"], nearest the strip first.
+static func candidates(route: RouteData, fields: Fields, airpark: Dictionary) -> Array:
+	var a: Vector3 = airpark.a
+	var b: Vector3 = airpark.b
+	var middle := Vector2((a.x + b.x) / 2.0, (a.z + b.z) / 2.0)
+	var home := fields.cell_at(middle.x, middle.y)
+	var reach := int(ceil(FURTHEST / Fields.FIELD_SIZE)) + 1
+	var out := []
+	for dz in range(-reach, reach + 1):
+		for dx in range(-reach, reach + 1):
+			var cell := home + Vector2i(dx, dz)
+			var corner := fields.offset + Vector2(cell) * Fields.FIELD_SIZE
+			var center := corner + Vector2.ONE * Fields.FIELD_SIZE / 2.0
+			var crop_ := fields.crop_at(center.x, center.y)
+			if crop_ != Fields.CORN and crop_ != Fields.SOYBEANS:
+				continue
+			var d := center.distance_to(middle)
+			if d < NEAREST or d > FURTHEST:
+				continue
+			for half: int in 2:
+				var x0 := corner.x + half * Fields.FIELD_SIZE / 2.0
+				var r := Rect2(x0 + HEADLAND, corner.y + HEADLAND, Fields.FIELD_SIZE / 2.0 - 2.0 * HEADLAND,
+					Fields.FIELD_SIZE - 2.0 * HEADLAND)
+				if _clear(route, r):
+					out.append([r, crop_, "west" if half == 0 else "east", d])
+	out.sort_custom(func(p: Array, q: Array) -> bool: return p[3] < q[3])
+	return out
+
+
+## On the map with room to turn at its ends, off the road, and nothing standing in it.
+static func _clear(route: RouteData, r: Rect2) -> bool:
+	var grown := r.grow_individual(60.0, ROOM, 60.0, ROOM)
+	for i in 5:
+		for j in 9:
+			var p := grown.position + grown.size * Vector2(i / 4.0, j / 8.0)
+			if is_nan(route.terrain.height_at(p.x, p.y)):
+				return false
+	for i in 6:
+		for j in 11:
+			var p := r.position + r.size * Vector2(i / 5.0, j / 10.0)
+			if route.terrain.road_distance_at(p.x, p.y) < 40.0:
+				return false
+	for b: Dictionary in route.buildings:
+		if r.grow(10.0).has_point(Vector2(b.x, b.z)):
+			return false
+	for i in route.trees.size() / 5:
+		if r.has_point(Vector2(route.trees[i * 5], route.trees[i * 5 + 1])):
+			return false
+	return true
+
+
+## Spray onto it: the boom at `pos` (the plane's), across `right`, `height` m over the ground,
+## `amount` of a hopper, at `t` s. Each of the swath's points lands `drift()` downwind.
+func spray(pos: Vector3, right: Vector3, height: float, amount: float, t: float) -> void:
+	if amount <= 0.0:
+		return
+	height -= top
+	if height > TOP:
+		off_field += amount
+		return
+	var across := Vector2(right.x, right.z).normalized()
+	var center := Vector2(pos.x, pos.z) + drift(height)
+	var n := int(SWATH / (CELL * 0.5)) + 1
+	var share := amount / n
+	for i in n:
+		var p := center + across * (-SWATH / 2.0 + SWATH * i / (n - 1))
+		var k := cell(p)
+		if k < 0:
+			off_field += share
+			continue
+		if sprayed[k] < 0.0 or t - sprayed[k] > AGAIN_AFTER:  # (a pass over it starts)
+			if sprayed[k] < 0.0:
+				wet += 1
+				changed = true
+			sprayed[k] = t
+			coats[k] = mini(coats[k] + 1, 255)
+		if coats[k] == 1:
+			on_field += share
+		else:
+			twice += share
+
+
+## Where the spray from `height` m over the crop lands, downwind (m on x/z).
+func drift(height: float) -> Vector2:
+	return wind * maxf(height, 0.0) / FALL
+
+
+## The square at `p` (world x/z), or -1 off the field.
+func cell(p: Vector2) -> int:
+	if not rect.has_point(p):
+		return -1
+	var c := mini(int((p.x - rect.position.x) / CELL), cols - 1)
+	var r := mini(int((p.y - rect.position.y) / CELL), rows - 1)
+	return r * cols + c
+
+
+## How much of the field is wet (0..1).
+func coverage() -> float:
+	return float(wet) / float(cols * rows)
+
+
+func done() -> bool:
+	return coverage() >= DONE_AT
+
+
+## Of what's been sprayed, how much drifted off the field (0..1).
+func drift_share() -> float:
+	var total := on_field + twice + off_field
+	return off_field / total if total > 0.0 else 0.0
+
+
+## Of what's been sprayed, how much went on twice (0..1).
+func twice_share() -> float:
+	var total := on_field + twice + off_field
+	return twice / total if total > 0.0 else 0.0
+
+
+func acres() -> float:
+	return rect.get_area() / ACRE
+
+
+## The pay: {fee, wasted, crashes, total} in $.
+func pay() -> Dictionary:
+	var fee := acres() * RATE * (1.0 if done() else coverage())
+	var wasted := (twice + off_field) * LOAD_COST
+	var wrecks := crashes * CRASH_COST
+	return {"fee": fee, "wasted": wasted, "crashes": wrecks, "total": fee - wasted - wrecks}
+
+
+## Which way it is from `from` and how far: "1.4 km south-east".
+func bearing_from(from: Vector3) -> String:
+	var to := rect.get_center() - Vector2(from.x, from.z)
+	if rect.has_point(Vector2(from.x, from.z)):
+		return "here"
+	var names := ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"]
+	var angle := fposmod(atan2(to.x, -to.y), TAU)  # (clockwise from north, -z)
+	var way: String = names[int(round(angle / (TAU / 8.0))) % 8]
+	var d := to.length()
+	return ("%d m %s" % [int(round(d / 10.0)) * 10, way]) if d < 1000.0 else ("%.1f km %s" % [d / 1000.0, way])

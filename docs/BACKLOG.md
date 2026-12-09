@@ -376,12 +376,29 @@ Where the work goes: the Kalona work is on the `kalona` branch (pull request #20
        and the pause menu's lines.
      - **Not yet:** the tree crowns and the wires aren't solid (only the trunks and the
        poles); a crash has no wreck or smoke, only the message.
-  3. **One field's work order:**
-     - the field marked;
-     - the swath's coverage tracked, shown as a wet tint;
-     - drift off the field;
-     - reload by landing;
-     - a score.
+  3. **One field's work order** (done): Crop dusting now gives you a job.
+     - **The job** (`scripts/plane/work_order.gd`): half a quarter-quarter (18 acres) of corn
+       or soybeans 0.5 to 2.6 km from the strip, on the map with room to turn at its ends,
+       clear of the road, buildings and trees; a fungicide or an insecticide. Each job is a
+       different field, the farmer a made-up name.
+     - **Marked** (`field_marker.gd`): draped over the crop, faint yellow where it's dry, an
+       orange line round it and a flag on a 7 m pole at each corner. The HUD gives the field,
+       which way it is (a pointer), how much is wet and how much has drifted off.
+     - **The spray:** an 18 m swath under the boom, a mist off it (`crop_spray.gdshader`). In
+       the south breeze it lands wind × height ÷ 2.5 m/s downwind: about 5 m from 15 ft over the crop, and
+       above 50 ft it all blows away. What's wet shows as a dark wet tint, square by 4 m
+       square. A square sprayed on a later pass counts twice (wasted).
+     - **Reload:** stopped on the strip, the tender truck (a grain truck by the hangar) fills
+       the hopper in 10 s.
+     - **Done** at 95% wet: stop on the strip and the job card shows the pay: the acres at $28,
+       less the product wasted (twice or off the field, $300 a hopper) and $1,500 a crash.
+       Take the next job, or back to Kalona. The records keep the jobs, acres, earnings and
+       the best job.
+     - **QA:** `--qa-fly` now flies the job too: the bot's passes up and down the field 18 m
+       apart (`FlightBot.fly_line`), a landing to reload when the hopper runs dry, and the pay.
+     - **Next:** a daily job with a leaderboard, a bonus for flying under the wires, the
+       neighbors' complaints for drift onto houses, pastures and the creek, and the wind
+       changing day to day.
 
 ### A11. One bank across the games
 - **Do:** money earned in one game can be spent in another (`COLLECTION_PLAN.md`, Later).
@@ -402,6 +419,9 @@ Where the work goes: the Kalona work is on the `kalona` branch (pull request #20
 - **Haul a load (A8)** from the farm's To the sale screen and say how it feels: the
   pickup and trailer's handling, backing up to a chute, the camera, and whether a careful
   drive is rewarded enough against the trucker.
+- **Fly a crop dusting job (A10)** from the hub's Crop dusting line and say how it feels:
+  the takeoff and landing, how the stick and the bank feel, flying the passes low and
+  turning round at the ends, whether the wet tint and the drift make sense, and the pay.
 - **Decide on a way to try the Kalona games** without building them. For example, a preview
   page beside the web site, with the site itself staying the driving game.
 - **Decide on the farm's pace** (the targets in A3).
