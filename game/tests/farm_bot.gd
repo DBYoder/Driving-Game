@@ -11,14 +11,21 @@ extends RefCounted
 ##   bid) and selling each pen when its plan says
 ## - "choosy": as "feeders", but bidding only to CHOOSY a head under the notebook's top
 ##
-## A pen's plan is the notebook's for the lot bought into it: its ration, how long, and what
-## they sell as. Lots go into an empty pen (one lot a pen), so each pen has its own plan.
+## A pen's plan is the notebook's for the first lot bought into it: its ration, how long, and
+## what they sell as. For its first JOIN_DAYS it takes more lots that'd go on the same ration
+## and sell about when and at about the weight it does (JOIN_SLACK, JOIN_WEIGHT), of the same
+## sex, to fill it as a feeder would: mixed off more farms, they sell for a little less, but
+## a pen's keep doesn't care how full it is. A pen whose weights have spread is sold sorted,
+## the tops apart from the bottoms. The bot cuts the hay ground too (_cut_hay()).
 
 const PLANS := ["idle", "start", "feeders", "choosy"]
 const CHOOSY := 100.0  ## $ a head more than the notebook's top leaves, for "choosy"
 const START := "2026-12-10"  ## the farm's first Thursday (the game's)
 const FLOOR := 0.9  ## the floor on what you sell (a share of what they're worth that week)
 const SELL_EARLY := 7  ## days: a plan due to sell within this goes to this Thursday's sale
+const JOIN_DAYS := 14  ## a pen takes more lots for this long after it's filled...
+const JOIN_SLACK := 21  ## ...if their plan's to sell within this many days of its...
+const JOIN_WEIGHT := 0.06  ## ...at a weight within this share of its (an uneven lot's docked)
 
 var farm: Farm
 var plan_name := "feeders"
@@ -29,6 +36,7 @@ var worth: Array[float] = []  ## the farm's worth after each week (and [0]: the 
 var bought := 0  ## head bought
 var sold := 0  ## head sold
 var broke := -1  ## the week the bank took it all (-1: never)
+var traded := Vector2.ZERO  ## what selling (x) and buying (y) did to the farm's worth, at the sale
 var trace: Array[String] = []  ## what happened, lot by lot (for looking into it)
 var open_books := {}  ## pen name -> {what, head, plan ($ the plan said they'd make), made ($ so far), sold (head)}
 var books: Array[Dictionary] = []  ## the pens sold out: what their plan said, and what they made
@@ -124,12 +132,36 @@ func play(weeks: int) -> void:
 		else:
 			farm.sale_over()
 		farm.hay_to_sale = false
+		if plan_name != "idle":
+			_cut_hay()
 		farm.week()
 		for pen: Pen in on_feed:
 			on_feed[pen] += 7
 		worth.append(farm.net_worth())
 		if farm.lost and broke < 0:
 			broke = w + 1
+
+
+## Whether a pen's weights are spread too far to sell as one even lot, and there's enough of
+## them to sort into two (the tops and the bottoms) that aren't too small.
+func _uneven(pen: Pen) -> bool:
+	if pen.head() < 2 * Lot.SMALL:
+		return false
+	var low := INF
+	var high := 0.0
+	for a: Bovine in pen.cattle:
+		low = minf(low, a.weight)
+		high = maxf(high, a.weight)
+	return (high - low) / pen.weight() > Lot.EVEN
+
+
+## Cuts the hay ground at its best (early bloom), on a week rain's not likely to catch it down,
+## or once it's getting past its best whatever the forecast.
+func _cut_hay() -> void:
+	var f := farm.hay_field
+	if f.can_cut(farm.day) and ((f.standing >= HayField.PRIME - 300.0 and farm.rain_chance < 0.3)
+			or f.standing >= HayField.PRIME + 700.0):
+		farm.cut_hay()
 
 
 ## Marks the pens whose plan's up (or the start calves, once they're finished) to sell, as
@@ -143,7 +175,7 @@ func _mark_for_sale() -> void:
 			due = on_feed.get(pen, 0) + SELL_EARLY >= int(plans[pen].days)
 		else:  # (the start calves, finished)
 			due = pen.finished().size() * 2 >= pen.head()
-		pen.sell = "one" if due else ""
+		pen.sell = ("sorted" if _uneven(pen) else "one") if due else ""
 
 
 ## This Thursday's sale, played through: bid on what the notebook says pays, up to its top bid.
@@ -156,10 +188,18 @@ func _sale() -> void:
 		if a.over():
 			var p: Dictionary = screen.plan
 			var lot := a.lot
-			var empties := farm.drylots().filter(func(pen: Pen): return pen.cattle.is_empty())
+			var target: Pen = _pen_for(lot, p) if not lot.mine() and p.get("ok", false) else null
+			var had := {}  # (pen -> its cattle before)
+			for pen: Pen in farm.pens:
+				had[pen] = pen.cattle.duplicate()
 			var margin_was := screen.sold_margin
 			var cash_was := farm.cash
+			var worth_was := farm.net_worth()
 			screen.next_lot()  # (settles this one: bought, they're in a pen now)
+			if lot.mine():
+				traded.x += farm.net_worth() - worth_was
+			else:
+				traded.y += farm.net_worth() - worth_was
 			if lot.mine() and open_books.has(lot.from):
 				var book: Dictionary = open_books[lot.from]
 				if a.state == Auction.State.SOLD:
@@ -170,22 +210,42 @@ func _sale() -> void:
 			if lot.mine():
 				if a.state == Auction.State.SOLD:
 					sold += lot.head
-				trace.append("%s SELL %s %d hd %s %.0f# %s at %.2f (floor %.2f) into %.0f/hd" % [farm.date, lot.from, lot.head, lot.kind, lot.weight,
-					"sold" if a.state == Auction.State.SOLD else "NO SALE", a.bid, lot.floor, lot.into() / lot.head])
+				var worth_cwt := 0.0
+				for c: Bovine in lot.cattle:
+					worth_cwt += c.worth(farm.market, farm.day) / (lot.weight * lot.head) * 100.0
+				trace.append("%s SELL %s %d hd %s %.0f# %s at %.2f (floor %.2f, worth %.2f, ring's %.2f) into %.0f/hd" % [farm.date, lot.from, lot.head, lot.kind,
+					lot.weight, "sold" if a.state == Auction.State.SOLD else "NO SALE", a.bid, lot.floor, worth_cwt,
+					farm.market.price(lot.kind, farm.day, lot.quality, lot.weight, lot.sex, lot.holstein) * lot.care_price(), lot.into() / lot.head])
 			elif a.state == Auction.State.SOLD and a.high == screen.you:
 				bought += lot.head
 				trace.append("%s BUY %d hd %s %s %.0f# q%.2f at %.2f: plan %s %dd to %.0f# at %.2f, be %.2f top %.2f net %.0f" % [farm.date, lot.head, lot.kind, lot.sex, lot.weight, lot.quality, a.bid,
 					p.get("ration", "?"), int(p.days), float(p.sell_weight), float(p.sell_price), float(p.break_even), float(p.top), float(p.net)])
-				for pen: Pen in empties:
-					if not pen.cattle.is_empty():
-						_fill(pen, p)
-						break
+				var landed := farm.pens.filter(func(pen: Pen): return pen.head() > had[pen].size())
+				if target and plans.has(target):  # (into a pen that's filling)
+					var n := 0
+					for pen: Pen in landed:
+						for cow: Bovine in pen.cattle.filter(func(c: Bovine): return not c in had[pen]):
+							n += 1
+							if pen != target:
+								pen.cattle.erase(cow)
+								target.cattle.append(cow)
+					var book: Dictionary = open_books[target.name]
+					book.head += n
+					book.plan += Notebook.profit(p, screen.prices[screen.index - 1]) * n
+				elif not landed.is_empty():
+					_fill(landed[0], p)
+			_close_empty()
 			continue
 		if plan_name in ["feeders", "choosy"] and _would_bid(a):
 			screen.bid()
 		a.tick(0.05)
 	screen.close()
-	for pen: Pen in farm.pens:  # (sold: the pen's empty, and its plan's done)
+	_close_empty()
+
+
+## The pens sold out (empty now): their plans done, their books closed.
+func _close_empty() -> void:
+	for pen: Pen in farm.pens:
 		if pen.cattle.is_empty():
 			plans.erase(pen)
 			on_feed.erase(pen)
@@ -204,13 +264,34 @@ func _would_bid(a: Auction) -> bool:
 	var top := float(screen.plan.top)
 	if plan_name == "choosy":
 		top -= CHOOSY / float(screen.plan.carry)
-	if a.ask > top:
+	if a.ask > top or _pen_for(a.lot, screen.plan) == null:
 		return false
-	if _empty_pen(a.lot.head) == null:
-		return false
-	if String(screen.plan.get("ration", "")) == "grass" and _empty_pasture(a.lot.head) == null:
-		return false  # (a plan on grass, and no pasture free for them)
 	return screen.can_afford()
+
+
+## Where a lot on plan `p` would go: a pen (or on grass, a pasture) that's filling with cattle
+## like them, else an empty one (on grass: a pasture, and a pen to bring them home to first).
+## Null: nowhere.
+func _pen_for(lot: Lot, p: Dictionary) -> Pen:
+	var grass := String(p.get("ration", "")) == "grass"
+	if farm.room() < lot.head:
+		return null  # (they come home to the pens first)
+	for pen: Pen in (farm.pastures() if grass else farm.drylots()):
+		if plans.has(pen) and _joins(pen, lot, p):
+			return pen
+	if grass:
+		return _empty_pasture(lot.head) if _empty_pen(lot.head) else null
+	return _empty_pen(lot.head)
+
+
+func _joins(pen: Pen, lot: Lot, p: Dictionary) -> bool:
+	var q: Dictionary = plans[pen]
+	var days: int = on_feed.get(pen, 0)
+	return days <= JOIN_DAYS and pen.room() >= lot.head and not pen.cattle.is_empty() \
+		and String(q.get("ration", "")) == String(p.get("ration", "")) \
+		and (pen.cattle[0].sex == "heifer") == (lot.sex == "heifer") \
+		and absf(float(q.days) - days - float(p.days)) <= JOIN_SLACK \
+		and absf(float(p.sell_weight) - float(q.sell_weight)) <= JOIN_WEIGHT * float(q.sell_weight)
 
 
 func _empty_pasture(head: int) -> Pen:

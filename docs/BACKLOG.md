@@ -88,7 +88,7 @@ Where the work goes: the Kalona work is on the `kalona` branch (pull request #20
   Idle keeps the starting calves on the finisher forever. Too heavy to sell well by the
   second year, it's down to about −$16,000 by week 104.
 
-### A3. Tune the farm's pace
+### A3. Tune the farm's pace (mostly done)
 - **Targets** (a first guess, for the owner to change):
   - A sensible feeder plan makes money in most years (7 seeds in 10).
   - It passes the first goal ($100,000) in the farm's second year.
@@ -97,21 +97,62 @@ Where the work goes: the Kalona work is on the `kalona` branch (pull request #20
 - **Do:** run the harness and move what's least sure first: the costs, then growth, then
   prices. The prices are anchored to the real Kalona report, so they move last. Say what
   changed and why.
-- **Where to start** (from A2's table):
-  - With the pens empty, the farm loses about $9,000 a year (the "start" plan, after its
-    calves are sold). That's the rent: $3,600 a year on the pastures and $5,400 on the hay
-    ground. No pen's plan carries it, and the bot never cuts the hay.
-  - The notebook's top bid leaves $40 a head. At the top, two to three turns a year of the
-    pens' 240 head make about $10,000 planned, before the price moves and the deaths.
-    That's too thin: the feeders plan loses money on most seeds.
-  - Bidding $100 a head under the top does better (the choosy plan), but gets there on
-    only 2 seeds of 5.
-  - The daily sale: a bot bidding to the notebook's top fills only about a tenth of its
-    order (about a fifth before the crowd's fix). Check that a sensible player can fill
-    most of an order and still make money.
 - **Done when:** the harness meets the targets, and its test pins them.
+- **What it found:**
+  - Feeding cattle at the report's prices about breaks even: over the bot's pens, the most
+    you could pay and break even (the notebook's break-even) was 98.5% of what they were
+    worth that day. That's true to life. The money's in buying well, selling right and the market moving.
+  - So the plan that bids to the notebook's top (which leaves $40 a head) makes little, and
+    the one that bids to $100 a head under it (choosy) does well. That's the game working:
+    the notebook's top is a ceiling, not a price to pay.
+  - The cattle cycle decided most seeds. It was near its top at the start, so a new farm's
+    first two years were mostly a falling market.
+  - The bot sold pens whose weights had spread as one lot, docked about $190 a head as
+    uneven. Sorted, the dock's about $90, roughly the fees.
+  - The bot never cut its hay ground, so the hay ground's rent ($5,400 a year) bought nothing.
+- **What changed:**
+  - The cycle tops out two years after the start, not one (`MarketCycle.TOP`). The herd's
+    the smallest in decades late in 2026, and rebuilding it takes years, so prices have a
+    while to climb yet. A new farm's first years can be learned on; then it falls.
+  - The bot plays as a careful player would: it fills a pen from more than one lot when
+    they'd go on the same ration and sell about when and at about the weight the pen does,
+    sells an uneven pen sorted, and cuts its hay ground at its best on a dry week.
+- **The table now** (the farm's worth in $1,000s, from $52,600, the median of 8 seeds):
 
-### A4. The first weeks, guided
+  | plan | week 26 | week 52 | week 78 | week 104 | $100k by week 104 |
+  |---|---|---|---|---|---|
+  | idle | 54.4 | 50.9 | 9.8 | −4.7 | none |
+  | start | 54.5 | 60.5 | 57.4 | 67.3 | none |
+  | feeders | 66.2 | 73.0 | 65.0 | 84.7 | 2 of 8 (weeks 91, 101) |
+  | choosy | 77.9 | 98.7 | 113.5 | 121.8 | 8 of 8 (weeks 41–80) |
+
+  - Choosy makes money on every seed and passes $100,000 at about a year (median week 50):
+    a little ahead of the target. Feeders makes money on 6 of 8 seeds over two years.
+  - Over three years (feeders), the third year's the cycle turning down: 3 of 8 seeds
+    passed $100,000 (weeks 91, 101, 116), and the median at week 156 is about $68,000.
+  - Idle loses slowly the first year (about $1,700). Then its cattle, kept on corn past
+    fat, are too heavy to sell well, and it's under water by week 104.
+  - `tests/test_farm_balance.gd` now pins it broadly: choosy on one seed makes more than
+    $15,000 its first year.
+- **Left:**
+  - The start plan's worth climbs after its calves are sold, with empty pens. That's its hay:
+    cut each summer, counted at the week's price, but there's no way to sell your own hay
+    (A3b). Some of every plan's worth is that hay.
+  - The daily sale: a bot bidding to the notebook's top fills only about a tenth of its
+    order. Check that a sensible player can fill most of an order and still make money.
+  - The bot doesn't go to the sale when the banker calls the loan, so "the banker warns
+    first" isn't checked yet.
+
+### A3b. Sell your own hay
+- **Why:** the hay you cut and don't feed piles up in the barn. It counts in what you're
+  worth at the week's price, but the hay sale only lets you buy. The balance runs ended with
+  150 to 280 bales nobody could sell.
+- **Do:** at the 11 AM hay sale, put your stacks through the ring as you do your cattle:
+  sorted by cutting and quality, a floor, the barn's commission.
+- **Done when:** a test sells a stack through the hay ring, and the farm bot sells what it
+  won't feed before the next cutting.
+
+### A4. The first weeks, guided (done)
 - **Why:** the first week puts every system in front of a new player at once: rations, hay,
   pastures, health, the certification, the loan, floors and sorting. There's no help in the
   game.
@@ -122,6 +163,22 @@ Where the work goes: the Kalona work is on the `kalona` branch (pull request #20
   - A setting to turn the notes off.
 - **Done when:** a test walks the first weeks and sees each note once, and the menu QA walk
   opens a help page.
+- **What's in:**
+  - `barn/farm_help.gd`: Arlen's seven notes, one a week (the feed, the sale and your
+    notebook, selling your own, health, hay, the bank, grass), and ten "How it works" pages:
+    your week, feed and care, the sale and your notebook, selling your own, fat cattle,
+    health, hay, grass, the bank, cows and calves. The numbers in them are the game's own
+    constants, so they stay right when the farm's tuned.
+  - The note's pinned top right beside the farm's week, over the yard's sky. It was on the
+    week's panel first, but a full farm's panel was already taller than a 720p screen.
+  - "How it works" is on the farm's week menu (the camera turns to the house). It opens on
+    the page this week's note is about; ▲ ▼ turns the pages.
+  - Settings: "Notes on the farm", on to start.
+  - The farm's week now shows as many lines of the week's news as fit on a 720p screen (up
+    to four). A farm with all six pens full has room for one or two.
+  - `tests/test_farm_help.gd` feeds the first weeks through the menu and sees each note
+    once; checks every page and the setting; and checks the help pages, the settings and a
+    full farm's week fit 720 high. `--qa-menus` opens How it works and turns a page.
 
 ### A5. Split `menus.gd` by game
 - **Why:** one file of about 1,400 lines holds every screen of every game, and the crop
@@ -188,6 +245,13 @@ Where the work goes: the Kalona work is on the `kalona` branch (pull request #20
 
 ## Done
 (Newest first.)
+- **A3. The farm's pace (mostly).** The cattle cycle now tops out two years on. A careful
+  plan (bidding $100 a head under the notebook's top, even pens, sorted selling, cutting
+  the hay) makes money on 8 seeds of 8 and passes $100,000 at about a year. The test pins
+  a year's pace. Left: selling your own hay (A3b), the daily sale's fill.
+- **A4. The first weeks, guided.** A note from Arlen down the road each of the farm's first
+  seven weeks, pinned beside the week; ten "How it works" pages off the farm's menu; a
+  setting to turn the notes off. Tests walk the weeks and the pages, and check they fit 720p.
 - **A1. Tests fail on script errors.** The runner hears errors through a Godot `Logger` and
   fails the test that was running. It also checks itself first, with one error on purpose
   (in the log as "this one's on purpose"), and fails the run if it didn't hear it. The full

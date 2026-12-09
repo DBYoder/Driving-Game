@@ -6,8 +6,10 @@ extends RefCounted
 ##
 ## The cattle cycle: when calves are dear, herds are built up; a few years on there are too
 ## many cattle and prices fall till herds are sold down again, about ten years round. Late
-## 2026 (the reports', the market's 1) is near its top. Prices wander week to week around it,
-## and each week carries on from the last.
+## 2026 (the reports', the market's 1) is still on its way up: the herd's the smallest in
+## decades, and heifers kept back to build it take years to make calves, so prices climb a
+## while yet (a new farm's first years can be learned on), then fall. Prices wander week to
+## week around it, and each week carries on from the last.
 ##
 ## Corn wanders round its usual price too. Dear corn costs your rations more (Growth) and puts
 ## feeder prices down: the feedlots pay less for calves they'll feed dear corn. Cheap corn,
@@ -22,7 +24,7 @@ extends RefCounted
 const START := "2026-12-10"  ## the weeks count from here (the reports' prices)
 const YEARS := 10.0  ## the cycle's length, give or take a year
 const SWING := 0.15  ## up and down this much of its middle...
-const TOP := 1.0  ## ...at its top this many years after START, give or take most of a year
+const TOP := 2.0  ## ...at its top this many years after START, give or take most of a year
 const KEEP := 0.97  ## of a week's wander from the cycle that carries into the next...
 const WANDER := 0.008  ## ...and the week's own (a standard deviation, of the price)
 const CORN := 4.3  ## $ a bushel, usually (late 2026)

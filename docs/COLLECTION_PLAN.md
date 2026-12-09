@@ -585,9 +585,12 @@ current one.
   your farm comes off its seed and its weather, so it's the same whenever you look, and the
   save only needs the seed.
   - **The cattle cycle:** about ten years round (give or take one, per farm), up and down 15%
-    of its middle. Late 2026, where the reports' prices are, is near its top, so the next
-    five or six years run down most of a third before herds are rebuilt and prices climb
-    again. Prices also wander a little week to week, carrying on from the week before.
+    of its middle. Late 2026, where the reports' prices are, is still on its way up (the
+    herd's the smallest in decades, and rebuilding it takes years): it tops out about two
+    years on, then the next five or six run down most of a third before herds are rebuilt and
+    prices climb again. (It was near its top at first, but then a new farm's first two years
+    were mostly a falling market: A3 in `docs/BACKLOG.md`.) Prices also wander a little week
+    to week, carrying on from the week before.
   - **Corn** wanders round $4.30 a bushel (within half and twice that). It moves the rations'
     grain: 80% of what isn't hay in a ration's cost goes with it, so dear corn costs corn &
     distillers most, hay & corn less and grass hay nothing. The notebook's plans count it, so

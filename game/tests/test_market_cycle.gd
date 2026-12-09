@@ -39,7 +39,7 @@ func test_the_first_week() -> void:
 func test_the_cattle_cycle() -> void:
 	check(is_equal_approx(MarketCycle.cycle(0.0), 1.0), "1 at the start")
 	check(MarketCycle.cycle(MarketCycle.TOP) > 1.0 and MarketCycle.cycle(MarketCycle.TOP + MarketCycle.YEARS / 2.0) < 1.0 - MarketCycle.SWING,
-		"near its top now; down most of a third at the bottom")
+		"on its way up now; down most of a third at the bottom")
 	for s in [7, 12345, 999]:
 		var cycle := _cycle(s)
 		var years: Array[float] = []
