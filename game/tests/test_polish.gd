@@ -278,7 +278,7 @@ func test_the_records_headers_line_up() -> void:
 	var menus := Menus.new()
 	(Engine.get_main_loop() as SceneTree).root.add_child(menus)
 	menus.setup("")
-	var grid := menus._records_table()
+	var grid := menus.driving.records_table()
 	menus.add_child(grid)
 	grid.size = grid.get_combined_minimum_size()
 	grid.notification(Container.NOTIFICATION_SORT_CHILDREN)

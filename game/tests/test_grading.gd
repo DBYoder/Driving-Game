@@ -87,7 +87,7 @@ func test_the_farm_finishes_them() -> void:
 	check(said.size() == 1 and said[0].contains("% Choice") and said[0].ends_with("who want you BQA certified (Feed and care)."), "%s" % [farm.notes])
 	farm.week()
 	check(not farm.notes.any(func(n: String): return n.begins_with("Pen 1's finished")), "said once")
-	var texts := QaMenus._texts(Menus.farm_card(farm, market))
+	var texts := QaMenus._texts(FarmCards.farm_card(farm, market))
 	check(texts.any(func(t: String): return t.begins_with("Fat: ") and t.ends_with("% Choice")), "the farm screen: %s" % [texts])
 	pen.sell = "one"
 	var lots := farm.consign(market)
@@ -151,23 +151,23 @@ func test_the_quiz_screen() -> void:
 	var menus := Menus.new()
 	(Engine.get_main_loop() as SceneTree).root.add_child(menus)
 	menus.setup("")
-	menus.open_farm()
-	var farm := menus.farm
-	menus._on_farm("rations")
-	var rations := menus.rations_menu
+	menus.farm_game.open_farm()
+	var farm := menus.farm_game.farm
+	menus.farm_game._on_farm("rations")
+	var rations := menus.farm_game.rations_menu
 	check(rations.items[Menus._line(rations, "bqa")].text == "Beef Quality Assurance:   take the quiz", rations.items[Menus._line(rations, "bqa")].text)
 	rations.open(Menus._line(rations, "bqa"))
 	rations.accept()
-	check(menus.bqa_menu.visible and not rations.visible and menus.bqa_menu._subtitle.text.begins_with("Question 1 of 5"), menus.bqa_menu._subtitle.text)
-	menus.bqa_menu.back()
+	check(menus.farm_game.bqa_menu.visible and not rations.visible and menus.farm_game.bqa_menu._subtitle.text.begins_with("Question 1 of 5"), menus.farm_game.bqa_menu._subtitle.text)
+	menus.farm_game.bqa_menu.back()
 	check(rations.visible and farm.bqa == "", "Esc: back, not certified")
 	rations.accept()
 	for i in Bqa.ASK:
-		var quiz: Bqa = menus._quiz
-		menus.bqa_menu.open((quiz.right_one() + (1 if i == 0 else 0)) % 3)
-		menus.bqa_menu.accept()
+		var quiz: Bqa = menus.farm_game._quiz
+		menus.farm_game.bqa_menu.open((quiz.right_one() + (1 if i == 0 else 0)) % 3)
+		menus.farm_game.bqa_menu.accept()
 		if i == 0:
-			check(QaMenus._texts(menus.bqa_menu).any(func(t: String): return t.begins_with("Not quite: ")), "a wrong one: why")
+			check(QaMenus._texts(menus.farm_game.bqa_menu).any(func(t: String): return t.begins_with("Not quite: ")), "a wrong one: why")
 	check(rations.visible and farm.bqa == farm.date and rations._subtitle.text.begins_with("You passed, 4 of 5: BQA certified through %s."
 		% Bqa.until_text(farm.date)),
 		rations._subtitle.text)

@@ -144,34 +144,34 @@ func test_the_menus() -> void:
 	var menus := Menus.new()
 	(Engine.get_main_loop() as SceneTree).root.add_child(menus)
 	menus.setup(records)
-	menus.open_farm()
-	var farm := menus.farm
+	menus.farm_game.open_farm()
+	var farm := menus.farm_game.farm
 	check(FarmSave.exists(path), "the farm's screen saves it")
-	menus._on_farm("week")
+	menus.farm_game._on_farm("week")
 	check(FarmSave.load_farm(path, CattleMarket.new()).date == farm.date, "a week on, saved again (%s)" % farm.date)
-	check(menus._farm_record().begins_with("\nYour farm: 1 week since Thursday, December"), menus._farm_record())
+	check(menus.farm_game.farm_record().begins_with("\nYour farm: 1 week since Thursday, December"), menus.farm_game.farm_record())
 	menus.free()
 	var again := Menus.new()
 	(Engine.get_main_loop() as SceneTree).root.add_child(again)
 	again.setup(records)
-	again.open_farm()
-	check(again.farm.date == farm.date and again.farm.seed_value == farm.seed_value and again.farm.cash == farm.cash, "read back the next time")
-	again.farm_menu.close()
-	again.farm_title.open(Menus._line(again.farm_title, "new"))
-	again.farm_title.accept()
-	check(again.farm_title.visible and again.farm.date == farm.date and again.farm_title._subtitle.text.begins_with("Press again"),
+	again.farm_game.open_farm()
+	check(again.farm_game.farm.date == farm.date and again.farm_game.farm.seed_value == farm.seed_value and again.farm_game.farm.cash == farm.cash, "read back the next time")
+	again.farm_game.farm_menu.close()
+	again.farm_game.farm_title.open(Menus._line(again.farm_game.farm_title, "new"))
+	again.farm_game.farm_title.accept()
+	check(again.farm_game.farm_title.visible and again.farm_game.farm.date == farm.date and again.farm_game.farm_title._subtitle.text.begins_with("Press again"),
 		"Start a new farm: once, it asks")
-	again.farm_title.move(1)
-	check(again.farm_title._subtitle.text.begins_with(Challenge.describe_date(farm.date)), "moving off, it doesn't: %s" % again.farm_title._subtitle.text)
-	again.farm_title.move(-1)
-	again.farm_title.accept()
-	again.farm_title.accept()
-	check(again.farm_menu.visible and again.farm.weeks == 0 and again.farm != null and FarmSave.load_farm(path, CattleMarket.new()).weeks == 0,
+	again.farm_game.farm_title.move(1)
+	check(again.farm_game.farm_title._subtitle.text.begins_with(Challenge.describe_date(farm.date)), "moving off, it doesn't: %s" % again.farm_game.farm_title._subtitle.text)
+	again.farm_game.farm_title.move(-1)
+	again.farm_game.farm_title.accept()
+	again.farm_game.farm_title.accept()
+	check(again.farm_game.farm_menu.visible and again.farm_game.farm.weeks == 0 and again.farm_game.farm != null and FarmSave.load_farm(path, CattleMarket.new()).weeks == 0,
 		"twice: a new farm, saved over the old one")
-	again.farm.lost = true
-	var date := again.farm.date
-	again._on_farm("week")
-	check(again.farm.date == date and again.farm_menu._subtitle.text.begins_with("The bank's taken the farm"), "a farm that's lost goes nowhere")
+	again.farm_game.farm.lost = true
+	var date := again.farm_game.farm.date
+	again.farm_game._on_farm("week")
+	check(again.farm_game.farm.date == date and again.farm_game.farm_menu._subtitle.text.begins_with("The bank's taken the farm"), "a farm that's lost goes nowhere")
 	again.free()
 	FarmSave.erase(path)
 	DirAccess.remove_absolute(DIR)

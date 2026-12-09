@@ -198,10 +198,10 @@ func test_the_screens() -> void:
 	var menus := Menus.new()
 	(Engine.get_main_loop() as SceneTree).root.add_child(menus)
 	menus.setup("")
-	menus.open_farm()
-	menus.farm.market.corn = 1.5
-	var report := menus.farm.market_report(menus.market)
-	menus.farm_menu.close()
-	menus.open_report()
-	check(menus.report_menu._subtitle.text.ends_with("Corn: $6.45 a bushel") and report != null, menus.report_menu._subtitle.text)
+	menus.farm_game.open_farm()
+	menus.farm_game.farm.market.corn = 1.5
+	var report := menus.farm_game.farm.market_report(menus.farm_game.market)
+	menus.farm_game.farm_menu.close()
+	menus.farm_game.open_report()
+	check(menus.farm_game.report_menu._subtitle.text.ends_with("Corn: $6.45 a bushel") and report != null, menus.farm_game.report_menu._subtitle.text)
 	menus.free()

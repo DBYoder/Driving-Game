@@ -158,13 +158,13 @@ func test_the_hay_screens() -> void:
 	var menus := Menus.new()
 	(Engine.get_main_loop() as SceneTree).root.add_child(menus)
 	menus.setup("")
-	menus.farm_title.open(Menus._line(menus.farm_title, "farm"))
-	menus.farm_title.accept()
-	var farm := menus.farm
-	check(menus.farm_menu.items[Menus._line(menus.farm_menu, "hay")].text == "Hay: 28 bales", menus.farm_menu.items[2].text)
-	menus.farm_menu.open(Menus._line(menus.farm_menu, "hay"))
-	menus.farm_menu.accept()
-	var hay := menus.hay_menu
+	menus.farm_game.farm_title.open(Menus._line(menus.farm_game.farm_title, "farm"))
+	menus.farm_game.farm_title.accept()
+	var farm := menus.farm_game.farm
+	check(menus.farm_game.farm_menu.items[Menus._line(menus.farm_game.farm_menu, "hay")].text == "Hay: 28 bales", menus.farm_game.farm_menu.items[2].text)
+	menus.farm_game.farm_menu.open(Menus._line(menus.farm_game.farm_menu, "hay"))
+	menus.farm_game.farm_menu.accept()
+	var hay := menus.farm_game.hay_menu
 	var texts := QaMenus._texts(hay)
 	check(hay.visible and texts.has("In your barn") and texts.has("Grass hay, good"), "the hay in your barn")
 	check(texts.any(func(t: String): return t.begins_with("Hay ground, 30 acres (rented)")), "and the hay ground")
@@ -175,7 +175,7 @@ func test_the_hay_screens() -> void:
 	check(hay._subtitle.text == "The hay ground's not growing: nothing to cut till the spring.", hay._subtitle.text)
 	hay.open(Menus._line(hay, "sale"))
 	hay.accept()
-	var screen := menus.hay_sale
+	var screen := menus.farm_game.hay_sale
 	check(screen.visible and not hay.visible and screen.index == 0 and screen.sale.date == farm.date, "the hay sale, lot 1")
 	var lot := screen.auction.lot
 	var cash := farm.cash
@@ -197,7 +197,7 @@ func test_the_hay_screens() -> void:
 	check(hay.visible and hay.selected_id() == "sale" and hay.items[Menus._line(hay, "sale")].text == "Hay sale's over till next Thursday",
 		"Esc: back to the hay")
 	hay.back()
-	check(menus.farm_menu.visible and menus.farm_menu.selected_id() == "hay", "and the farm")
+	check(menus.farm_game.farm_menu.visible and menus.farm_game.farm_menu.selected_id() == "hay", "and the farm")
 	menus.free()
 
 
@@ -245,11 +245,11 @@ func test_your_hay_through_the_ring() -> void:
 	var menus := Menus.new()
 	(Engine.get_main_loop() as SceneTree).root.add_child(menus)
 	menus.setup("")
-	menus.farm_title.open(Menus._line(menus.farm_title, "farm"))
-	menus.farm_title.accept()
-	var farm := menus.farm
-	menus.open_hay()
-	var hay := menus.hay_menu
+	menus.farm_game.farm_title.open(Menus._line(menus.farm_game.farm_title, "farm"))
+	menus.farm_game.farm_title.accept()
+	var farm := menus.farm_game.farm
+	menus.farm_game.open_hay()
+	var hay := menus.farm_game.hay_menu
 	hay.open(Menus._line(hay, "sell"))
 	hay.change(1)
 	hay.change(1)
@@ -257,7 +257,7 @@ func test_your_hay_through_the_ring() -> void:
 	check(farm.hay_sell == "all" and row.value == "All of it (%d bales)" % floori(farm.bales()), "▶ ▶: sell all of it: %s" % row.value)
 	hay.open(Menus._line(hay, "sale"))
 	hay.accept()
-	var screen := menus.hay_sale
+	var screen := menus.farm_game.hay_sale
 	var theirs := screen.sale.lots.filter(func(l: Lot): return l.from != Farm.BARN).size()
 	var mine: Array = screen.sale.lots.slice(theirs)
 	check(not mine.is_empty() and mine.all(func(l: Lot): return l.from == Farm.BARN), "your hay on the end of the sale (%d lots)" % mine.size())
@@ -283,14 +283,14 @@ func test_a_full_barn_still_fits() -> void:
 	var menus := Menus.new()
 	(Engine.get_main_loop() as SceneTree).root.add_child(menus)
 	menus.setup("")
-	menus.farm_title.open(Menus._line(menus.farm_title, "farm"))
-	menus.farm_title.accept()
-	for i in Menus.HAY_ROWS + 2:
+	menus.farm_game.farm_title.open(Menus._line(menus.farm_game.farm_title, "farm"))
+	menus.farm_game.farm_title.accept()
+	for i in FarmCards.HAY_ROWS + 2:
 		var h := Hay.of("alfalfa", 40.0, 0.5, 60.0)
 		h.cutting = 2
 		h.rained = true
-		menus.farm.hay.append(h)
-	menus.open_hay()
-	var tall := menus.hay_menu._panel.get_combined_minimum_size().y
-	check(menus.hay_menu.fits(), "%d stacks in the barn: the hay screen fits 720 high (%d)" % [menus.farm.hay.size(), tall])
+		menus.farm_game.farm.hay.append(h)
+	menus.farm_game.open_hay()
+	var tall := menus.farm_game.hay_menu._panel.get_combined_minimum_size().y
+	check(menus.farm_game.hay_menu.fits(), "%d stacks in the barn: the hay screen fits 720 high (%d)" % [menus.farm_game.farm.hay.size(), tall])
 	menus.free()

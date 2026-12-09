@@ -103,13 +103,13 @@ func test_your_farm_at_thanksgiving() -> void:
 	var menus := Menus.new()
 	(Engine.get_main_loop() as SceneTree).root.add_child(menus)
 	menus.setup("")
-	menus.open_farm()
-	menus.farm = farm
+	menus.farm_game.open_farm()
+	menus.farm_game.farm = farm
 	farm.to_sale = true
-	menus._refresh_farm()
-	menus._refresh_hay()
-	check(menus.farm_menu.items[Menus._line(menus.farm_menu, "sale")].text == "Go to the sale: the Day-After-Thanksgiving Feeder Sale"
-		and menus.hay_menu.items[Menus._line(menus.hay_menu, "sale")].text == "No hay sale: it's Thanksgiving week", "the farm's screens")
+	menus.farm_game._refresh_farm()
+	menus.farm_game._refresh_hay()
+	check(menus.farm_game.farm_menu.items[Menus._line(menus.farm_game.farm_menu, "sale")].text == "Go to the sale: the Day-After-Thanksgiving Feeder Sale"
+		and menus.farm_game.hay_menu.items[Menus._line(menus.farm_game.hay_menu, "sale")].text == "No hay sale: it's Thanksgiving week", "the farm's screens")
 	menus.free()
 
 

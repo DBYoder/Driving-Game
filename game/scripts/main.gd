@@ -294,7 +294,7 @@ func _ready() -> void:
 	add_child(menus)
 	menus.setup("" if _testing else RunTracker.SAVE_PATH)
 	if shooting:
-		menus.farm_save = ""  # (pictures: a farm of their own, not the player's)
+		menus.farm_game.farm_save = ""  # (pictures: a farm of their own, not the player's)
 	menus.drive.connect(open_garage)
 	menus.challenge.connect(start_challenge)
 	menus.resume.connect(resume)
@@ -352,9 +352,9 @@ func _ready() -> void:
 		radio.start()
 	match args.get("menu", ""):
 		"settings":
-			menus.open_settings(menus.title if menus.title.visible else menus.pause)
+			menus.open_settings(menus.driving.title if menus.driving.title.visible else menus.driving.pause)
 		"records":
-			menus.open_records(menus.title)
+			menus.open_records(menus.driving.title)
 		"hub":
 			open_title(true)
 			if args.has("hub-line"):
@@ -363,45 +363,45 @@ func _ready() -> void:
 					store.frame(menus.hub.selected_id(), true)
 		"barn":
 			menus.close_all()
-			menus.barn.open()
+			menus.farm_game.barn.open()
 			if args.has("barn-skip"):
-				menus.barn.skip_ahead()
+				menus.farm_game.barn.skip_ahead()
 		"farm-title":
 			open_title(true)
 			menus.close_all()
-			menus.open_farm_title(Menus._line(menus.farm_title, String(args.get("hub-line", "farm"))))
+			menus.farm_game.open_farm_title(Menus._line(menus.farm_game.farm_title, String(args.get("hub-line", "farm"))))
 		"barn-daily":
 			open_title(true)
 			menus.close_all()
-			menus.open_barn_daily(menus.farm_title)
+			menus.farm_game.open_barn_daily(menus.farm_game.farm_title)
 		"report":
 			open_title(true)
 			menus.close_all()
-			menus.open_report()
+			menus.farm_game.open_report()
 		"farm", "farm-rations", "farm-bqa", "farm-move", "farm-hay", "farm-bank", "farm-help", "farm-haysale", "farm-sale", "farm-feeders", "farm-sell", "farm-selling", "farm-lunch":
 			open_title(true)  # (the hub's view behind it)
 			menus.close_all()
-			menus.open_farm()
+			menus.farm_game.open_farm()
 			if args.menu in ["farm-sell", "farm-selling"]:
-				menus.farm.pens[0].sell = "sorted"
-				menus.farm.floor_share = 0.95
+				menus.farm_game.farm.pens[0].sell = "sorted"
+				menus.farm_game.farm.floor_share = 0.95
 			if args.menu in ["farm-sell", "farm-rations", "farm-move", "farm-hay", "farm-bank", "farm-help"]:
-				menus._on_farm(args.menu.trim_prefix("farm-"))
+				menus.farm_game._on_farm(args.menu.trim_prefix("farm-"))
 			elif args.menu == "farm-bqa":
-				menus._on_farm("rations")
-				menus._start_quiz()
+				menus.farm_game._on_farm("rations")
+				menus.farm_game._start_quiz()
 			elif args.menu == "farm-haysale":
-				menus._on_farm("hay")
-				menus._on_hay("sale")
+				menus.farm_game._on_farm("hay")
+				menus.farm_game._on_hay("sale")
 			elif args.menu in ["farm-sale", "farm-feeders", "farm-selling", "farm-lunch"]:
-				menus._on_farm("sale")
+				menus.farm_game._on_farm("sale")
 			if args.menu == "farm-lunch":
-				menus.barn.step_out()
-				menus._on_lunch("pie")
-			while args.menu == "farm-selling" and not menus.barn.finished and not menus.barn.auction.lot.mine():
-				menus.barn.skip_ahead()
-			while args.menu == "farm-feeders" and not menus.barn.finished and menus.barn.auction.lot.kind != CattleMarket.FEEDER:
-				menus.barn.skip_ahead()
+				menus.farm_game.barn.step_out()
+				menus.farm_game._on_lunch("pie")
+			while args.menu == "farm-selling" and not menus.farm_game.barn.finished and not menus.farm_game.barn.auction.lot.mine():
+				menus.farm_game.barn.skip_ahead()
+			while args.menu == "farm-feeders" and not menus.farm_game.barn.finished and menus.farm_game.barn.auction.lot.kind != CattleMarket.FEEDER:
+				menus.farm_game.barn.skip_ahead()
 		"pause":
 			toggle_pause()
 
@@ -459,7 +459,7 @@ func _pick_driver(args: Dictionary) -> DriftDriver:
 func _physics_process(delta: float) -> void:
 	world.focus = store.camera.global_position if _in_store else car.global_position
 	# The title screen's car: off again from Kalona if it wrecks or gets to the finish.
-	if (menus.title.visible or (menus.hub.visible and not _in_store)) and (tracker.over() or car.driver == null):
+	if (menus.driving.title.visible or (menus.hub.visible and not _in_store)) and (tracker.over() or car.driver == null):
 		_demo_wait += delta
 		if _demo_wait > 3.0:
 			_start_demo()
@@ -563,17 +563,17 @@ func _reset_world() -> void:
 
 ## Pause (the pause menu) or carry on. Not over the garage or the other menus.
 func toggle_pause() -> void:
-	if garage.visible or (menus.any_open() and not menus.pause.visible):
+	if garage.visible or (menus.any_open() and not menus.driving.pause.visible):
 		return
 	if get_tree().paused:
 		resume()
 	else:
 		get_tree().paused = true
-		menus.pause.open()
+		menus.driving.pause.open()
 
 
 func resume() -> void:
-	menus.pause.close()
+	menus.driving.pause.close()
 	get_tree().paused = false
 
 
@@ -606,7 +606,7 @@ func open_title(hub := false) -> void:
 		return
 	_start_demo()
 	camera.showroom = true
-	(menus.hub if hub else menus.title).open()
+	(menus.hub if hub else menus.driving.title).open()
 	radio.start()
 
 
@@ -633,7 +633,7 @@ func _enter_store() -> bool:
 		add_child(store)
 		store.setup(world.landmarks.caseys)
 		menus.hub.moved.connect(func(id: String): store.frame(id))
-	store.refresh(menus.records_path, "", menus.farm_save)
+	store.refresh(menus.records_path, "", menus.farm_game.farm_save)
 	store.visible = true
 	store.frame(menus.hub.selected_id(), true)
 	store.camera.make_current()
@@ -669,8 +669,8 @@ func _to_driving() -> void:
 ## 22 for it if this route hasn't the Casey's; tests stay on theirs).
 func _to_hub() -> void:
 	if not _testing and menus.records_path != "" and world.landmarks.caseys.is_empty():
-		menus.title.set_subtitle("Loading Kalona...")
-		menus.title.open(menus.title.selected)
+		menus.driving.title.set_subtitle("Loading Kalona...")
+		menus.driving.title.open(menus.driving.title.selected)
 		_reload_for(hub_route(Routes.current), "hub")
 		return
 	open_title(true)
@@ -740,7 +740,7 @@ func start_challenge(day: String) -> void:
 		return  # (on its way already)
 	if c.route != Routes.current:
 		_challenge_day = day
-		menus.daily.set_body(CarSelect._label("Loading %s..." % String(Routes.info(c.route).title).capitalize(), 22, Look.SOFT))
+		menus.driving.daily.set_body(CarSelect._label("Loading %s..." % String(Routes.info(c.route).title).capitalize(), 22, Look.SOFT))
 		_reload_for(c.route, "challenge")
 		return
 	get_tree().paused = false

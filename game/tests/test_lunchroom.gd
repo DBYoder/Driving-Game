@@ -164,23 +164,23 @@ func test_the_screen() -> void:
 	var menus := Menus.new()
 	(Engine.get_main_loop() as SceneTree).root.add_child(menus)
 	menus.setup("")
-	menus.open_farm()
-	var farm := menus.farm
-	menus._on_farm("sale")
-	check(menus.barn.visible and menus.barn.farm == farm, "at the sale")
-	menus.barn.step_out()
-	var room := menus.lunch
-	var texts := QaMenus._texts(menus.lunch_menu)
-	check(menus.lunch_menu.visible and not menus.barn.visible and texts.has(room.lines[0]) and texts.has(room.lines[1])
+	menus.farm_game.open_farm()
+	var farm := menus.farm_game.farm
+	menus.farm_game._on_farm("sale")
+	check(menus.farm_game.barn.visible and menus.farm_game.barn.farm == farm, "at the sale")
+	menus.farm_game.barn.step_out()
+	var room := menus.farm_game.lunch
+	var texts := QaMenus._texts(menus.farm_game.lunch_menu)
+	check(menus.farm_game.lunch_menu.visible and not menus.farm_game.barn.visible and texts.has(room.lines[0]) and texts.has(room.lines[1])
 		and not texts.has(room.lines[2]), "the Lunchroom: what you overhear")
-	var special: String = menus.lunch_menu.items[Menus._line(menus.lunch_menu, "special")].text
+	var special: String = menus.farm_game.lunch_menu.items[Menus._line(menus.farm_game.lunch_menu, "special")].text
 	check(special == "The special: %s   $9.50" % Lunchroom.special(farm.date) and texts.any(func(t: String): return t.ends_with("the bred cows & pairs are next in the ring.")),
 		"the board, and what's next in the ring")
 	var cash := farm.cash
-	menus.lunch_menu.open(Menus._line(menus.lunch_menu, "pie"))
-	menus.lunch_menu.accept()
-	texts = QaMenus._texts(menus.lunch_menu)
+	menus.farm_game.lunch_menu.open(Menus._line(menus.farm_game.lunch_menu, "pie"))
+	menus.farm_game.lunch_menu.accept()
+	texts = QaMenus._texts(menus.farm_game.lunch_menu)
 	check(is_equal_approx(farm.cash, cash - 5.0) and texts.has(room.lines[2]) and texts.has(room.said), "pie: $5, and you hear a little more")
-	menus.lunch_menu.back()
-	check(not menus.lunch_menu.visible and menus.barn.visible, "Esc: back to the ring")
+	menus.farm_game.lunch_menu.back()
+	check(not menus.farm_game.lunch_menu.visible and menus.farm_game.barn.visible, "Esc: back to the ring")
 	menus.free()

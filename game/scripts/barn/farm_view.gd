@@ -1,7 +1,7 @@
 class_name FarmView
 extends CanvasLayer
 ## Your farm (FarmYard), behind the farm game's screens (layer 5, under the menus): drawn in a
-## world of its own, like the sale ring, and only while it's shown. Menus shows it while one
+## world of its own, like the sale ring, and only while it's shown. FarmMenus shows it while one
 ## of the farm game's screens is up, dresses it for your farm's week and frames what the
 ## screen's line is about.
 

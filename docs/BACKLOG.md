@@ -202,12 +202,28 @@ Where the work goes: the Kalona work is on the `kalona` branch (pull request #20
     once; checks every page and the setting; and checks the help pages, the settings and a
     full farm's week fit 720 high. `--qa-menus` opens How it works and turns a page.
 
-### A5. Split `menus.gd` by game
-- **Why:** one file of about 1,400 lines holds every screen of every game, and the crop
+### A5. Split `menus.gd` by game (done)
+- **Why:** one file of about 1,500 lines held every screen of every game, and the crop
   duster would add more.
 - **Do:** the hub's, the driving game's and the farm's menus go in their own files. `Menus`
   keeps the routing between them. Nothing changes on screen.
 - **Done when:** the unit tests and `--qa-menus` on both routes pass.
+- **What's in:**
+  - `ui/menus.gd` (`Menus`, about 170 lines): the hub, the settings and the records, the
+    signals main listens to, and getting between screens (`leave` and `go_back`: the
+    settings, the records, the leaderboard and the daily cards go back to what opened them).
+  - `ui/driving_menus.gd` (`DrivingMenus`, `menus.driving`): the driving game's title, the
+    pause menu, the leaderboard and the daily challenge, with their cards and the records
+    table.
+  - `ui/farm_menus.gd` (`FarmMenus`, `menus.farm_game`): your farm's screens over the farm,
+    the sale ring, the Lunchroom, the hay sale, the daily sale and the market report.
+  - `ui/farm_cards.gd` (`FarmCards`): the bodies of the farm's screens (the week, the pens
+    to the sale, the rations, the pastures, the hay, the bank, the report, the note, the
+    daily sale's).
+  - A crop duster gets a file of its own the same way, and a line in `Menus.setup`.
+  - One fix on the way: the bank and How it works screens didn't count as a menu being up
+    (`any_open`), so the pause key opened the pause menu over them, and `close_all` left How
+    it works up. Each game now lists its screens once (`screens()`), and both use the list.
 
 ### A6. What the graphics cost, measured as well as can be here
 - **Why:** `GRAPHICS_NEXT.md` A2 needs a real device. Until then: the software renderer runs
@@ -267,6 +283,9 @@ Where the work goes: the Kalona work is on the `kalona` branch (pull request #20
 
 ## Done
 (Newest first.)
+- **A5. Split `menus.gd` by game.** The hub, settings and records stay in `Menus`; the
+  driving game's screens, the farm's and the farm's cards have files of their own. Nothing
+  changes on screen.
 - **A3b. Sell your own hay.** On the Hay screen: none, what they won't eat by the next
   cutting, or all of it, at your floor. It goes through the 11 AM hay sale on the end.
 - **A3. The farm's pace (mostly).** The cattle cycle now tops out two years on. A careful

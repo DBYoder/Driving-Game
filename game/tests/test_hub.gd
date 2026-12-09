@@ -17,20 +17,41 @@ func test_the_games() -> void:
 	var ids: Array = menus.hub.items.map(func(it): return it.id)
 	check(ids.slice(0, 3) == ["driving", "farm", "duster"], "the games first: the driving game, your farm, the crop duster (%s)" % [ids])
 	check(ids.has("records") and ids.has("settings"), "then the records and the settings")
-	check(menus.title.items.all(func(it): return it.id != "farm" and it.id != "barn"), "the farm's off the driving game's title screen")
+	check(menus.driving.title.items.all(func(it): return it.id != "farm" and it.id != "barn"), "the farm's off the driving game's title screen")
 	menus.hub.open()
 	menus.hub.accept()
-	check(menus.title.visible and not menus.hub.visible, "Highways 1 & 22 opens the driving game's title screen")
-	check(menus.title.items[-1].id == "hub", "which ends with Back to Kalona")
-	menus.title.back()
-	check(menus.title.selected_id() == "hub", "Esc goes over to it")
-	menus.title.accept()
-	check(menus.hub.visible and not menus.title.visible and menus.hub.selected_id() == "driving", "and back to the hub, on the driving game")
+	check(menus.driving.title.visible and not menus.hub.visible, "Highways 1 & 22 opens the driving game's title screen")
+	check(menus.driving.title.items[-1].id == "hub", "which ends with Back to Kalona")
+	menus.driving.title.back()
+	check(menus.driving.title.selected_id() == "hub", "Esc goes over to it")
+	menus.driving.title.accept()
+	check(menus.hub.visible and not menus.driving.title.visible and menus.hub.selected_id() == "driving", "and back to the hub, on the driving game")
 	menus.hub.open(ids.find("duster"))
 	menus.hub.accept()
 	check(menus.hub.visible and menus.hub._subtitle.text.contains("coming"), "the crop duster's coming, not built yet")
 	menus.hub.back()
 	check(menus.hub.selected_id() == ids[-1], "Esc on the hub: over to the last line")
+	menus.free()
+
+
+## Every game's screens count as a menu being up (main: no pausing, driving or touch pad under
+## one), and close_all closes them all. The bank and How it works didn't, once.
+func test_every_screen_counts() -> void:
+	var menus := _menus()
+	menus.close_all()
+	check(not menus.any_open(), "none up")
+	menus.farm_game.open_farm()
+	for id: String in ["bank", "help", "rations", "hay", "sell", "move"]:
+		menus.farm_game.farm_menu.open(Menus._line(menus.farm_game.farm_menu, id))
+		menus.farm_game.farm_menu.accept()
+		check(not menus.farm_game.farm_menu.visible and menus.any_open(), "%s: a menu's up" % id)
+		menus.close_all()
+		check(not menus.any_open() and menus.farm_game.screens().all(func(s: CanvasLayer): return not s.visible), "%s: closed with the rest" % id)
+	for m: Menu in [menus.hub, menus.settings, menus.records, menus.driving.title, menus.driving.pause, menus.driving.daily]:
+		m.open()
+		check(menus.any_open(), "%s: up" % m._title.text)
+		menus.close_all()
+		check(not m.visible and not menus.any_open(), "and closed")
 	menus.free()
 
 

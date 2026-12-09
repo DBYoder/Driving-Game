@@ -137,14 +137,14 @@ func test_the_move_screen() -> void:
 	var menus := Menus.new()
 	(Engine.get_main_loop() as SceneTree).root.add_child(menus)
 	menus.setup("")
-	menus.farm_title.open(Menus._line(menus.farm_title, "farm"))
-	menus.farm_title.accept()
-	var farm := menus.farm
-	check(QaMenus._texts(menus.farm_menu).any(func(t: String): return t.begins_with("Grass:") and t.contains("North pasture: 1,400 lb an acre, resting")),
+	menus.farm_game.farm_title.open(Menus._line(menus.farm_game.farm_title, "farm"))
+	menus.farm_game.farm_title.accept()
+	var farm := menus.farm_game.farm
+	check(QaMenus._texts(menus.farm_game.farm_menu).any(func(t: String): return t.begins_with("Grass:") and t.contains("North pasture: 1,400 lb an acre, resting")),
 		"the farm screen's grass")
-	menus.farm_menu.open(Menus._line(menus.farm_menu, "move"))
-	menus.farm_menu.accept()
-	var move := menus.move_menu
+	menus.farm_game.farm_menu.open(Menus._line(menus.farm_game.farm_menu, "move"))
+	menus.farm_game.farm_menu.accept()
+	var move := menus.farm_game.move_menu
 	check(move.visible and move.items[0].value.begins_with("Pen 1,") and move.items[1].value.begins_with("North pasture,"), "Pen 1 out to the north pasture")
 	check(move.items[0].value == "Pen 1, 32 Angus steers" and move.items[1].value == "North pasture, room for 40", move.items[1].value)
 	var texts := QaMenus._texts(move)
@@ -161,9 +161,9 @@ func test_the_move_screen() -> void:
 	check(farm.pens[0].cattle.is_empty() and farm.pastures()[0].cattle.size() == Farm.START[0], "Move them")
 	check(move._subtitle.text == "32 head from Pen 1 to North pasture." and move.items[0].value.begins_with("North pasture,"), move._subtitle.text)
 	move.back()
-	check(menus.farm_menu.visible and menus.farm_menu.selected_id() == "move", "Esc: back to the farm")
-	check(QaMenus._texts(menus.farm_menu).any(func(t: String): return t.contains("North pasture: 1,400 lb an acre, about")), "grazing it")
-	menus.farm_menu.open(Menus._line(menus.farm_menu, "sell"))
-	menus.farm_menu.accept()
-	check(menus.sell_menu.items[4].text.begins_with("North pasture (32 Angus steers"), "they sell from the pasture")
+	check(menus.farm_game.farm_menu.visible and menus.farm_game.farm_menu.selected_id() == "move", "Esc: back to the farm")
+	check(QaMenus._texts(menus.farm_game.farm_menu).any(func(t: String): return t.contains("North pasture: 1,400 lb an acre, about")), "grazing it")
+	menus.farm_game.farm_menu.open(Menus._line(menus.farm_game.farm_menu, "sell"))
+	menus.farm_game.farm_menu.accept()
+	check(menus.farm_game.sell_menu.items[4].text.begins_with("North pasture (32 Angus steers"), "they sell from the pasture")
 	menus.free()

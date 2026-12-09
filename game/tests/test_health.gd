@@ -222,13 +222,13 @@ func test_on_the_screens() -> void:
 	var menus := Menus.new()
 	(Engine.get_main_loop() as SceneTree).root.add_child(menus)
 	menus.setup("")
-	menus.farm_title.open(Menus._line(menus.farm_title, "farm"))
-	menus.farm_title.accept()
-	var farm := menus.farm
-	check(menus.farm_menu.items[Menus._line(menus.farm_menu, "rations")].text == "Feed and care", "Feed and care")
-	menus.farm_menu.open(Menus._line(menus.farm_menu, "rations"))
-	menus.farm_menu.accept()
-	var care := menus.rations_menu
+	menus.farm_game.farm_title.open(Menus._line(menus.farm_game.farm_title, "farm"))
+	menus.farm_game.farm_title.accept()
+	var farm := menus.farm_game.farm
+	check(menus.farm_game.farm_menu.items[Menus._line(menus.farm_game.farm_menu, "rations")].text == "Feed and care", "Feed and care")
+	menus.farm_game.farm_menu.open(Menus._line(menus.farm_game.farm_menu, "rations"))
+	menus.farm_game.farm_menu.accept()
+	var care := menus.farm_game.rations_menu
 	var line := Menus._line(care, "care")
 	check(care.items[line].value == "Shots and wormer, $12 a head" and farm.process, "shots as they come home")
 	check(QaMenus._texts(care).any(func(t: String): return t.contains("double vacc, weaned")), "what they're worth")

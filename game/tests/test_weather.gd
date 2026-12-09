@@ -225,14 +225,14 @@ func test_on_the_screens() -> void:
 	var menus := Menus.new()
 	(Engine.get_main_loop() as SceneTree).root.add_child(menus)
 	menus.setup("")
-	menus.farm_title.open(Menus._line(menus.farm_title, "farm"))
-	menus.farm_title.accept()
-	var farm := menus.farm
-	check(QaMenus._texts(menus.farm_menu).any(func(t: String): return t.begins_with("This week:  %s." % FarmWeather.describe(farm.weather.week(farm.date)))),
+	menus.farm_game.farm_title.open(Menus._line(menus.farm_game.farm_title, "farm"))
+	menus.farm_game.farm_title.accept()
+	var farm := menus.farm_game.farm
+	check(QaMenus._texts(menus.farm_game.farm_menu).any(func(t: String): return t.begins_with("This week:  %s." % FarmWeather.describe(farm.weather.week(farm.date)))),
 		"the farm screen: this week's weather")
-	menus.farm_menu.open(Menus._line(menus.farm_menu, "rations"))
-	menus.farm_menu.accept()
-	var care := menus.rations_menu
+	menus.farm_game.farm_menu.open(Menus._line(menus.farm_game.farm_menu, "rations"))
+	menus.farm_game.farm_menu.accept()
+	var care := menus.farm_game.rations_menu
 	check(care._subtitle.text.contains("This week: %s" % FarmWeather.describe(farm.weather.week(farm.date))), care._subtitle.text)
 	var line := Menus._line(care, "bedding")
 	check(care.items[line].value == "Extra straw, $0.20 a head a day" and farm.bedding, "straw in the cold and the mud")
