@@ -12,6 +12,8 @@ enum Style {
 	ONLINE,  ## on the screen by the block: slow to answer (the lag), never a tell
 }
 
+const REACH := 1.02  ## what a regular reckons a lot's worth, of the market's middle: buying's their business, so they'll go a little past it (less their margin)
+
 var name := ""
 var role := ""  ## what they're there for, as the seats show it
 var pronoun := "he"
@@ -109,7 +111,7 @@ func appraise(lot: Lot, market: CattleMarket, day: float, rng: RandomNumberGener
 		return
 	var seen := clampf(lot.quality + rng.randfn(0.0, eye), 0.0, 1.0)
 	var keen := 1.0 + minf(lots_waited * 0.004, 0.04) if wanted > 0 else 1.0
-	limit = market.price(lot.kind, day, seen, lot.weight, lot.sex, lot.holstein) * lot.care_price() * (1.0 - margin) * keen
+	limit = market.price(lot.kind, day, seen, lot.weight, lot.sex, lot.holstein) * lot.care_price() * REACH * (1.0 - margin) * keen
 	if wanted > 0:
 		lots_waited += 1
 

@@ -1,0 +1,256 @@
+extends RefCounted
+## Plays the farm game with a simple plan, week after week, through the real sale ring (its
+## regulars, the crowd, the fees) and the real weekly turn: for checking the farm's pace
+## (docs/BACKLOG.md A2), not part of the game. `farm_balance.gd` runs it over plans and seeds;
+## `test_farm_balance.gd` pins what it finds.
+##
+## The plans:
+## - "idle": the starting calves kept on their ration, never sold, nothing bought
+## - "start": the starting calves finished and sold, nothing bought
+## - "feeders": the pens kept full, buying what the notebook says pays (at no more than its top
+##   bid) and selling each pen when its plan says
+## - "choosy": as "feeders", but bidding only to CHOOSY a head under the notebook's top
+##
+## A pen's plan is the notebook's for the lot bought into it: its ration, how long, and what
+## they sell as. Lots go into an empty pen (one lot a pen), so each pen has its own plan.
+
+const PLANS := ["idle", "start", "feeders", "choosy"]
+const CHOOSY := 100.0  ## $ a head more than the notebook's top leaves, for "choosy"
+const START := "2026-12-10"  ## the farm's first Thursday (the game's)
+const FLOOR := 0.9  ## the floor on what you sell (a share of what they're worth that week)
+const SELL_EARLY := 7  ## days: a plan due to sell within this goes to this Thursday's sale
+
+var farm: Farm
+var plan_name := "feeders"
+var screen: SaleRingScreen
+var plans := {}  ## Pen -> the notebook's plan for it (the start calves: none)
+var on_feed := {}  ## Pen -> days fed since it was filled
+var worth: Array[float] = []  ## the farm's worth after each week (and [0]: the start)
+var bought := 0  ## head bought
+var sold := 0  ## head sold
+var broke := -1  ## the week the bank took it all (-1: never)
+var trace: Array[String] = []  ## what happened, lot by lot (for looking into it)
+var open_books := {}  ## pen name -> {what, head, plan ($ the plan said they'd make), made ($ so far), sold (head)}
+var books: Array[Dictionary] = []  ## the pens sold out: what their plan said, and what they made
+
+
+## A sale ring to play the farm's sales in, under `parent` (headless: nothing's drawn).
+static func ring(parent: Node) -> SaleRingScreen:
+	var screen := SaleRingScreen.new()
+	screen.setup(7)
+	parent.add_child(screen)
+	return screen
+
+
+## The week the farm's first worth `goal` (-1: never).
+func first_worth(goal: float) -> int:
+	for w in worth.size():
+		if worth[w] >= goal:
+			return w
+	return -1
+
+
+## Plays `plans` (all: empty) for `years` on each of `seeds` and prints the farm's worth along
+## the way, a line a seed and the median for each plan (farm_balance.gd).
+static func report(parent: Node, years: int, seeds: Array, plans: Array) -> void:
+	if plans.is_empty():
+		plans = PLANS
+	var weeks := years * 52
+	var marks := [13, 26, 39, 52, 78, 104, 130, 156].filter(func(w): return w <= weeks)
+	var screen := ring(parent)
+	print("The farm's worth ($k) by week, from %s, on %d seeds:" % [START, seeds.size()])
+	var head := "  %-19s" % "week"
+	for w: int in marks:
+		head += " %6d" % w
+	print(head)
+	for plan: String in plans:
+		var bots := []
+		var started := Time.get_ticks_msec()
+		for seed_: int in seeds:
+			var bot = load("res://tests/farm_bot.gd").new(START, seed_, plan, screen)
+			bot.play(weeks)
+			bots.append(bot)
+			var line := "  %-8s seed %-5d" % [plan, seed_]
+			for w: int in marks:
+				line += " %6.1f" % (bot.worth[w] / 1000.0)
+			var first: int = bot.first_worth(Farm.GOALS[0])
+			line += "   bought %4d, sold %4d%s%s" % [bot.bought, bot.sold,
+				", $100k at week %d" % first if first >= 0 else "", ", BROKE at week %d" % bot.broke if bot.broke >= 0 else ""]
+			print(line)
+		var median := "  %-8s median     " % plan
+		for w: int in marks:
+			var at: Array = bots.map(func(b): return b.worth[w])
+			at.sort()
+			median += " %6.1f" % (at[at.size() / 2] / 1000.0)
+		print(median + "   (%.0f s)" % ((Time.get_ticks_msec() - started) / 1000.0))
+	screen.queue_free()
+
+
+## A farm started on `when`, `seed_` (the farm's dice), to be played on `plan_`, with the sale
+## ring `screen_` (set up, in the tree).
+func _init(when: String, seed_: int, plan_: String, screen_: SaleRingScreen) -> void:
+	plan_name = plan_
+	screen = screen_
+	farm = Farm.start(when, CattleMarket.new(), seed_)
+	farm.bqa = when  # (certified: the quiz passed, as a player would, so the packers buy their fat cattle)
+	farm.floor_share = FLOOR
+	worth.append(farm.net_worth())
+	if plan_name != "idle":  # (the starting calves on the notebook's plan for them, as if just bought)
+		var pen: Pen = farm.pens[0]
+		var lot := Lot.new()
+		lot.head = pen.head()
+		lot.weight = Farm.START[1]
+		lot.sex = Farm.START[2]
+		lot.breed = Farm.START[3]
+		lot.quality = 0.55
+		lot.vacc = 1
+		var p := Notebook.plan(lot, farm.market, farm.day - 7, lot.quality, Growth.FEEDING)
+		var paid: float = pen.cattle[0].paid / lot.weight * 100.0
+		pen.ration = String(p.ration)
+		plans[pen] = p
+		on_feed[pen] = 7
+		_open_book(pen, p, lot, paid)
+
+
+## `weeks` of it: each Thursday's sale (unless the plan's idle), then the week's feeding.
+func play(weeks: int) -> void:
+	for w in weeks:
+		if farm.lost:
+			worth.append(farm.net_worth())
+			continue
+		if plan_name != "idle":
+			_mark_for_sale()
+			_sale()
+		else:
+			farm.sale_over()
+		farm.hay_to_sale = false
+		farm.week()
+		for pen: Pen in on_feed:
+			on_feed[pen] += 7
+		worth.append(farm.net_worth())
+		if farm.lost and broke < 0:
+			broke = w + 1
+
+
+## Marks the pens whose plan's up (or the start calves, once they're finished) to sell, as
+## they are.
+func _mark_for_sale() -> void:
+	for pen: Pen in farm.pens:
+		if pen.cattle.is_empty():
+			continue
+		var due := false
+		if plans.has(pen):
+			due = on_feed.get(pen, 0) + SELL_EARLY >= int(plans[pen].days)
+		else:  # (the start calves, finished)
+			due = pen.finished().size() * 2 >= pen.head()
+		pen.sell = "one" if due else ""
+
+
+## This Thursday's sale, played through: bid on what the notebook says pays, up to its top bid.
+func _sale() -> void:
+	screen.open("", farm)
+	var guard := 0
+	while not screen.finished and guard < 400000:
+		guard += 1
+		var a := screen.auction
+		if a.over():
+			var p: Dictionary = screen.plan
+			var lot := a.lot
+			var empties := farm.drylots().filter(func(pen: Pen): return pen.cattle.is_empty())
+			var margin_was := screen.sold_margin
+			var cash_was := farm.cash
+			screen.next_lot()  # (settles this one: bought, they're in a pen now)
+			if lot.mine() and open_books.has(lot.from):
+				var book: Dictionary = open_books[lot.from]
+				if a.state == Auction.State.SOLD:
+					book.made += screen.sold_margin - margin_was
+					book.sold += lot.head
+				else:
+					book.made += farm.cash - cash_was  # (the no-sale fee and the trucking)
+			if lot.mine():
+				if a.state == Auction.State.SOLD:
+					sold += lot.head
+				trace.append("%s SELL %s %d hd %s %.0f# %s at %.2f (floor %.2f) into %.0f/hd" % [farm.date, lot.from, lot.head, lot.kind, lot.weight,
+					"sold" if a.state == Auction.State.SOLD else "NO SALE", a.bid, lot.floor, lot.into() / lot.head])
+			elif a.state == Auction.State.SOLD and a.high == screen.you:
+				bought += lot.head
+				trace.append("%s BUY %d hd %s %s %.0f# q%.2f at %.2f: plan %s %dd to %.0f# at %.2f, be %.2f top %.2f net %.0f" % [farm.date, lot.head, lot.kind, lot.sex, lot.weight, lot.quality, a.bid,
+					p.get("ration", "?"), int(p.days), float(p.sell_weight), float(p.sell_price), float(p.break_even), float(p.top), float(p.net)])
+				for pen: Pen in empties:
+					if not pen.cattle.is_empty():
+						_fill(pen, p)
+						break
+			continue
+		if plan_name in ["feeders", "choosy"] and _would_bid(a):
+			screen.bid()
+		a.tick(0.05)
+	screen.close()
+	for pen: Pen in farm.pens:  # (sold: the pen's empty, and its plan's done)
+		if pen.cattle.is_empty():
+			plans.erase(pen)
+			on_feed.erase(pen)
+			if open_books.has(pen.name):
+				books.append(open_books[pen.name])
+				open_books.erase(pen.name)
+
+
+## Whether to nod at what he's asking: a lot the notebook says pays (not bred cows: no herd),
+## at or under its top bid, with an empty pen for it and the money to pay.
+func _would_bid(a: Auction) -> bool:
+	if a.high == screen.you or not screen._wants or a.lot.kind == CattleMarket.BRED:
+		return false
+	if not screen.plan.get("ok", false):
+		return false
+	var top := float(screen.plan.top)
+	if plan_name == "choosy":
+		top -= CHOOSY / float(screen.plan.carry)
+	if a.ask > top:
+		return false
+	if _empty_pen(a.lot.head) == null:
+		return false
+	if String(screen.plan.get("ration", "")) == "grass" and _empty_pasture(a.lot.head) == null:
+		return false  # (a plan on grass, and no pasture free for them)
+	return screen.can_afford()
+
+
+func _empty_pasture(head: int) -> Pen:
+	for pasture: Pen in farm.pastures():
+		if pasture.cattle.is_empty() and pasture.room() >= head:
+			return pasture
+	return null
+
+
+func _empty_pen(head: int) -> Pen:
+	for pen: Pen in farm.drylots():
+		if pen.cattle.is_empty() and pen.room() >= head:
+			return pen
+	return null
+
+
+## A lot just bought into the empty `pen`, on the notebook's plan `p`: its ration (on grass,
+## moved out to an empty pasture if there is one, else grown in the pen on hay and corn).
+func _fill(pen: Pen, p: Dictionary) -> void:
+	var lot: Lot = screen.sale.lots[screen.index - 1]  # (the lot just sold: the one before the ring's)
+	var paid: float = screen.prices[screen.index - 1]
+	var ration := String(p.get("ration", "grower"))
+	if ration == "grass":
+		var pasture := _empty_pasture(pen.head())
+		if pasture:
+			farm.move(pen, pasture)
+			pasture.ration = "grass"
+			plans[pasture] = p
+			on_feed[pasture] = 0
+			_open_book(pasture, p, lot, paid)
+			return
+		ration = "grower"
+	pen.ration = ration
+	plans[pen] = p
+	on_feed[pen] = 0
+	_open_book(pen, p, lot, paid)
+
+
+func _open_book(pen: Pen, p: Dictionary, lot: Lot, paid: float) -> void:
+	var head := pen.head()
+	open_books[pen.name] = {"what": "%s %2d %s %s %.0f# at %.2f, %s %dd" % [farm.date, head, lot.kind, lot.sex,
+		lot.weight, paid, p.get("ration", "?"), int(p.days)], "head": head,
+		"plan": Notebook.profit(p, paid) * head, "made": 0.0, "sold": 0}

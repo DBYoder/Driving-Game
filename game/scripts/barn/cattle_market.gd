@@ -21,6 +21,7 @@ const KINDS := [FAT, BRED, FEEDER, BULL, COW]  ## (in the order they sell)
 const HAY := "hay"  ## the 11 AM hay sale's round bales (not cattle: a lot's head is its bales), $ a bale
 const HAY_REPORT_DAY := 337  ## (Dec 3: MarketData.HAY's)
 const SEXES := ["steer", "heifer", "bull"]  ## (a feeder's)
+const BACK_TO_FEED := 200.0  ## lb past Grading.FAT_FROM a feedlot still buys fat cattle back to feed (back_to_feed())
 
 ## The whole market against late 2026 (when the reports are from): on your farm, the cattle
 ## cycle's (item 23: MarketCycle, set_week()); 1 for a sale day and the daily sale.
@@ -37,9 +38,37 @@ static var _bred := Vector2.ZERO  ## low, high a head (de-seasoned)
 
 ## $/cwt, or $/head for bred cows and pairs (per_head()). `day`: of the year, 1–366.
 ## `weight`, `sex`: a feeder's (a bull's discount is by weight); `holstein`: fat cattle's.
+## A feeder heavier than the reports go, or fat cattle just past Grading.FAT_FROM, are
+## bought back to feed (back_to_feed()): no cliff between the feeders and the fat cattle.
 func price(kind: String, day: float, quality: float, weight := 550.0, sex := "steer", holstein := false) -> float:
 	_build()
 	var q := clampf(quality, 0.0, 1.0)
+	var as_sex := "heifer" if sex == "heifer" else "steer"
+	if kind == FEEDER and weight > _feeders[as_sex][-1][0]:
+		return back_to_feed(day, q, weight, sex)
+	var p := _price(kind, day, q, weight, sex, holstein)
+	var fat_from: float = Grading.FAT_FROM[as_sex]
+	if kind == FAT and not holstein and weight >= fat_from and weight < fat_from + BACK_TO_FEED:
+		return maxf(p, back_to_feed(day, q, weight, sex))
+	return p
+
+
+## What a feedlot gives for one too heavy for the feeder reports, to feed it on (the reports'
+## "back to feed": 935–1320#, $218–250, over the fat cattle's $200–220): from the heaviest
+## feeders' price, down to the fat cattle's (the middle of them) BACK_TO_FEED past
+## Grading.FAT_FROM. Lighter fat cattle bring that, if the packers give less.
+func back_to_feed(day: float, quality: float, weight: float, sex := "steer") -> float:
+	_build()
+	var q := clampf(quality, 0.0, 1.0)
+	var as_sex := "heifer" if sex == "heifer" else "steer"
+	var heaviest: float = _feeders[as_sex][-1][0]
+	var from := _price(FEEDER, day, q, heaviest, sex, false)
+	var to := _price(FAT, day, lerpf(0.25, 0.75, q), weight, sex, false)  # (the fat cattle's ends are their worst and best finished: not these)
+	var t := clampf((weight - heaviest) / (float(Grading.FAT_FROM[as_sex]) + BACK_TO_FEED - heaviest), 0.0, 1.0)
+	return lerpf(from, to, t)
+
+
+func _price(kind: String, day: float, q: float, weight: float, sex: String, holstein: bool) -> float:
 	var base := 0.0
 	match kind:
 		FEEDER:

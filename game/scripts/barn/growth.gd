@@ -127,7 +127,9 @@ static func temperature(day: float) -> float:
 
 ## Feeding one from `weight` on `ration` from `day`, how long it takes and what it costs to
 ## put on each of `gains` (lb, rising): [[days, $], ...], one for each, as far as it gets
-## in a year (a gain it never gets to is left off the end).
+## in a year (a gain it never gets to is left off the end). On grass, only as far as it gets
+## while the grass is growing: past that, the pasture's what's left standing, and it won't
+## carry them through the winter.
 static func project(weight: float, sex: String, ration: String, day: float, gains: Array, potential := 1.0,
 		setback := 0, cow := false, corn := 1.0) -> Array:
 	var out := []
@@ -135,6 +137,8 @@ static func project(weight: float, sex: String, ration: String, day: float, gain
 	var cost := 0.0
 	var days := 0
 	while out.size() < gains.size() and days < 366:
+		if ration == "grass" and not Pasture.growing(day + days):
+			break
 		var g := day_gain(w, sex, ration, day + days, potential, cow)
 		if days < setback:
 			g *= 0.5

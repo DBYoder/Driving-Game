@@ -69,10 +69,13 @@ func beat() -> float:
 
 
 ## The bidder takes the ask (you: the nod, from the button). False if they can't: it's over,
-## or it's already theirs (nobody bids against themselves).
+## or it's already theirs (nobody bids against themselves, but the crowd's many: one of them
+## takes it off another, under a new number).
 func take(b: Bidder) -> bool:
-	if over() or high == b:
+	if over() or (high == b and not b.many):
 		return false
+	if high == b:
+		b.number = 100 + rng.randi() % 300
 	var was := high
 	took_after = _held
 	bid = ask

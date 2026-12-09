@@ -687,8 +687,8 @@ current one.
     November), held on the Friday:
     - Feeders only: 30 big lots (10 to 80 head; about 1,200 head in all, against the real
       sale's 1,104), every one weaned and vaccinated (most twice) and off one farm.
-    - Buyers from all over: the crowd goes 90–100% of what a lot's worth (a Thursday's,
-      85–97%), and Merle's buying 300 head for more feedlots.
+    - Buyers from all over: the crowd goes 96–108% of what a lot's worth (a Thursday's,
+      92–104%), and Merle's buying 300 head for more feedlots.
     - No hay sale that week. Your cattle to sell that aren't feeders stay marked for the
       next Thursday's.
     - The ring, the market report, the store's board and the farm's screens say which sale

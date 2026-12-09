@@ -339,6 +339,7 @@ static func size_up(sale_: SaleDay, i: int, market_: CattleMarket, sale_seed: in
 	dice.seed = lot_seed(sale_seed, i)
 	var worth := market_.price(lot.kind, sale_.day, lot.quality, lot.weight, lot.sex, lot.holstein) * lot.care_price()
 	crowd_.number = 100 + dice.randi() % 300
+	crowd_.many = true
 	var crowd_goes := SaleDay.CROWD_SPECIAL if sale_.special != "" else SaleDay.CROWD
 	crowd_.limit = worth * dice.randf_range(crowd_goes.x, crowd_goes.y)
 	var auction_seed := dice.randi()

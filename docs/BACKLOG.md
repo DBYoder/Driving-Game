@@ -27,7 +27,7 @@ Where the work goes: the Kalona work is on the `kalona` branch (pull request #20
 - **Done when:** the runner fails a test that hits a script error, and the whole suite passes
   with it.
 
-### A2. A balance harness for the farm
+### A2. A balance harness for the farm (mostly done)
 - **Why:** nobody's played the farm game, and its money has only been checked by hand once.
   The starting calves (32 head, $50,000) were kept and fed for 40 weeks, selling nothing:
   - On corn and distillers, the farm's worth went from about $52,600 to $64,000 by week 24
@@ -46,6 +46,47 @@ Where the work goes: the Kalona work is on the `kalona` branch (pull request #20
   broke.
 - **Done when:** one command prints the table, and a test pins the broad ranges so a later
   change can't quietly break the farm's pace.
+- **So far:**
+  - `tests/farm_bot.gd` plays the farm week by week through the real sale ring and weekly
+    turn. It keeps a book on each pen: what the notebook's plan said it would make, and what
+    it made. The plans: idle, start (the calves sold when finished), feeders (bidding up to
+    the notebook's top) and choosy (bidding to $100 a head under it). It buys a feeders
+    plan onto grass only when there's an empty pasture for it.
+  - `tests/farm_balance.gd` prints the table:
+    `godot --headless --path game -s res://tests/farm_balance.gd -- --years=2 --seeds=1,2,3,4,5 --plans=start,feeders,choosy`
+  - `tests/test_farm_balance.gd` checks that the bot still buys, feeds and sells in half a
+    year, and that the pens made about what their plans said. It doesn't pin the pace yet:
+    that's A3's, once the pace is where it should be.
+  - Left: the grass-in-summer and cow-calf plans.
+- **What it found, and fixed** (all in the barn, so they change the sale day and the daily
+  sale too):
+  - **The crowd never bid against itself.** It's one bidder standing for the many buyers in
+    the seats. Once it held the bid, nobody else in it could raise it, so a lot that only the
+    crowd wanted sold at the crowd's first bid: about 81% of what it was worth. Now one of
+    the crowd can take it off another, under a new number.
+  - **The ring paid about 92% of what lots were worth,** while the notebook plans the sale at
+    100%. So every pen sold lost about 8% on top of the fees. The crowd now goes 92–104% of
+    a lot's worth (it was 85–97%; at a special sale 96–108%, was 90–100%), and the regulars
+    reckon a lot's worth at 102% of the market's middle, less their margin. The ring now
+    pays about 99%.
+  - **Heavy feeders fell off a cliff.** Past the reports' heaviest feeders (950# steers,
+    850# heifers) the price stayed flat, then dropped to the fat cattle's at 1,150#: about
+    $590 a head less for a few pounds more. They're priced now as the reports' "back to
+    feed" cattle (935–1,320#, $218–250, over the fat cattle's $200–220): sliding from the
+    heaviest feeders' price to the fat cattle's 200 lb past where they'd sell as fat. Fat
+    cattle in that range get the better of the two.
+  - **Plans on grass ran through the winter,** when the pasture's only what's left standing.
+    A plan on grass now ends when the grass stops growing.
+- **The table now** (the farm's worth in $1,000s, from $52,600, the median of 5 seeds):
+
+  | plan | week 26 | week 52 | week 78 | week 104 | $100k by week 104 |
+  |---|---|---|---|---|---|
+  | start | 48.0 | 43.6 | 39.0 | 34.6 | none |
+  | feeders | 58.8 | 52.0 | 45.4 | 48.2 | none |
+  | choosy | 66.3 | 67.3 | 66.0 | 61.5 | 2 of 5 (weeks 62, 82) |
+
+  Idle keeps the starting calves on the finisher forever. Too heavy to sell well by the
+  second year, it's down to about −$16,000 by week 104.
 
 ### A3. Tune the farm's pace
 - **Targets** (a first guess, for the owner to change):
@@ -56,6 +97,18 @@ Where the work goes: the Kalona work is on the `kalona` branch (pull request #20
 - **Do:** run the harness and move what's least sure first: the costs, then growth, then
   prices. The prices are anchored to the real Kalona report, so they move last. Say what
   changed and why.
+- **Where to start** (from A2's table):
+  - With the pens empty, the farm loses about $9,000 a year (the "start" plan, after its
+    calves are sold). That's the rent: $3,600 a year on the pastures and $5,400 on the hay
+    ground. No pen's plan carries it, and the bot never cuts the hay.
+  - The notebook's top bid leaves $40 a head. At the top, two to three turns a year of the
+    pens' 240 head make about $10,000 planned, before the price moves and the deaths.
+    That's too thin: the feeders plan loses money on most seeds.
+  - Bidding $100 a head under the top does better (the choosy plan), but gets there on
+    only 2 seeds of 5.
+  - The daily sale: a bot bidding to the notebook's top fills only about a tenth of its
+    order (about a fifth before the crowd's fix). Check that a sensible player can fill
+    most of an order and still make money.
 - **Done when:** the harness meets the targets, and its test pins them.
 
 ### A4. The first weeks, guided

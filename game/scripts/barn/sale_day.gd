@@ -37,8 +37,8 @@ const SPECIALS := {
 const BIG_LOTS := Vector2i(10, 80)  ## head in a Thanksgiving lot (the ones on your order: BIG_FITTING)
 const BIG_FITTING := Vector2i(10, 40)
 const DOUBLE_VACC := 0.7  ## of Thanksgiving's lots, double vacc (the rest have had one round), all weaned
-const CROWD := Vector2(0.85, 0.97)  ## how far the crowd goes on a lot, of what it's worth...
-const CROWD_SPECIAL := Vector2(0.9, 1.0)  ## ...at a special sale, with buyers from all over
+const CROWD := Vector2(0.92, 1.04)  ## how far the crowd goes on a lot, of what it's worth...
+const CROWD_SPECIAL := Vector2(0.96, 1.08)  ## ...at a special sale, with buyers from all over
 const LOAD_LB := 48000.0  ## a lot of feeders this heavy, all told, fills a truck...
 const LOAD_PREMIUM := 0.04  ## ...and brings this much more: a feedlot's buyer fills a load at once
 
