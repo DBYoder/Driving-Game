@@ -324,7 +324,45 @@ Where the work goes: the Kalona work is on the `kalona` branch (pull request #20
   at its north-west corner. Nothing says what they are.
 
 ### A10. The crop duster
-- **Do:** start with flying one field from the airpark (`COLLECTION_PLAN.md` §5).
+- **Do:** start with flying one field from the airpark (`COLLECTION_PLAN.md` §5), in three
+  parts.
+  1. **The plane and how it flies** (done). `scripts/plane/crop_duster.gd` (`CropDuster`):
+     - **The model:** a yellow low-wing Pawnee-style duster:
+       - the hopper ahead of a high cockpit, the wire cutter, struts and the spray boom;
+       - a taildragger, so it sits on its tailwheel about 7° nose up.
+     - **Pitch is a real plane's:**
+       - Hands off, the nose follows the air at a trim angle, so it holds about 100 mph loaded.
+       - The throttle climbs or sinks it.
+       - The stick moves the nose off the trim angle.
+     - **Roll is an arcade's:** the stick sets a bank up to 60° and it holds it. The nose
+       comes round with the turn and comes up enough to hold its height. Off the stick, it
+       rolls level.
+     - **Stall and drag:** past 15° the wing stalls and the nose drops. Loaded, it stalls
+       at about 60 mph; empty, at about 45. Drag grows with lift.
+     - **Ground effect** under one wingspan.
+     - **Takeoff:** the tail comes up rolling. Eased back, a loaded plane flies off a
+       200 m roll at about 66 mph.
+     - **Crashes:** "Landed too hard" (sinking over 4 m/s), "Caught a wingtip", "Nosed into
+       the ground", "Flew into a tree / a building".
+     - **Spray:** a 150 gal (570 kg) hopper empties in 75 s of spraying, and the plane
+       gets lighter as it does.
+     - **Controls:** W/S or the left stick pitch, A/D roll, Shift/Ctrl, E/Q or the triggers
+       work the throttle, Space sprays (`PlanePilot`).
+     - **Tests:** `test_crop_duster.gd`.
+  2. **The airpark and a free flight from the hub:**
+     - the grass strip, windsock and hangar at the airpark;
+     - the hub's crop duster line starts a flight;
+     - an altitude, airspeed and hopper HUD;
+     - the camera following the plane;
+     - crash and reset;
+     - touch controls;
+     - a QA bot that takes off, flies a circuit and lands (in CI).
+  3. **One field's work order:**
+     - the field marked;
+     - the swath's coverage tracked, shown as a wet tint;
+     - drift off the field;
+     - reload by landing;
+     - a score.
 
 ### A11. One bank across the games
 - **Do:** money earned in one game can be spent in another (`COLLECTION_PLAN.md`, Later).
