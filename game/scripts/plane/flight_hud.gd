@@ -134,7 +134,8 @@ func _show_job() -> void:
 	var here := plane.global_position
 	var way := order.bearing_from(here)
 	lines.append("%s    Wind: %s" % ["Over the field" if way == "here" else "The field: " + way, Wind.describe(wind)])
-	lines.append("Wet: %d%%    Drifted off: %d%%" % [floori(order.coverage() * 100.0), roundi(order.drift_share() * 100.0)])
+	lines.append("Wet: %d%%    Drifted off: %d%%    Time: %s of %s" % [floori(order.coverage() * 100.0), roundi(order.drift_share() * 100.0),
+		WorkOrder.clock(order.elapsed), WorkOrder.clock(order.par())])
 	var onto := order.drifting_onto(order.elapsed)
 	if onto != "":
 		lines.append(onto)

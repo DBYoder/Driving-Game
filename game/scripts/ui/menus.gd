@@ -122,7 +122,7 @@ func open_job_card(order: WorkOrder, best: bool, where := "", daily := "") -> vo
 	_job_name = null
 	_job_pending = {}
 	job_leader = ""
-	box.add_theme_constant_override("separation", 4)
+	box.add_theme_constant_override("separation", 2)
 	var how := CarSelect._label("%d%% of it wet in %d:%02d, wind %s    %d%% drifted off it, %d%% sprayed twice" % [floori(order.coverage() * 100.0),
 		int(order.elapsed) / 60, int(order.elapsed) % 60, Wind.describe(order.wind), roundi(order.drift_share() * 100.0),
 		roundi(order.twice_share() * 100.0)], 18, Look.SOFT)
@@ -130,6 +130,7 @@ func open_job_card(order: WorkOrder, best: bool, where := "", daily := "") -> vo
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 40)
+	grid.add_theme_constant_override("v_separation", 1)  # (every line it can have fits 720 high)
 	var rows := [["Flying it: %d acres at $%d" % [roundi(order.acres()), roundi(WorkOrder.RATE)], pay.fee],
 		["The product wasted", -pay.wasted]]
 	for c: Array in order.complaints():
@@ -138,19 +139,29 @@ func open_job_card(order: WorkOrder, best: bool, where := "", daily := "") -> vo
 		rows.append(["%d %s" % [order.crashes, "crash" if order.crashes == 1 else "crashes"], -pay.crashes])
 	if not order.under.is_empty():
 		rows.append(["Under the wires: %d at $%d" % [order.under.size(), roundi(WorkOrder.UNDER_BONUS)], pay.bonus])
+	if order.done():
+		rows.append(["Done in %s, par %s" % [WorkOrder.clock(order.elapsed), WorkOrder.clock(order.par())], pay.time])
 	rows.append(["The pay", pay.total])
 	for r: Array in rows:
-		var name := CarSelect._label(r[0], 20, Look.INK)
+		var size := 20 if r[0] == "The pay" else 18
+		var name := CarSelect._label(r[0], size, Look.INK)
 		name.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		var amount := CarSelect._label(DusterRecords.money(r[1]), 20, Look.RED if r[0] == "The pay" else Look.INK)
+		var amount := CarSelect._label(DusterRecords.money(r[1]), size, Look.RED if r[0] == "The pay" else Look.INK)
 		amount.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		grid.add_child(name)
 		grid.add_child(amount)
 	box.add_child(grid)
+	var under := HBoxContainer.new()  # (where the pay went, and your best: one line)
+	under.alignment = BoxContainer.ALIGNMENT_CENTER
+	under.add_theme_constant_override("separation", 28)
 	if where != "":
-		box.add_child(CarSelect._label(where, 18, Look.SOFT))
+		under.add_child(CarSelect._label(where, 18, Look.SOFT))
 	if best:
-		box.add_child(CarSelect._label("Your best job yet", 20, Look.RED))
+		under.add_child(CarSelect._label("Your best job yet", 18, Look.RED))
+	if under.get_child_count() > 0:
+		box.add_child(under)
+	else:
+		under.free()
 	job_card.set_body(box)
 	job_card.open()
 	if daily != "" and Leaderboard.enabled():
@@ -259,7 +270,7 @@ static func duster_card(day: String, board: Dictionary, best: float) -> Control:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 4)
 	var lines := [["Today's job, %s: wind %s" % [Challenge.describe_date(day), Wind.describe(Wind.for_day(day))], 22, Look.INK],
-		["The same field and wind for everyone today. Your score is the job's pay: spray it even, keep it on the field, don't crash; under the wires pays $%d a span." % roundi(WorkOrder.UNDER_BONUS), 16, Look.SOFT]]
+		["The same field and wind for everyone today. Your score is the job's pay: spray it even, keep it on the field, don't crash; up to $%d more for beating the par time, and under the wires pays $%d a span." % [roundi(WorkOrder.TIME_BONUS), roundi(WorkOrder.UNDER_BONUS)], 16, Look.SOFT]]
 	if not is_nan(best):
 		lines.append(["Your best today: %s" % DusterRecords.money(best), 20, Look.RED])
 	for line: Array in lines:

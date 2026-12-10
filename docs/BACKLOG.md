@@ -540,14 +540,29 @@ Where the work goes: the Kalona work is on the `kalona` branch (pull request #20
 - **Next:** stronger wind higher up, gusts and turbulence near the trees; a sideways
   touchdown (not straightened out before the wheels touch) as a hard landing.
 
-### A17. Time in the score
+### A17. Time in the score (done)
 - **Why:** the plan scores coverage, time and clean flying; the pay has no time in it, so
   the daily job's board doesn't reward a quick, clean job over a slow one.
-- **Do:** a bonus for a job done quickly (on the job card: "Done in 6:40, $60 for the
-  time"), worked out from the field's size and how far it is, so a careful pilot still
-  earns it.
-- **Done when:** unit tests pay a quick job more than the same job done slowly, and the QA
-  walk's job earns some of it.
+- **What's in:**
+  - **A par time for each job** (`WorkOrder.par`), from the field's size and how far it is
+    from the strip: the passes up and down it a swath apart at 100 mph with a 30 s turn at
+    each end, the loads it takes (a hopper sprays about 15 acres), each out and back with a
+    takeoff and a landing, and the reloads between. The Kalona jobs' pars run about 11 to
+    14 minutes.
+  - **Up to $100 for the time:** all of it done in the par, less and less to nothing at
+    twice the par, so a careful pilot still earns some. Only once the job's done.
+  - **The gauges keep the time** against the par ("Time: 3:12 of 12:08"), and the job card
+    has a line for it ("Done in 6:40, par 12:08", and its pay). Crop dusting's start screen
+    says beating the par counts.
+- **Checked:** unit tests work out the par (more for a field further out, nearly twice for
+  twice the field, the real jobs out of the airpark in range), pay a quick job more than
+  the same job done slowly (all in the par, half at half again over it, nothing past twice
+  it, nothing till it's done), and show it on the gauges, the job card and the start
+  screen, and that the job card with every line it can have still fits 720 high (it was
+  781 px: the rows are a little smaller and closer now). The QA walk's job is done in 5:16
+  against a par of 11:52: $100 for the time.
+- **Next:** the par could know the wind (a crosswind's slower passes) and the board could
+  show each job's time.
 
 ### A18. The farm pays for a bigger hopper
 - **Why:** money goes from the duster to the farm (A11); something should go the other way.
@@ -585,6 +600,8 @@ Where the work goes: the Kalona work is on the `kalona` branch (pull request #20
 
 ## Done
 (Newest first.)
+- **A17. Time in the score.** Each job has a par time from its field's size and distance,
+  and beating it pays up to $100 more; the gauges keep the time.
 - **A16. The plane in the wind.** The plane flies in the day's wind: it's carried along
   with it, crabs into it to fly a line across it, and the gauges show the airspeed.
 - **A15. Cattle that scatter, and bird strikes.** A low pass spooks a herd into a trot away

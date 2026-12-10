@@ -18,6 +18,9 @@ extends RefCounted
 ##   wires flown under (BACKLOG A13: Airspace).
 ## - **The cattle** (BACKLOG A15): a low pass over a pasture spooks its cattle into a trot
 ##   (Livestock.scare); past BUZZED head spooked on the job, their owners complain (FINES).
+## - **The time** (BACKLOG A17): a job done in its par() (worked out from the field's size and
+##   how far it is from the strip: a tidy job) pays TIME_BONUS more, less and less to nothing
+##   at twice the par, so a careful pilot still earns some.
 
 const CELL := 4.0  ## m: the coverage's squares
 const SWATH := 18.0  ## m across, under the boom
@@ -40,6 +43,10 @@ const FINES := {"creek": 1000.0, "yard": 500.0, "pasture": 250.0, "cattle": 250.
 const BUZZED := 12  ## head of cattle spooked on a job (counting a cow each time): a complaint
 const WARN_FOR := 1.5  ## s: the HUD's "Drifting onto..." after it's last happened
 const UNDER_BONUS := 50.0  ## $ a span of wires flown under (each once)
+const TIME_BONUS := 100.0  ## $ for a job done in its par time (none at twice it)
+const PAR_CRUISE := 44.0  ## m/s: the par's speed, flying (FlightBot.CRUISE)
+const PAR_TURN := 30.0  ## s: the par's turn at the end of a pass, round onto the next (a teardrop)
+const PAR_CIRCUIT := 100.0  ## s: the par's takeoff and landing, each load
 ## Made-up farmers whose fields these are.
 const FARMERS := ["Ammerdahl", "Brucklin", "Feldmeier", "Grabill", "Hoverstock", "Kesselring", "Plattner",
 	"Rensberg", "Stutzheim", "Wendling", "Oberlin", "Zehrfeld"]
@@ -67,6 +74,7 @@ var crashes := 0
 var under := {}  ## the spans of wires flown under (PowerLines' pole index → true)
 var buzzed := 0  ## head of cattle spooked by low passes (a cow spooked twice is two)
 var elapsed := 0.0  ## s on the job
+var strip := Vector2.INF  ## where it's flown from: the strip's middle (x/z; INF: next to the field)
 var changed := false  ## (set by spray(): the field's tint wants redrawing)
 
 
@@ -97,6 +105,9 @@ static func pick(route: RouteData, fields: Fields, airpark: Dictionary, job: int
 	var o := WorkOrder.new(spot[0], spot[1], "%s's %s 20" % [farmer, spot[2]])
 	o.product = "fungicide" if spot[1] == Fields.CORN or rng.randf() < 0.6 else "insecticide (aphids)"
 	o.neighbor = FARMERS[(FARMERS.find(farmer) + 1 + rng.randi() % (FARMERS.size() - 1)) % FARMERS.size()]
+	var a: Vector3 = airpark.a
+	var b: Vector3 = airpark.b
+	o.strip = Vector2((a.x + b.x) / 2.0, (a.z + b.z) / 2.0)
 	return o
 
 
@@ -249,7 +260,34 @@ func drifting_onto(t: float) -> String:
 		"pasture": "Drifting onto a pasture!"}.get(onto_last, "")
 
 
-## The pay: {fee, wasted, fines, crashes, bonus, total} in $.
+## The job's par (s): the passes up and down the field, a swath apart, with a turn at the end
+## of each; the loads it takes (a hopper sprays SWATH × PAR_CRUISE × SPRAY_SECONDS m²), each
+## out to the field and back with a takeoff and a landing, and the reloads between.
+func par() -> float:
+	var across := minf(rect.size.x, rect.size.y)
+	var along := maxf(rect.size.x, rect.size.y)
+	var passes := ceilf(across / SWATH)
+	var loads := ceilf(rect.get_area() / (SWATH * PAR_CRUISE * CropDuster.SPRAY_SECONDS))
+	var out := 0.0 if strip == Vector2.INF else rect.get_center().distance_to(strip)
+	return passes * (along / PAR_CRUISE + PAR_TURN) + loads * (2.0 * out / PAR_CRUISE + PAR_CIRCUIT) \
+		+ (loads - 1.0) * Flight.RELOAD_SECONDS
+
+
+## The pay for the time: TIME_BONUS done in the par, down to none at twice it ($; none till
+## it's done).
+func time_pay() -> float:
+	if not done():
+		return 0.0
+	var p := par()
+	return roundf(TIME_BONUS * clampf((2.0 * p - elapsed) / p, 0.0, 1.0))
+
+
+## "6:40" for `seconds`.
+static func clock(seconds: float) -> String:
+	return "%d:%02d" % [int(seconds) / 60, int(seconds) % 60]
+
+
+## The pay: {fee, wasted, fines, crashes, bonus, time, total} in $.
 func pay() -> Dictionary:
 	var fee := acres() * RATE * (1.0 if done() else coverage())
 	var wasted := (twice + off_field) * LOAD_COST
@@ -258,8 +296,9 @@ func pay() -> Dictionary:
 		fines += c[2]
 	var wrecks := crashes * CRASH_COST
 	var bonus := under.size() * UNDER_BONUS
-	return {"fee": fee, "wasted": wasted, "fines": fines, "crashes": wrecks, "bonus": bonus,
-		"total": fee - wasted - fines - wrecks + bonus}
+	var time := time_pay()
+	return {"fee": fee, "wasted": wasted, "fines": fines, "crashes": wrecks, "bonus": bonus, "time": time,
+		"total": fee - wasted - fines - wrecks + bonus + time}
 
 
 ## What's off the field at a point (`land`), on `route` with its `fields`: the creek's water

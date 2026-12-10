@@ -164,6 +164,9 @@ func _ready() -> void:
 				"the job card: %s for %s (%s flying it, %s of product wasted)" % [DusterRecords.money(_paid.total), _job_title,
 				DusterRecords.money(_paid.fee), DusterRecords.money(_paid.wasted)])
 			_expect(_paid.total > 0.0, "it paid")
+			var order: WorkOrder = flight.order
+			_expect(_paid.time > 0.0 and text.contains("Done in %s, par %s" % [WorkOrder.clock(order.elapsed), WorkOrder.clock(order.par())]),
+				"done in %s against a par of %s: %s for the time" % [WorkOrder.clock(order.elapsed), WorkOrder.clock(order.par()), DusterRecords.money(_paid.time)])
 			_expect(text.contains("Held for your farm") and main.menus.farm_game.held() == _paid.total,
 				"no farm yet: the pay's held for one (%s)" % DusterRecords.money(main.menus.farm_game.held()))
 			card.open(QaMenus._line(card, "next"))
