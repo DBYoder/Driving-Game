@@ -96,10 +96,8 @@ func begin(working := false, daily_day := "") -> void:
 		new_job(job)
 	else:
 		_drop_job()
-	hud.wind = wind()
 	hud.daily = daily != ""
-	if airpark.get("windsock") != null:
-		(airpark.windsock as Windsock).set_wind(hud.wind)
+	_set_wind()
 	active = true
 	plane.process_mode = Node.PROCESS_MODE_INHERIT
 	plane.visible = true
@@ -142,6 +140,7 @@ func next_job() -> void:
 	daily = ""
 	hud.daily = false
 	new_job(job + 1)
+	_set_wind()
 
 
 func _drop_job() -> void:
@@ -152,6 +151,14 @@ func _drop_job() -> void:
 	hud.order = null
 	hud.loading = false
 	paid = false
+
+
+## The day's wind on the gauges, the windsock and the plane (it flies in it: A16).
+func _set_wind() -> void:
+	hud.wind = wind()
+	plane.wind = Vector3(hud.wind.x, 0.0, hud.wind.y)
+	if airpark.get("windsock") != null:
+		(airpark.windsock as Windsock).set_wind(hud.wind)
 
 
 ## The day's wind (Wind.for_day), m/s on the ground's x/z: the daily job's day's, on one.

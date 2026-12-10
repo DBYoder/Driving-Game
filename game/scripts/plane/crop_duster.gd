@@ -19,6 +19,11 @@ extends Node3D
 ##
 ## A full hopper is 570 kg heavier, so it stalls faster; spraying (`spray`) empties it.
 ## The origin is the center of gravity, at the wing; -z is forward.
+##
+## It flies in the air, and the air moves (`wind`, the day's: docs/BACKLOG.md A16): the lift,
+## the drag, the propeller and the controls go by its airspeed, so it's carried along with the
+## wind. Flying a line across it means crabbing into it, the nose off the line; into a headwind
+## it's off the ground at less speed over it; on its wheels, the tires hold it straight.
 
 signal crashed(reason: String)
 signal bird_struck  ## a bird through the windshield (strike_bird): not a crash
@@ -53,6 +58,7 @@ const MAIN_GEAR_Z := -0.55  ## the main wheels, ahead of the center of gravity
 const TAIL_WHEEL := Vector2(4.2, -0.75)  ## (z, y): the tailwheel's bottom
 const ROLLING := 0.04  ## rolling resistance, a share of its weight on the wheels
 const BRAKES := 4.0  ## m/s² at idle on the ground
+const HELD := 0.3  ## m/s: slower than this at idle on the ground, the brakes hold it still
 const TAXI_TURN := deg_to_rad(45.0)  ## a second, full rudder, slow
 const TIRE_GRIP := 6.0  ## a second: how fast the tires take out a skid
 const TAIL_DOWN := 0.1257  ## rad (7.2°): sitting on its tailwheel (atan(0.6 / 4.75))
@@ -83,6 +89,7 @@ var alpha := 0.0  ## the wing's angle to the air, rad (as last flown)
 ## (Vector3) -> float: the ground's height under a point where there's nothing solid to hit (the
 ## terrain, past where the world's built its collision; flat in the tests). NaN: none.
 var ground_height: Callable
+var wind := Vector3.ZERO  ## the air's movement over the ground, m/s (the day's wind: Flight)
 var collide := true  ## hit the world's solid things (the ground near the focus, buildings, trunks)
 var airspace: Airspace  ## and the wires and the trees' crowns (Flight's; null: none)
 var _prop: Node3D
@@ -97,8 +104,19 @@ func mass() -> float:
 	return EMPTY_MASS + HOPPER_KG * hopper
 
 
+## Its speed over the ground (m/s).
 func speed() -> float:
 	return velocity.length()
+
+
+## Its velocity through the air (m/s): over the ground, less the wind.
+func air() -> Vector3:
+	return velocity - wind
+
+
+## Its airspeed (m/s): what the wing, the propeller and the gauges go by.
+func airspeed() -> float:
+	return air().length()
 
 
 ## The bank (rad, right wing down +).
@@ -142,11 +160,11 @@ func place_on_ground(pos: Vector3, facing: Vector3) -> void:
 	reset_physics_interpolation()
 
 
-## In the air at `pos`, level, flying `facing` at `speed_` m/s (tests, and a reset).
+## In the air at `pos`, level, its nose `facing`, at `speed_` m/s airspeed (tests, and a reset).
 func place_in_air(pos: Vector3, facing: Vector3, speed_: float) -> void:
 	var f := Vector3(facing.x, 0.0, facing.z).normalized()
 	global_transform = Transform3D(Basis.looking_at(f, Vector3.UP), pos)
-	velocity = f * speed_
+	velocity = f * speed_ + wind  # (speed_ m/s through the air, and along with it)
 	throttle = 0.55
 	on_ground = false
 	wrecked = ""
@@ -212,7 +230,7 @@ func step(delta: float) -> void:
 
 ## The stick and the turn: roll, pitch, and the nose round with the bank.
 func _turn(delta: float) -> void:
-	var v := speed()
+	var v := airspeed()
 	var bite := clampf(v / FULL_CONTROL, 0.15, 1.0)
 	var bank_ := bank()
 	var b := global_transform.basis
@@ -220,7 +238,7 @@ func _turn(delta: float) -> void:
 	var roll := 0.0
 	var pitch_rate := pitch_in * PITCH_RATE * bite
 	if on_ground:
-		yaw = -roll_in * TAXI_TURN * clampf(1.0 - v / 40.0, 0.25, 1.0)  # (the rudder and the tailwheel)
+		yaw = -roll_in * TAXI_TURN * clampf(1.0 - speed() / 40.0, 0.25, 1.0)  # (the rudder and the tailwheel)
 		roll = -bank_ / maxf(delta, 0.001)  # (level on its wheels)
 		# Three-point slow, the tail up rolling fast, and back on the stick it sits back to fly.
 		var p := pitch()
@@ -247,19 +265,20 @@ func _fly(delta: float) -> void:
 	var fwd := -b.z
 	var up := b.y
 	var right := b.x
-	var v := speed()
+	var air_ := air()
+	var v := air_.length()
 	var h := height()
 	var m := mass()
 	var force := Vector3.DOWN * G * m + fwd * thrust(throttle * power(), v)
 	if v > 1.0:
-		var dir := velocity / v
-		alpha = atan2(-velocity.dot(up), velocity.dot(fwd))
+		var dir := air_ / v
+		alpha = atan2(-air_.dot(up), air_.dot(fwd))
 		var q := 0.5 * RHO * v * v
 		var cl := lift_coefficient(alpha, h)
 		var lift_dir := (up - dir * up.dot(dir)).normalized()
 		force += lift_dir * q * WING_AREA * cl
 		force -= dir * q * WING_AREA * (CD0 + K_INDUCED * cl * cl)
-		force -= right * velocity.dot(right) / v * q * WING_AREA * SIDE_FORCE
+		force -= right * air_.dot(right) / v * q * WING_AREA * SIDE_FORCE
 	else:
 		alpha = 0.0
 	if on_ground:
@@ -271,6 +290,8 @@ func _fly(delta: float) -> void:
 		var side := Vector3(right.x, 0.0, right.z).normalized()
 		velocity -= side * velocity.dot(side) * minf(TIRE_GRIP * delta, 1.0)  # (the tires roll straight)
 	velocity += force / m * delta
+	if on_ground and throttle < 0.05 and Vector2(velocity.x, velocity.z).length() < HELD:
+		velocity = Vector3(0.0, velocity.y, 0.0)  # (stopped at idle: the brakes hold it, wind or no wind)
 	var next := global_position + velocity * delta
 	if _hits_something(global_position, next):
 		return

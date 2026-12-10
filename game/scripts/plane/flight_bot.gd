@@ -69,7 +69,7 @@ func update(plane: CropDuster, _delta: float) -> void:
 		"takeoff":
 			_throttle(plane, 1.0)
 			plane.roll_in = clampf(_off_line(p, _dir) * 0.05 + _heading_error(plane, _dir) * 2.0, -1.0, 1.0)
-			plane.pitch_in = 0.6 if plane.speed() > ROTATE else 0.0
+			plane.pitch_in = 0.6 if plane.airspeed() > ROTATE else 0.0
 			if not plane.on_ground and h > 3.0:
 				_next("climb")
 		"climb":
@@ -173,7 +173,7 @@ func _hold_height(plane: CropDuster, y: float) -> void:
 
 
 func _hold_speed(plane: CropDuster, v: float) -> void:
-	_throttle(plane, clampf(0.55 + (v - plane.speed()) * 0.12 + plane.velocity.y * 0.06, 0.0, 1.0))
+	_throttle(plane, clampf(0.55 + (v - plane.airspeed()) * 0.12 + plane.velocity.y * 0.06, 0.0, 1.0))
 
 
 ## Works the throttle (it moves at its own rate) toward `target`.

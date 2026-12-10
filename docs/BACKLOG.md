@@ -516,15 +516,29 @@ Where the work goes: the Kalona work is on the `kalona` branch (pull request #20
 - **Next:** a grazing cow trots with its head down (its mesh isn't swapped for the standing
   one); a few birds scattering from the strike; the flock lifting off as the plane comes.
 
-### A16. The plane in the wind
+### A16. The plane in the wind (done)
 - **Why:** the day's wind (A12) moves the spray but not the plane. Crabbing into a
   crosswind on the passes, and landing in one, is the skill of the job.
-- **Do:** the wind carries the plane: on a pass it drifts off the line unless you crab into
-  the wind; on landing, a crosswind pushes it off the strip's centerline. The bot learns to
-  crab. Calm days fly as they do now.
-- **Done when:** a unit test flies a level line in a crosswind (it drifts by the wind; the
-  bot holds the line by crabbing), and the QA walk lands and flies its passes in its
-  south-west wind.
+- **What's in:**
+  - **It flies in the air, and the air moves** (`CropDuster.wind`, the day's): the lift, the
+    drag, the propeller and the controls go by the airspeed, so the plane's carried along
+    with the wind. Hands off across an 11 mph wind it drifts 50 m sideways in 10 s; to fly a
+    line across it you crab, the nose turned into the wind (6° at 100 mph). Into a headwind
+    it's off the ground in a shorter roll. On its wheels the tires hold it straight, and
+    stopped at idle the brakes hold it, wind or no wind.
+  - **The gauges show the airspeed**, and the engine's note and the wind noise go by it.
+    The chase camera looks the way the plane's going, so a crab shows.
+  - **The bot crabs:** it steers by the way it's going over the ground, so on the passes and
+    on final it holds its line with the nose into the wind. Calm days fly as before.
+- **Checked:** unit tests fly hands off across a wind (carried by it, the airspeed, the
+  height and the heading as in a calm), a stopped plane in the wind (held), the bot down a
+  line across it (never 3 m off, the nose crabbed by what the wind takes), a takeoff into a
+  headwind (a shorter roll) and the whole circuit in a south-west wind (crabbed on final,
+  landed and stopped on the strip). The QA walk flies the circuit, lands and flies its
+  passes in its south-west 7 mph wind: the passes' lines held (never 1.4 m off), the nose
+  crabbed 2.3° into the wind.
+- **Next:** stronger wind higher up, gusts and turbulence near the trees; a sideways
+  touchdown (not straightened out before the wheels touch) as a hard landing.
 
 ### A17. Time in the score
 - **Why:** the plan scores coverage, time and clean flying; the pay has no time in it, so
@@ -571,6 +585,8 @@ Where the work goes: the Kalona work is on the `kalona` branch (pull request #20
 
 ## Done
 (Newest first.)
+- **A16. The plane in the wind.** The plane flies in the day's wind: it's carried along
+  with it, crabs into it to fly a line across it, and the gauges show the airspeed.
 - **A15. Cattle that scatter, and bird strikes.** A low pass spooks a herd into a trot away
   from the plane (and a complaint if you keep at it); a bird in the flock is a bird strike:
   the engine coughs and the windshield cracks.

@@ -45,6 +45,8 @@ var _paid := {}
 var _before := [0.0, 0.0, 0.0]  ## the order's on_field, twice and off_field before the passes
 var _under := []  ## the span flown under: [its index, from, to] (_span_to_fly_under)
 var _said_under := false  ## the gauges said so
+var _crab := Vector3.ZERO  ## on the passes, settled: the crab angle's error off the wind's (sum), the crab wanted (sum), ticks
+var _widest := 0.0  ## m: on the passes, settled, the furthest off the line
 
 
 func _ready() -> void:
@@ -112,6 +114,7 @@ func _ready() -> void:
 			_expect(order != null and order.wind.is_equal_approx(Wind.for_day(DAY)) and sock.wind == order.wind
 				and flight.hud._job.text.contains("Wind: " + Wind.describe(order.wind)),
 				"the day's wind, %s: the job's, the windsock's and on the gauges" % Wind.describe(Wind.for_day(DAY)))
+			_expect(order != null and plane.wind.is_equal_approx(Vector3(order.wind.x, 0.0, order.wind.y)), "and the plane flies in it")
 			_expect(flight.hud.loading and flight.hud._job.text.contains("Loading the hopper"),
 				"stopped on the strip, the tender fills the hopper (\"%s\")" % flight.hud._job.text.get_slice("\n", 3))
 			_hold(Flight.RELOAD_SECONDS + 1.0, func() -> bool: return plane.hopper >= 1.0),
@@ -143,6 +146,9 @@ func _ready() -> void:
 			_expect(off / total < 0.12 and twice / total < 0.3, "on the passes, %d%% drifted off it and %d%% went on twice (where they overlap), of %.1f hoppers"
 				% [roundi(off / total * 100.0), roundi(twice / total * 100.0), total])
 			_expect(order.complaints().is_empty(), "the passes laid upwind of the drift: no complaints (%s)" % [order.onto])
+			var crab_off := _crab.x / maxf(_crab.z, 1.0)
+			_expect(_crab.z > 600.0 and crab_off < deg_to_rad(1.5) and _widest < 3.0,
+				"the bot held the passes' lines in the crosswind (never %.1f m off), crabbed %.1f° into it" % [_widest, rad_to_deg(_crab.y / maxf(_crab.z, 1.0))])
 			_expect(flight.hud._job.text.contains("land on the strip to be paid"), "the gauges say to land and be paid")
 			# Down on the strip.
 			plane.driver = null
@@ -466,6 +472,13 @@ func _drive_passes() -> void:
 		plane.place_on_ground(at.origin + Vector3.UP * 2.0, -at.basis.z)
 		plane.hopper = 0.0
 		return
+	if _bot.phase == "line" and done_along > LEAD_IN and done_along < (to - from).length() - LEAD_IN:
+		# The crab (the nose off the way it's going), against the wind's across the pass.
+		var nose := -plane.global_basis.z
+		var crab := wrapf(atan2(nose.x, -nose.z) - atan2(plane.velocity.x, -plane.velocity.z), -PI, PI)
+		var want := -asin(clampf(plane.wind.dot(Vector3(-along.z, 0.0, along.x)) / plane.airspeed(), -1.0, 1.0))
+		_crab += Vector3(absf(crab - want), absf(want), 1.0)
+		_widest = maxf(_widest, absf((Vector3(p.x, 0.0, p.z) - Vector3(from.x, 0.0, from.z)).dot(Vector3(-along.z, 0.0, along.x))))
 	if _bot.phase == "lined":
 		_pass += 1
 		_resume = -INF

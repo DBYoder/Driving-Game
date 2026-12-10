@@ -94,7 +94,7 @@ func _process(delta: float) -> void:
 		return
 	if not get_tree().paused:
 		_clock += delta
-	_speed.text = "%d mph" % roundi(plane.speed() * MPH)
+	_speed.text = "%d mph" % roundi(plane.airspeed() * MPH)  # (the airspeed: the wind's in it)
 	var h := plane.height()
 	_height.text = "%d ft up" % roundi(maxf(h, 0.0) * FEET) if is_finite(h) else ""
 	_throttle.value = plane.throttle * 100.0
