@@ -19,6 +19,7 @@ var touch := false
 var order: WorkOrder  ## the job (Flight's; null: a free flight)
 var loading := false  ## the tender truck's filling the hopper (Flight says)
 var wind := Vector2.ZERO  ## the day's (Flight's: Wind)
+var daily := false  ## the job's the daily job (Flight.daily)
 var _job: Label
 var _pointer: Control
 var _speed: Label
@@ -118,7 +119,7 @@ func _show_job() -> void:
 	_pointer.visible = order != null
 	if order == null:
 		return
-	var lines := ["%s: %s, %s" % [order.title, order.crop, order.product]]
+	var lines := ["%s%s: %s, %s" % ["Today's job, " if daily else "", order.title, order.crop, order.product]]
 	var here := plane.global_position
 	var way := order.bearing_from(here)
 	lines.append("%s    Wind: %s" % ["Over the field" if way == "here" else "The field: " + way, Wind.describe(wind)])

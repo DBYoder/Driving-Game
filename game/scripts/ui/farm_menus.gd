@@ -848,7 +848,7 @@ func open_barn_daily(from: Menu) -> void:
 
 
 func _on_sales_fetched(day: String, board: Dictionary) -> void:
-	if barn_daily.visible and day == daily_sale_day():
+	if barn_daily.visible and day == daily_sale_day() and board.get("game", Leaderboard.BARN_DAILY) == Leaderboard.BARN_DAILY:
 		barn_daily.set_body(FarmCards.sale_card(day, board))
 
 

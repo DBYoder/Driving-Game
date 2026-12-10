@@ -740,7 +740,8 @@ current one.
   hub and returning to it.
 - **Records and leaderboards are keyed by game.**
   - The driving records file and the server's existing boards stay exactly as they are.
-  - New games get their own records and their own leaderboard keys (`barn-daily`, …).
+  - New games get their own records and their own leaderboard keys (`barn-daily`,
+    `duster-daily`, …).
   - The server gains a game column that defaults to the drive, so old clients keep working.
 - **The sale barn sim** is a set of plain GDScript classes with no nodes, so headless tests
   can run years of it in seconds:

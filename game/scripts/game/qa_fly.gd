@@ -59,6 +59,11 @@ func _ready() -> void:
 			flight.day = DAY
 			hub.open(QaMenus._line(hub, "duster"))
 			hub.accept()
+			var title: Menu = main.menus.duster_title
+			_expect(title.visible and not hub.visible and title.items.map(func(it): return it.id) == ["today", "free", "back"]
+				and _texts(title).contains("Today's job, "), "Crop dusting: today's job or free jobs")
+			title.open(QaMenus._line(title, "free"))
+			title.accept()
 			_hold(1.0),
 		func():
 			var plane := flight.plane
@@ -271,9 +276,32 @@ func _ready() -> void:
 				and main.deer.enabled == main._flight_was.deer and not main.touch_pad.flying, "the car, the speed traps and the deer put back")
 			_expect(main.menus.driving.pause.items[_line("restart")].text == "Restart the run", "the pause menu's the driving game's again")
 			hub.accept()
+			var title: Menu = main.menus.duster_title
+			title.open(QaMenus._line(title, "today"))
+			title.accept()
 			_hold(1.0),
 		func():
-			_expect(flight.active, "Crop dusting again")
+			var today := Challenge.today()
+			var order := flight.order
+			var todays := WorkOrder.pick(flight.route, flight.fields, flight.airpark, Flight.daily_job(today))
+			_expect(flight.active and flight.daily == today and order != null and order.title == todays.title and order.rect == todays.rect,
+				"Crop dusting again, today's job: %s" % (order.title if order != null else "none"))
+			_expect(flight.hud._job.text.begins_with("Today's job, "), "the gauges say it's today's")
+			# Done (the field filled in, not flown: the free job's passes did that), stopped on the strip.
+			order.wet = order.cols * order.rows
+			order.on_field = 1.0
+			_hold(2.0, func() -> bool: return flight.paid),
+		func():
+			var card: Menu = main.menus.job_card
+			_expect(flight.paid and card.visible and card._title.text == "TODAY'S JOB DONE" and card.items[_card_line("next")].text == "Free jobs",
+				"today's job paid: its card, and Free jobs next")
+			card.open(_card_line("next"))
+			card.accept()
+			_hold(1.0),
+		func():
+			var order := flight.order
+			_expect(flight.active and flight.daily == "" and order != null and not flight.paid and not flight.hud._job.text.begins_with("Today's"),
+				"Free jobs: %s" % (order.title if order != null else "none"))
 			main.toggle_pause()
 			main.menus.driving._on_pause("garage")
 			_hold(1.0),
@@ -295,6 +323,11 @@ func _physics_process(delta: float) -> void:
 		_warned = flight.hud.warning
 	if flight.hud._message.visible and flight.hud._message.text == "Under the wires!":
 		_said_under = true
+
+
+## Where the job card's line `id` is.
+func _card_line(id: String) -> int:
+	return QaMenus._line(main.menus.job_card, id)
 
 
 ## The strung span of the power line nearest the strip with open ground across it (no trees,

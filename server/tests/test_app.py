@@ -198,3 +198,32 @@ def test_bad_sales_are_turned_away(client, bad):
 
 def test_an_unknown_games_board(client):
     assert client.get("/api/leaderboard", params={"game": "duster"}).status_code == 400
+
+
+def job_run(**over):
+    return sale_run(**{"game": "duster-daily", "score": 515, **over})
+
+
+def test_the_daily_crop_dusting_job_has_a_board_of_its_own(client):
+    client.post("/api/runs", json=sale_run(name="Barn", score=9000))
+    for name, score in [("Clean", 560), ("Crashed", -1040), ("Wires", 710)]:
+        r = client.post("/api/runs", json=job_run(name=name, score=score))
+        assert r.status_code == 200, r.text
+    r = client.post("/api/runs", json=job_run(name="Best", score=880)).json()
+    assert r["rank"] == 1 and r["ever_rank"] == 1 and r["game"] == "duster-daily"
+    day = job_run()["challenge"]
+    board = client.get("/api/leaderboard", params={"game": "duster-daily", "challenge": day}).json()
+    assert [e["name"] for e in board["scores"]] == ["Best", "Wires", "Clean", "Crashed"]
+    assert board["scores"][-1]["score"] == -1040, "a job that cost more than it paid still makes the board"
+    sales = client.get("/api/leaderboard", params={"game": "barn-daily", "challenge": day}).json()["scores"]
+    assert [e["name"] for e in sales] == ["Barn"], "the jobs stay off the sale's board, and the other way"
+
+
+@pytest.mark.parametrize("bad", [
+    {"score": 30_000}, {"score": -30_000}, {"score": 2.5}, {"challenge": "2020-01-01"}, {"name": ""},
+])
+def test_bad_jobs_are_turned_away(client, bad):
+    r = client.post("/api/runs", json=job_run(**bad))
+    assert r.status_code == 400
+    if "challenge" in bad:
+        assert r.json()["error"] == "that day's job is over"

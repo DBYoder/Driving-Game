@@ -129,6 +129,10 @@ func set_footer(text: String) -> void:
 		_footer.text = text
 
 
+func set_title(text: String) -> void:
+	_title.text = text
+
+
 func set_subtitle(text: String) -> void:
 	_subtitle.text = text
 	_subtitle.visible = text != ""

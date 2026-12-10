@@ -663,7 +663,7 @@ func _send_daily() -> void:
 
 
 func _on_sale_posted(result: Dictionary) -> void:
-	if not _pending.is_empty():
+	if not _pending.is_empty() and result.get("game", Leaderboard.BARN_DAILY) == Leaderboard.BARN_DAILY:
 		_pending = {}
 		leader_line = Leaderboard.sale_placing(result)
 		_refresh()

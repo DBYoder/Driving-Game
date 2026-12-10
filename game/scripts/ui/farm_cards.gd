@@ -385,13 +385,13 @@ static func sale_card(day: String, board: Dictionary) -> Control:
 	return box
 
 
-## A day's ten best daily sales: name and score.
-static func sales_table(board: Dictionary) -> Control:
+## A day's ten best daily sales (or daily jobs: `none` says there are none yet): name and score.
+static func sales_table(board: Dictionary, none := "No sales yet today: be the first") -> Control:
 	if not board.get("ok", false):
 		return CarSelect._label("Couldn't reach the leaderboard (%s)" % board.get("error", "?"), 18, Look.SOFT)
 	var entries: Array = board.get("scores", [])
 	if entries.is_empty():
-		return CarSelect._label("No sales yet today: be the first", 16, Look.SOFT)
+		return CarSelect._label(none, 16, Look.SOFT)
 	var grid := GridContainer.new()
 	grid.columns = 3
 	grid.add_theme_constant_override("h_separation", 22)

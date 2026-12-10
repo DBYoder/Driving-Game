@@ -1,8 +1,9 @@
 class_name Menus
 extends Node
 ## The hub (in the Casey's: pick one of the Kalona games, the driving game, your farm or the
-## crop duster to come), the settings and the records (kept by game), and getting between
-## them. Each game has its own screens: the driving game's (`driving`: DrivingMenus) and your
+## crop duster), the settings and the records (kept by game), and getting between them. The
+## crop duster's screens are here: its start screen (today's job or free jobs) and the job
+## card. Each game has its own screens: the driving game's (`driving`: DrivingMenus) and your
 ## farm's (`farm_game`: FarmMenus). Main does what they ask (see the signals).
 
 signal drive(practice: bool)  ## off to the garage
@@ -14,7 +15,7 @@ signal to_title
 signal to_driving  ## the hub's Highways 1 & 22: main opens the driving title (on the garage's route)
 signal to_hub  ## the driving title's Back to Kalona: main opens the hub (in the Casey's)
 signal haul(farm: Farm)  ## your farm's Go to the sale, hauling your own: main drives the haul (then FarmMenus.hauled)
-signal fly  ## the hub's Crop dusting: main starts the crop duster's free flight (Main.start_flight)
+signal fly(day: String)  ## Crop dusting's Today's job (`day`) or Free jobs (""): main starts the flight (Main.start_flight)
 signal quit
 
 const VERSION := "v0.9.15"
@@ -23,6 +24,13 @@ const SETTINGS := [["preset", "Graphics"], ["render_scale", "Resolution"], ["sce
 	["radio_volume", "Radio"], ["rumble", "Controller rumble"], ["shake", "Camera shake"], ["ghost", "Ghost car"], ["touch_controls", "Touch controls"], ["farm_notes", "Notes on the farm"]]
 
 var job_card: Menu  ## the crop duster's job done: the pay (main opens it: open_job_card)
+var duster_title: Menu  ## Crop dusting's start screen: today's job (and its board) or free jobs
+var job_leader := ""  ## on the job card, after a daily job: where it placed on the leaderboard (or that it's on its way)
+var _job_pending := {}  ## the daily job on its way to the leaderboard (Leaderboard.sale_body)
+var _job_name: LineEdit  ## the job card's box for your leaderboard name (asked the first time)
+var _job_box: VBoxContainer  ## the job card's body (job_leader's line goes on its end)
+var _job_line: Label
+var _name_callback: JavaScriptObject
 var hub: Menu  ## where the game starts: pick a game (in the Casey's: main's CaseysInside); each has its own start screen
 var settings: Menu
 var records: Menu
@@ -68,6 +76,14 @@ func setup(path: String) -> void:
 	job_card = new_menu(self, "JOB DONE", "", "center", 40, 7)
 	job_card.add_button("next", "Take the next job")
 	job_card.add_button("home", "Back to Kalona")
+	duster_title = new_menu(self, "CROP DUSTING", "Out of the Kalona airpark", "center", 40, 8)
+	duster_title.add_button("today", "Today's job")
+	duster_title.add_button("free", "Free jobs")
+	duster_title.add_button("back", "Back to Kalona")
+	duster_title.chosen.connect(_on_duster_title)
+	duster_title.closed.connect(func(): go_back(duster_title, "duster"))
+	Leaderboard.sale_posted.connect(_on_job_posted)
+	Leaderboard.sales_fetched.connect(_on_jobs_fetched)
 
 	records = new_menu(self, "RECORDS", "Kept by game", "center", 40, 8)
 	records.add_button("back", "Back")
@@ -93,11 +109,19 @@ static func new_menu(parent: Node, text: String, subtitle: String, side: String,
 
 ## The crop duster's job done (WorkOrder): the field, how it went (the day's wind), and the pay,
 ## the neighbors' complaints off it (`best`: the best job yet; `where`: where the pay went,
-## FarmMenus.deposit()).
-func open_job_card(order: WorkOrder, best: bool, where := "") -> void:
+## FarmMenus.deposit()). `daily`: the day of the daily job it was: its pay goes on that day's
+## leaderboard, under your name (asked the first time), and Take the next job's free jobs.
+func open_job_card(order: WorkOrder, best: bool, where := "", daily := "") -> void:
 	var pay := order.pay()
+	job_card.set_title("TODAY'S JOB DONE" if daily != "" else "JOB DONE")
+	job_card.set_text("next", "Free jobs" if daily != "" else "Take the next job")
 	job_card.set_subtitle("%s: %d acres of %s, %s" % [order.title, roundi(order.acres()), order.crop, order.product])
 	var box := VBoxContainer.new()
+	_job_box = box
+	_job_line = null
+	_job_name = null
+	_job_pending = {}
+	job_leader = ""
 	box.add_theme_constant_override("separation", 4)
 	var how := CarSelect._label("%d%% of it wet in %d:%02d, wind %s    %d%% drifted off it, %d%% sprayed twice" % [floori(order.coverage() * 100.0),
 		int(order.elapsed) / 60, int(order.elapsed) % 60, Wind.describe(order.wind), roundi(order.drift_share() * 100.0),
@@ -129,6 +153,129 @@ func open_job_card(order: WorkOrder, best: bool, where := "") -> void:
 		box.add_child(CarSelect._label("Your best job yet", 20, Look.RED))
 	job_card.set_body(box)
 	job_card.open()
+	if daily != "" and Leaderboard.enabled():
+		_job_pending = Leaderboard.sale_body(Settings.player_name, pay.total, daily, VERSION, Leaderboard.DUSTER_DAILY)
+		if Settings.player_name.is_empty():
+			_ask_job_name()
+		else:
+			_send_job()
+
+
+## The job card's leaderboard line: where today's job placed, or that it's on its way.
+func _set_job_leader(text: String) -> void:
+	job_leader = text
+	if _job_box == null or not is_instance_valid(_job_box):
+		return
+	if _job_line == null or not is_instance_valid(_job_line):
+		_job_line = CarSelect._label("", 20, Look.RED)
+		_job_box.add_child(_job_line)
+	_job_line.text = text
+
+
+## Your name for the leaderboard, the first time: a box on the job card (in a browser on a
+## phone, the page's own, so its keyboard comes up).
+func _ask_job_name() -> void:
+	_set_job_leader("Your name for today's board, then Enter:")
+	if OS.has_feature("web") and Touch.active:
+		_name_callback = JavaScriptBridge.create_callback(func(args: Array):
+			job_name_entered.call_deferred(str(args[0]) if args.size() > 0 else ""))
+		JavaScriptBridge.get_interface("window").highwayAskName(Settings.player_name, _name_callback)
+		return
+	_job_name = LineEdit.new()
+	_job_name.max_length = Leaderboard.NAME_LENGTH
+	_job_name.custom_minimum_size.x = 320
+	_job_name.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_job_name.add_theme_font_size_override("font_size", 20)
+	_job_name.text_submitted.connect(job_name_entered)
+	var center := CenterContainer.new()
+	center.add_child(_job_name)
+	_job_box.add_child(center)
+	_job_name.grab_focus.call_deferred()
+
+
+## The name's typed (or skipped: ""): saved, and today's job posted under it.
+func job_name_entered(text: String) -> void:
+	if _job_pending.is_empty():
+		return
+	var player := Leaderboard.tidy_name(text)
+	if _job_name != null and is_instance_valid(_job_name):
+		_job_name.get_parent().visible = false
+		_job_name.release_focus()
+	if player.is_empty():
+		_job_pending = {}
+		_set_job_leader("Not posted: no name")
+		return
+	Settings.player_name = player
+	Settings.save()
+	_job_pending.name = player
+	_send_job()
+
+
+func _send_job() -> void:
+	_set_job_leader("Sending to the leaderboard...")
+	Leaderboard.post_sale(_job_pending)
+
+
+func _on_job_posted(result: Dictionary) -> void:
+	if result.get("game", "") == Leaderboard.DUSTER_DAILY and not _job_pending.is_empty():
+		_job_pending = {}
+		_set_job_leader(Leaderboard.sale_placing(result))
+
+
+## Crop dusting's start screen, off `from` (the hub): today's job (its day, its wind, your best
+## of it today and the day's ten best) or free jobs.
+func open_duster(from: Menu) -> void:
+	leave(from)
+	var day := Challenge.today()
+	duster_title.set_subtitle("Out of the Kalona airpark")
+	duster_title.set_body(duster_card(day, {} if Leaderboard.enabled() else {"ok": false, "error": "off"},
+		DusterRecords.best_on(records_path, day)))
+	duster_title.open()
+	if Leaderboard.enabled():
+		Leaderboard.fetch_sales(day, Leaderboard.DUSTER_DAILY)
+
+
+func _on_jobs_fetched(day: String, board: Dictionary) -> void:
+	if duster_title.visible and day == Challenge.today() and board.get("game", "") == Leaderboard.DUSTER_DAILY:
+		duster_title.set_body(duster_card(day, board, DusterRecords.best_on(records_path, day)))
+
+
+func _on_duster_title(id: String) -> void:
+	match id:
+		"today", "free":
+			var day := Challenge.today() if id == "today" else ""
+			if fly.get_connections().is_empty():  # (no main: the tests)
+				duster_title.set_subtitle("Crop dusting from the Kalona airpark")
+			else:
+				fly.emit(day)
+		"back":
+			go_back(duster_title, "duster")
+
+
+## Today's job, on Crop dusting's start screen: `day`, its wind, what scores, your best of it
+## (`best`: NAN, not flown yet) and the day's ten best (`board`: {} on its way; error "off": no
+## leaderboard here).
+static func duster_card(day: String, board: Dictionary, best: float) -> Control:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 4)
+	var lines := [["Today's job, %s: wind %s" % [Challenge.describe_date(day), Wind.describe(Wind.for_day(day))], 22, Look.INK],
+		["The same field and wind for everyone today. Your score is the job's pay: spray it even, keep it on the field, don't crash; under the wires pays $%d a span." % roundi(WorkOrder.UNDER_BONUS), 16, Look.SOFT]]
+	if not is_nan(best):
+		lines.append(["Your best today: %s" % DusterRecords.money(best), 20, Look.RED])
+	for line: Array in lines:
+		var label := CarSelect._label(line[0], line[1], line[2])
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		label.custom_minimum_size.x = 640
+		box.add_child(label)
+	if board.get("error", "") == "off":
+		return box
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(0, 8)
+	box.add_child(gap)
+	box.add_child(CarSelect._label("TODAY'S TEN BEST", 18, Look.RED))
+	box.add_child(CarSelect._label("Loading...", 16, Look.SOFT) if board.is_empty()
+		else FarmCards.sales_table(board, "No jobs flown yet today: be the first"))
+	return box
 
 
 ## Where a menu's line is (its first, if it hasn't one).
@@ -149,10 +296,7 @@ func _on_hub(id: String) -> void:
 			hub.close()
 			farm_game.open_farm_title()
 		"duster":
-			if fly.get_connections().is_empty():  # (no main: the tests)
-				hub.set_subtitle("Crop dusting from the Kalona airpark")
-			else:
-				fly.emit()
+			open_duster(hub)
 		"records":
 			open_records(hub)
 		"settings":
@@ -163,11 +307,11 @@ func _on_hub(id: String) -> void:
 
 ## A screen of any game is up.
 func any_open() -> bool:
-	return ([hub, settings, records, job_card] + driving.screens() + farm_game.screens()).any(func(m: CanvasLayer): return m.visible)
+	return ([hub, settings, records, job_card, duster_title] + driving.screens() + farm_game.screens()).any(func(m: CanvasLayer): return m.visible)
 
 
 func close_all() -> void:
-	for m: CanvasLayer in [hub, settings, records, job_card] + driving.screens() + farm_game.screens():
+	for m: CanvasLayer in [hub, settings, records, job_card, duster_title] + driving.screens() + farm_game.screens():
 		m.visible = false
 
 
@@ -206,18 +350,18 @@ func _refresh_settings() -> void:
 ## every condition, and the sale barn's best day and your farm.
 func _records_body() -> VBoxContainer:
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 8)
+	box.add_theme_constant_override("separation", 4)  # (with every game's records, it still fits 720 high: test_daily_job)
 	var route := Routes.info()
 	box.add_child(CarSelect._label("%s: BEST SCORE AND TIME TO %s" % [route.title.to_upper(), route.to.to_upper()], 18, Look.RED))
 	box.add_child(driving.records_table())
 	var gap := Control.new()
-	gap.custom_minimum_size = Vector2(0, 10)
+	gap.custom_minimum_size = Vector2(0, 8)
 	box.add_child(gap)
 	box.add_child(CarSelect._label("KALONA SALES BARN", 18, Look.RED))
 	barn_records = CarSelect._label(BarnRecords.describe(records_path) + farm_game.farm_record(), 18, Look.INK)
 	box.add_child(barn_records)
 	var gap2 := Control.new()
-	gap2.custom_minimum_size = Vector2(0, 10)
+	gap2.custom_minimum_size = Vector2(0, 8)
 	box.add_child(gap2)
 	box.add_child(CarSelect._label("CROP DUSTING", 18, Look.RED))
 	box.add_child(CarSelect._label(DusterRecords.describe(records_path), 18, Look.INK))

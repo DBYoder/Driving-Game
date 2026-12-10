@@ -9,6 +9,9 @@ extends Node3D
 ## the ground (FieldMarker) to spray. Stopped on the strip, the tender truck by the hangar fills
 ## the hopper; with the field done, stopping on the strip finishes the job (job_done: main shows
 ## the pay).
+##
+## The daily job (begin(true, day), BACKLOG A14) is the same for everyone that day: its field
+## (daily_job) and its wind (Wind.for_day). Its pay goes on that day's leaderboard.
 
 signal crashed(reason: String)
 signal job_done(order: WorkOrder)
@@ -29,6 +32,7 @@ var fields: Fields  ## what's growing where (the jobs are on corn and soybeans)
 var airspace: Airspace  ## the wires and the trees' crowns, to hit or fly under
 var order: WorkOrder  ## the job (null: a free flight)
 var job := 0  ## which job it is (WorkOrder.pick)
+var daily := ""  ## the day of the daily job being flown ("": a free job)
 var paid := false  ## the job's finished
 var marker: FieldMarker
 var day := ""  ## the day the wind's for (Wind: "" today; the QA walk's is fixed)
@@ -79,13 +83,17 @@ func start_spot() -> Transform3D:
 
 
 ## In the plane on the strip, the camera behind it and the gauges up; on a job (`working`), the
-## next work order.
-func begin(working := false) -> void:
-	if working:
+## next work order, or `daily_day`'s daily job.
+func begin(working := false, daily_day := "") -> void:
+	daily = daily_day if working else ""
+	if daily != "":
+		new_job(daily_job(daily))
+	elif working:
 		new_job(job)
 	else:
 		_drop_job()
 	hud.wind = wind()
+	hud.daily = daily != ""
 	if airpark.get("windsock") != null:
 		(airpark.windsock as Windsock).set_wind(hud.wind)
 	active = true
@@ -125,6 +133,13 @@ func new_job(n: int) -> void:
 	paid = false
 
 
+## The next free job (after the daily job, too): another field.
+func next_job() -> void:
+	daily = ""
+	hud.daily = false
+	new_job(job + 1)
+
+
 func _drop_job() -> void:
 	if marker != null:
 		marker.queue_free()
@@ -135,9 +150,18 @@ func _drop_job() -> void:
 	paid = false
 
 
-## The day's wind (Wind.for_day), m/s on the ground's x/z.
+## The day's wind (Wind.for_day), m/s on the ground's x/z: the daily job's day's, on one.
 func wind() -> Vector2:
-	return Wind.for_day(day if day != "" else Challenge.today())
+	var d := day
+	if d == "":
+		d = daily if daily != "" else Challenge.today()
+	return Wind.for_day(d)
+
+
+## `day`'s daily job: its WorkOrder.pick number, the same for everyone (clear of the free
+## jobs' first thousand).
+static func daily_job(day_: String) -> int:
+	return 1000 + posmod(hash("dusting " + day_), 1000000)
 
 
 ## Is (x, z) on the strip (or just off its edge)?

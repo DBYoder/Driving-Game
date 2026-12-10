@@ -18,12 +18,16 @@ made at build time when the browser takes them, and a small JSON API:
                                           dollars, maybe less than nothing), challenge (the
                                           day), version}; answers with where it placed that day
                                           and of all the days
+                                          Or a daily crop dusting job flown to the end: the same,
+                                          with game "duster-daily" and score the job's pay
+  GET  /api/leaderboard?game=duster-daily the crop duster's daily job: the ten best days
+       &challenge=2026-12-10              ...that day's job's only
   GET  /api/health
   GET  /manifest.webmanifest              lets a phone keep it on the home screen, full screen
                                           and sideways
 
 Every run is kept under its game ("drive", the default, so the driving game's posts stay as
-they were; "barn-daily"). Runs are kept in Postgres when DATABASE_URL is set (Railway's Postgres), else in SQLite
+they were; "barn-daily"; "duster-daily"). Runs are kept in Postgres when DATABASE_URL is set (Railway's Postgres), else in SQLite
 (LEADERBOARD_DB, default ./leaderboard.db: fine for trying it out, but on Railway it's
 wiped on every deploy unless it's on a volume).
 
@@ -74,10 +78,13 @@ CHALLENGE_LATE = 2 * 3600.0
 DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 # The other games' boards (docs/COLLECTION_PLAN.md §7): the driving game's is "drive". The
 # sale barn's daily sale (game/scripts/barn/sale_ring_screen.gd) posts a day's margin in
-# dollars: a good day's a few thousand; past this, someone's poking at the API.
+# dollars: a good day's a few thousand. The crop duster's daily job (game/scripts/plane/
+# flight.gd) posts the job's pay: about $500 flown clean, a few hundred more under the wires,
+# and $1,500 off for each crash. Past these, someone's poking at the API.
 DRIVE = "drive"
-GAMES = {DRIVE, "barn-daily"}
-MAX_MARGIN = 250_000
+MOST = {"barn-daily": 250_000, "duster-daily": 25_000}  # each game's score, either way
+GAMES = {DRIVE, *MOST}
+WHAT = {"barn-daily": "sale", "duster-daily": "job"}  # what a day's called, for "that day's sale is over"
 POSTS_PER_WINDOW = 20  # runs one address can post...
 WINDOW_SECONDS = 600.0  # ...in this long
 # Cross-origin isolation: what a threaded build would need (SharedArrayBuffer); harmless
@@ -223,20 +230,22 @@ def _name(body: dict) -> str | None:
     return name if NAME.match(name) else None
 
 
-def check_sale(body: dict) -> tuple[dict | None, str]:
-    """A posted daily sale (game "barn-daily"), cleaned up, or None and why not."""
+def check_daily(body: dict) -> tuple[dict | None, str]:
+    """A posted day of another game (the daily sale, "barn-daily"; the daily crop dusting job,
+    "duster-daily"), cleaned up, or None and why not."""
+    game = body["game"]
     name = _name(body)
     if name is None:
         return None, "a name is 1 to 16 letters, numbers, spaces or . ' _ -"
     score = body.get("score")
     if isinstance(score, bool) or not isinstance(score, (int, float)) or not math.isfinite(score) \
-            or abs(score) > MAX_MARGIN or score != int(score):
+            or abs(score) > MOST[game] or score != int(score):
         return None, "score out of range"
     day = body.get("challenge")
     if not isinstance(day, str) or not DAY.match(day):
         return None, "not a day"
     if not challenge_open(day):
-        return None, "that day's sale is over"
+        return None, f"that day's {WHAT[game]} is over"
     return {"game": body["game"], "route": "", "name": name, "points": int(score), "seconds": None, "car": "",
             "condition": "", "version": str(body.get("version", ""))[:16], "challenge": day}, ""
 
@@ -249,7 +258,7 @@ def check_run(body) -> tuple[dict | None, str]:
     if game not in GAMES:
         return None, "unknown game"
     if game != DRIVE:
-        return check_sale(body)
+        return check_daily(body)
     route, car, condition = body.get("route"), body.get("car"), body.get("condition")
     if route not in ROUTES:
         return None, "unknown route"

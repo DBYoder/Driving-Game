@@ -145,6 +145,7 @@ var _flight_was := {}  ## (the flight turns the speed traps and the deer off: as
 ## crop duster (start_flight).
 static var _reopen := ""
 static var _challenge_day := ""
+static var _fly_day := ""  ## (reopening "fly": the day of the daily job, or "" free jobs)
 
 
 func _ready() -> void:
@@ -393,7 +394,7 @@ func _ready() -> void:
 		start_haul(menus.farm_game.the_farm())
 	elif _reopen == "fly":
 		_reopen = ""
-		start_flight()
+		start_flight(_fly_day)
 	elif not _reopen.is_empty():
 		var practice_run := _reopen == "practice"
 		_reopen = ""
@@ -430,6 +431,10 @@ func _ready() -> void:
 			open_title(true)
 			menus.close_all()
 			menus.farm_game.open_barn_daily(menus.farm_game.farm_title)
+		"duster":
+			open_title(true)
+			menus.close_all()
+			menus.open_duster(menus.hub)
 		"report":
 			open_title(true)
 			menus.close_all()
@@ -461,7 +466,7 @@ func _ready() -> void:
 		"pause":
 			toggle_pause()
 	if args.has("fly"):
-		start_flight()
+		start_flight(Challenge.today() if args.has("daily") else "")
 	if args.has("haul") or args.has("qa-haul"):
 		haul_demo()
 		if args.has("haul-at") and haul_run.active:
@@ -982,13 +987,15 @@ func _haul_labels(on: bool) -> void:
 ## strip with a job to do (Flight, WorkOrder), on a summer day, no speed traps or deer. On a
 ## route without the airpark the game reloads on Highway 22 for it first (in tests, which can't,
 ## the hub says where it is).
-func start_flight() -> void:
+## Crop dusting: in the plane on the airpark's strip, on `daily`'s daily job (a day) or on free
+## jobs (""); on a route without the airpark, Highway 22 loaded first.
+func start_flight(daily := "") -> void:
 	if not flight.available():
 		if _testing or menus.records_path == "":
-			menus.hub.set_subtitle("Crop dusting flies from the Kalona airpark, on Highway 22")
+			menus.duster_title.set_subtitle("Crop dusting flies from the Kalona airpark, on Highway 22")
 			return
-		menus.hub.set_subtitle("Loading Kalona...")
-		menus.hub.open(menus.hub.selected)
+		menus.duster_title.set_subtitle("Loading Kalona...")
+		_fly_day = daily
 		_reload_for(hub_route(Routes.current), "fly")
 		return
 	get_tree().paused = false
@@ -1018,7 +1025,7 @@ func start_flight() -> void:
 	props.refresh()
 	livestock.refresh()
 	corn.warm_up()
-	flight.begin(true)
+	flight.begin(true, daily)
 	weather.camera = flight.camera
 	world.night_lamps.camera = flight.camera
 	touch_pad.flying = true
@@ -1027,17 +1034,17 @@ func start_flight() -> void:
 
 ## A job done (Flight.job_done): kept in the records, and its pay on the job card.
 func _on_job_done(order: WorkOrder) -> void:
-	var best := DusterRecords.add_job(menus.records_path, order)
+	var best := DusterRecords.add_job(menus.records_path, order, flight.daily)
 	var where := menus.farm_game.deposit("dusting", order.pay().total, order.title)
 	get_tree().paused = true
-	menus.open_job_card(order, best, where)
+	menus.open_job_card(order, best, where, flight.daily)
 
 
 ## The job card's Take the next job: another field, from the strip.
 func _next_job() -> void:
 	menus.job_card.close()
 	get_tree().paused = false
-	flight.new_job(flight.job + 1)
+	flight.next_job()
 	flight.reset()
 
 

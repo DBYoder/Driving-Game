@@ -467,14 +467,62 @@ Where the work goes: the Kalona work is on the `kalona` branch (pull request #20
 - **Next:** the bonus could want more: a span over the field you're working, or a run of
   them along a road.
 
-### A14. The daily crop dusting job
+### A14. The daily crop dusting job (done)
 - **Why:** like the daily sale, one job a day the same for everyone gives the duster a
   reason to come back and a board to beat.
-- **Do:** the hub's Crop dusting line gets a choice: today's job (the day's field and wind)
-  or free jobs. Today's job's score (the pay) goes to the leaderboard server as the daily
-  sale's does, with its own board.
-- **Done when:** the server's tests and the unit tests cover the new board, and the records
-  keep your best daily job.
+- **What's in:**
+  - **Crop dusting's start screen** (off the hub): Today's job, Free jobs, Back to Kalona.
+    It gives today's date and wind, what scores, your best today, and the day's ten best.
+  - **Today's job** (`Flight.daily_job`): its field picked from the date, so it's the same
+    field (and the same wind) for everyone that day. The gauges say "Today's job". Flying it
+    is the same as a free job: reloads, crashes and all.
+  - **Its pay goes on that day's board** (`duster-daily` on the server, as the daily sale's
+    `barn-daily`): from the job card, under your leaderboard name. The first time, the card
+    asks for the name (on a phone in the browser, the page's own box). Where it placed shows
+    on the card ("2nd today!"). The pay goes into your farm's bank as any job's does. Free
+    jobs follow it.
+  - **The server** takes a day's pay between −$25,000 and $25,000, only while that day's on
+    (as the daily sale's), and keeps the two games' boards apart.
+  - **The records** keep your best daily job (its pay and day), how many you've flown, and
+    your best today (on the start screen).
+- **Next:** a look at the field from the start screen before you fly it (a small map), and
+  the week's best daily job.
+
+### A15. Cattle that scatter, and bird strikes
+- **Why:** the plan (§5) reuses the pastures' cattle and the blackbird flock: buzzing the
+  cattle should scatter them, and a flock is something to fly round.
+- **Do:** cattle near the plane's path, low, trot away from it (and a neighbor's complaint
+  if you keep at it). The flock's birds in the plane's way are a bird strike: a crack in the
+  windshield and the engine coughing for a few seconds, not a crash.
+- **Done when:** unit tests buzz a herd (they move off) and fly through the flock (a strike,
+  then the engine's back), and the QA walk's circuit and passes still fly clean.
+
+### A16. The plane in the wind
+- **Why:** the day's wind (A12) moves the spray but not the plane. Crabbing into a
+  crosswind on the passes, and landing in one, is the skill of the job.
+- **Do:** the wind carries the plane: on a pass it drifts off the line unless you crab into
+  the wind; on landing, a crosswind pushes it off the strip's centerline. The bot learns to
+  crab. Calm days fly as they do now.
+- **Done when:** a unit test flies a level line in a crosswind (it drifts by the wind; the
+  bot holds the line by crabbing), and the QA walk lands and flies its passes in its
+  south-west wind.
+
+### A17. Time in the score
+- **Why:** the plan scores coverage, time and clean flying; the pay has no time in it, so
+  the daily job's board doesn't reward a quick, clean job over a slow one.
+- **Do:** a bonus for a job done quickly (on the job card: "Done in 6:40, $60 for the
+  time"), worked out from the field's size and how far it is, so a careful pilot still
+  earns it.
+- **Done when:** unit tests pay a quick job more than the same job done slowly, and the QA
+  walk's job earns some of it.
+
+### A18. The farm pays for a bigger hopper
+- **Why:** money goes from the duster to the farm (A11); something should go the other way.
+- **Do:** on the farm's bank screen, buy the duster a bigger hopper (fewer reloads) or a
+  better boom (a wider swath). Bought once, from the bank, kept in the records.
+- **Done when:** unit tests buy each from a farm's bank (and can't without the money) and
+  the plane's free jobs fly with it. The daily job is always flown with the stock plane, so
+  its board stays fair.
 
 ---
 
@@ -504,6 +552,8 @@ Where the work goes: the Kalona work is on the `kalona` branch (pull request #20
 
 ## Done
 (Newest first.)
+- **A14. The daily crop dusting job.** One job a day, the same field and wind for everyone,
+  with its own leaderboard; Crop dusting's start screen picks it or free jobs.
 - **A13. Wires and tree crowns.** The power lines' wires and the trees' crowns are solid
   now, and flying under a span shows on the gauges and pays $50 on the job.
 - **A12. The wind, and drift that matters.** The day's wind (the same for everyone), the

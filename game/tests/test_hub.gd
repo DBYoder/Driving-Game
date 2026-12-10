@@ -28,11 +28,19 @@ func test_the_games() -> void:
 	check(menus.hub.visible and not menus.driving.title.visible and menus.hub.selected_id() == "driving", "and back to the hub, on the driving game")
 	menus.hub.open(ids.find("duster"))
 	menus.hub.accept()
-	check(menus.hub.visible and menus.hub._subtitle.text.contains("airpark"), "with nothing to fly it (no main), the crop duster says where it flies from")
-	var flew := [0]
-	menus.fly.connect(func(): flew[0] += 1)
-	menus.hub.accept()
-	check(flew[0] == 1, "and with main there, Crop dusting asks it for the flight")
+	var title := menus.duster_title
+	check(title.visible and not menus.hub.visible, "Crop dusting opens its start screen")
+	title.accept()
+	check(title.visible and title._subtitle.text.contains("airpark"), "with nothing to fly it (no main), the crop duster says where it flies from")
+	var flew := []
+	menus.fly.connect(func(day: String): flew.append(day))
+	title.accept()
+	title.open(Menus._line(title, "free"))
+	title.accept()
+	check(flew == [Challenge.today(), ""], "and with main there, it asks for today's job, or free jobs (%s)" % [flew])
+	title.open(Menus._line(title, "back"))
+	title.accept()
+	check(menus.hub.visible and not title.visible and menus.hub.selected_id() == "duster", "Back to Kalona: the hub, on Crop dusting")
 	menus.hub.back()
 	check(menus.hub.selected_id() == ids[-1], "Esc on the hub: over to the last line")
 	menus.free()
@@ -51,7 +59,8 @@ func test_every_screen_counts() -> void:
 		check(not menus.farm_game.farm_menu.visible and menus.any_open(), "%s: a menu's up" % id)
 		menus.close_all()
 		check(not menus.any_open() and menus.farm_game.screens().all(func(s: CanvasLayer): return not s.visible), "%s: closed with the rest" % id)
-	for m: Menu in [menus.hub, menus.settings, menus.records, menus.driving.title, menus.driving.pause, menus.driving.daily]:
+	for m: Menu in [menus.hub, menus.settings, menus.records, menus.driving.title, menus.driving.pause, menus.driving.daily,
+			menus.duster_title, menus.job_card]:
 		m.open()
 		check(menus.any_open(), "%s: up" % m._title.text)
 		menus.close_all()
