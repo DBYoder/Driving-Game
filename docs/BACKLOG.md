@@ -564,13 +564,33 @@ Where the work goes: the Kalona work is on the `kalona` branch (pull request #20
 - **Next:** the par could know the wind (a crosswind's slower passes) and the board could
   show each job's time.
 
-### A18. The farm pays for a bigger hopper
+### A18. The farm pays for a bigger hopper (done)
 - **Why:** money goes from the duster to the farm (A11); something should go the other way.
-- **Do:** on the farm's bank screen, buy the duster a bigger hopper (fewer reloads) or a
-  better boom (a wider swath). Bought once, from the bank, kept in the records.
-- **Done when:** unit tests buy each from a farm's bank (and can't without the money) and
-  the plane's free jobs fly with it. The daily job is always flown with the stock plane, so
-  its board stays fair.
+- **What's in:**
+  - **The crop duster's kit** (`DusterKit`), off the farm's bank screen ("The crop duster's
+    kit (0 of 2 bought)") on its own screen: a bigger hopper ($6,000: 200 gallons, not 150,
+    a third more to a load, so fewer trips back to reload) and a wider boom ($4,000: a 22 m
+    swath, not 18, so about a fifth fewer passes).
+  - **Bought once, out of the bank:** not on the loan, and not on a farm that's gone under.
+    It comes off the year's crop dusting pay on the bank's card, goes in the farm's news,
+    and the farm's saved. What's bought is kept in the records beside the duster's.
+  - **Free jobs fly with it** (`CropDuster.fit`): the heavier full hopper, a longer spray,
+    a longer reload, the wider swath wetting the field. The par stays the job's, so the kit
+    beats it more easily.
+  - **The daily job's flown with the stock plane**, so its board stays fair; Crop dusting's
+    start screen says so when you've bought something.
+  - The bank's screen with every fee and pay on it was over 720 high with the new line, so
+    its blank row is a small gap now. `--menu=farm-kit` opens the kit's screen (pictures).
+- **Checked:** unit tests buy each part off the bank's screen and its kit screen (not
+  without the money in the bank, not on the loan, not twice), see it come out of the bank
+  and the records keep it, the bank and kit screens fit 720 high with everything on them,
+  the plane with it (a third more in the hopper, still spraying when the stock one's dry,
+  the wider swath, back to stock with none), free jobs with it and today's job without,
+  and a pass with the wider boom wetting more of the field. Screenshots of both screens
+  checked.
+- **Next:** the prices might want tuning once someone's played: a free job pays about
+  $215 to $315, so the kit's a long payback. More parts (a faster plane, a GPS light bar
+  for the passes) would go in `DusterKit.PARTS`.
 
 ---
 
@@ -591,6 +611,7 @@ Where the work goes: the Kalona work is on the `kalona` branch (pull request #20
 - **Fly a crop dusting job (A10)** from the hub's Crop dusting line and say how it feels:
   the takeoff and landing, how the stick and the bank feel, flying the passes low and
   turning round at the ends, whether the wet tint and the drift make sense, and the pay.
+  Then buy the kit off the farm's bank (A18) and say whether it's worth its price.
 - **Decide on a way to try the Kalona games** without building them. For example, a preview
   page beside the web site, with the site itself staying the driving game.
 - **Decide on the farm's pace** (the targets in A3).
@@ -600,6 +621,8 @@ Where the work goes: the Kalona work is on the `kalona` branch (pull request #20
 
 ## Done
 (Newest first.)
+- **A18. The farm pays for a bigger hopper.** The farm's bank sells the crop duster a bigger
+  hopper and a wider boom; free jobs fly with them, the daily job with the stock plane.
 - **A17. Time in the score.** Each job has a par time from its field's size and distance,
   and beating it pays up to $100 more; the gauges keep the time.
 - **A16. The plane in the wind.** The plane flies in the day's wind: it's carried along

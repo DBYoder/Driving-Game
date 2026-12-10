@@ -36,6 +36,7 @@ var livestock: Livestock  ## the cattle to spook and the flock to hit (Main's; n
 var order: WorkOrder  ## the job (null: a free flight)
 var job := 0  ## which job it is (WorkOrder.pick)
 var daily := ""  ## the day of the daily job being flown ("": a free job)
+var kit := {}  ## what the farm's bought the plane (DusterKit): on free jobs, not the daily job
 var paid := false  ## the job's finished
 var marker: FieldMarker
 var day := ""  ## the day the wind's for (Wind: "" today; the QA walk's is fixed)
@@ -90,6 +91,7 @@ func start_spot() -> Transform3D:
 ## next work order, or `daily_day`'s daily job.
 func begin(working := false, daily_day := "") -> void:
 	daily = daily_day if working else ""
+	plane.fit({} if daily != "" else kit)  # (the daily job's flown with the stock plane)
 	if daily != "":
 		new_job(daily_job(daily))
 	elif working:
@@ -127,6 +129,7 @@ func new_job(n: int) -> void:
 	if order == null:
 		return
 	order.wind = wind()
+	order.swath = plane.swath
 	order.land = WorkOrder.lookup(route, fields)
 	marker = FieldMarker.new()
 	add_child(marker)
@@ -139,6 +142,7 @@ func new_job(n: int) -> void:
 func next_job() -> void:
 	daily = ""
 	hud.daily = false
+	plane.fit(kit)
 	new_job(job + 1)
 	_set_wind()
 
@@ -274,13 +278,13 @@ func _work(delta: float) -> void:
 	var stopped := plane.on_ground and plane.speed() < 1.0 and on_strip(plane.global_position)
 	hud.loading = stopped and plane.hopper < 1.0
 	if hud.loading:
-		plane.hopper = minf(plane.hopper + delta / RELOAD_SECONDS, 1.0)
+		plane.hopper = minf(plane.hopper + delta / (RELOAD_SECONDS * plane.loads()), 1.0)  # (a bigger one takes longer)
 	if order == null or paid:
 		return
 	order.elapsed += delta
 	if plane.spraying():
 		order.spray(plane.global_position, plane.global_basis.x, plane.height() + BOOM_UP,
-			minf(delta / CropDuster.SPRAY_SECONDS, plane.hopper), order.elapsed)
+			minf(delta / CropDuster.SPRAY_SECONDS, plane.hopper * plane.loads()), order.elapsed)  # (in stock hoppers)
 	_redrawn += delta
 	if order.changed and marker != null and _redrawn > 0.1:
 		marker.refresh()

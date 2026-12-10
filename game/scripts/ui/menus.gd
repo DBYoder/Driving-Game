@@ -240,7 +240,7 @@ func open_duster(from: Menu) -> void:
 	var day := Challenge.today()
 	duster_title.set_subtitle("Out of the Kalona airpark")
 	duster_title.set_body(duster_card(day, {} if Leaderboard.enabled() else {"ok": false, "error": "off"},
-		DusterRecords.best_on(records_path, day)))
+		DusterRecords.best_on(records_path, day), DusterKit.owned(records_path)))
 	duster_title.open()
 	if Leaderboard.enabled():
 		Leaderboard.fetch_sales(day, Leaderboard.DUSTER_DAILY)
@@ -248,7 +248,7 @@ func open_duster(from: Menu) -> void:
 
 func _on_jobs_fetched(day: String, board: Dictionary) -> void:
 	if duster_title.visible and day == Challenge.today() and board.get("game", "") == Leaderboard.DUSTER_DAILY:
-		duster_title.set_body(duster_card(day, board, DusterRecords.best_on(records_path, day)))
+		duster_title.set_body(duster_card(day, board, DusterRecords.best_on(records_path, day), DusterKit.owned(records_path)))
 
 
 func _on_duster_title(id: String) -> void:
@@ -265,12 +265,14 @@ func _on_duster_title(id: String) -> void:
 
 ## Today's job, on Crop dusting's start screen: `day`, its wind, what scores, your best of it
 ## (`best`: NAN, not flown yet) and the day's ten best (`board`: {} on its way; error "off": no
-## leaderboard here).
-static func duster_card(day: String, board: Dictionary, best: float) -> Control:
+## leaderboard here); and what the farm's bought the plane (`kit`, DusterKit), for free jobs.
+static func duster_card(day: String, board: Dictionary, best: float, kit := {}) -> Control:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 4)
 	var lines := [["Today's job, %s: wind %s" % [Challenge.describe_date(day), Wind.describe(Wind.for_day(day))], 22, Look.INK],
 		["The same field and wind for everyone today. Your score is the job's pay: spray it even, keep it on the field, don't crash; up to $%d more for beating the par time, and under the wires pays $%d a span." % [roundi(WorkOrder.TIME_BONUS), roundi(WorkOrder.UNDER_BONUS)], 16, Look.SOFT]]
+	if not kit.is_empty():
+		lines.append(["Free jobs fly with %s from your farm; today's job, the plane as it came, the same as everyone's." % DusterKit.describe(kit), 16, Look.SOFT])
 	if not is_nan(best):
 		lines.append(["Your best today: %s" % DusterRecords.money(best), 20, Look.RED])
 	for line: Array in lines:

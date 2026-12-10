@@ -300,6 +300,11 @@ static func bank_card(farm_: Farm) -> Control:
 			rows.append(["%s pay, off the farm" % Bank.EARNED_NAMES[what], DusterRecords.money(bank.earned[what])])
 	for row: Array in rows:
 		for i in 2:
+			if row[0] == "":  # (a gap, not a line's height: the bank's screen fits 720 high with every fee on it)
+				var gap := Control.new()
+				gap.custom_minimum_size.y = 8
+				grid.add_child(gap)
+				continue
 			var label := CarSelect._label(row[i], 16, Look.RED if row[0].begins_with("SINCE") or i == 0 else Look.INK)
 			label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if i == 0 else HORIZONTAL_ALIGNMENT_LEFT
 			grid.add_child(label)

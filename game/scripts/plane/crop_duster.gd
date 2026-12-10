@@ -17,7 +17,8 @@ extends Node3D
 ## hard landing, a wingtip or the nose in the ground, or flying into anything, wrecks it
 ## (`crashed`).
 ##
-## A full hopper is 570 kg heavier, so it stalls faster; spraying (`spray`) empties it.
+## A full hopper is 570 kg heavier, so it stalls faster; spraying (`spray`) empties it. The
+## farm can buy it a bigger hopper and a wider boom (fit: DusterKit).
 ## The origin is the center of gravity, at the wing; -z is forward.
 ##
 ## It flies in the air, and the air moves (`wind`, the day's: docs/BACKLOG.md A16): the lift,
@@ -80,6 +81,9 @@ var roll_in := 0.0  ## -1 (left) .. 1 (right)
 var throttle_in := 0.0  ## -1 (back) .. 1 (forward): moves the throttle
 var spray := false  ## the spray valve, held open
 var hopper := 1.0  ## how full, 0..1
+var hopper_kg := HOPPER_KG  ## a full hopper's load (fit: the bigger one's more)
+var spray_seconds := SPRAY_SECONDS  ## how long a full hopper sprays (the bigger one's longer)
+var swath := WorkOrder.SWATH  ## m across, under the boom (fit: the wider one's wider)
 var driver: Object  ## anything with update(plane, delta), or null: hands off
 var on_ground := false
 var wrecked := ""  ## why it crashed ("" while it hasn't)
@@ -101,7 +105,7 @@ func _ready() -> void:
 
 
 func mass() -> float:
-	return EMPTY_MASS + HOPPER_KG * hopper
+	return EMPTY_MASS + hopper_kg * hopper
 
 
 ## Its speed over the ground (m/s).
@@ -139,6 +143,19 @@ func height() -> float:
 func gear_height() -> float:
 	var p := pitch()
 	return GEAR_HEIGHT * cos(p) + MAIN_GEAR_Z * sin(p)
+
+
+## The stock plane, or with `kit`'s parts (DusterKit: part → true).
+func fit(kit: Dictionary) -> void:
+	var big := DusterKit.HOPPER if kit.get("hopper", false) else 1.0
+	hopper_kg = HOPPER_KG * big
+	spray_seconds = SPRAY_SECONDS * big
+	swath = DusterKit.SWATH if kit.get("boom", false) else WorkOrder.SWATH
+
+
+## A full hopper's load, in the stock hopper's (1, or the bigger one's more).
+func loads() -> float:
+	return spray_seconds / SPRAY_SECONDS
 
 
 func spraying() -> bool:
@@ -219,7 +236,7 @@ func step(delta: float) -> void:
 	throttle = clampf(throttle + throttle_in * THROTTLE_RATE * delta, 0.0, 1.0)
 	cough = maxf(cough - delta, 0.0)
 	if spraying():
-		hopper = maxf(hopper - delta / SPRAY_SECONDS, 0.0)
+		hopper = maxf(hopper - delta / spray_seconds, 0.0)
 	_turn(delta)
 	_fly(delta)
 	if _prop:

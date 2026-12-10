@@ -23,7 +23,7 @@ extends RefCounted
 ##   at twice the par, so a careful pilot still earns some.
 
 const CELL := 4.0  ## m: the coverage's squares
-const SWATH := 18.0  ## m across, under the boom
+const SWATH := 18.0  ## m across, under the stock boom (the par's)
 const TOP := 15.0  ## m up: sprayed from higher, it all drifts away
 const FALL := 2.5  ## m/s: how fast the droplets settle
 const AGAIN_AFTER := 2.0  ## s: a square sprayed again after this was sprayed twice
@@ -74,6 +74,7 @@ var crashes := 0
 var under := {}  ## the spans of wires flown under (PowerLines' pole index → true)
 var buzzed := 0  ## head of cattle spooked by low passes (a cow spooked twice is two)
 var elapsed := 0.0  ## s on the job
+var swath := SWATH  ## m across, under the boom it's flown with (DusterKit: the wider one)
 var strip := Vector2.INF  ## where it's flown from: the strip's middle (x/z; INF: next to the field)
 var changed := false  ## (set by spray(): the field's tint wants redrawing)
 
@@ -173,10 +174,10 @@ func spray(pos: Vector3, right: Vector3, height: float, amount: float, t: float)
 		return
 	var across := Vector2(right.x, right.z).normalized()
 	var center := Vector2(pos.x, pos.z) + drift(height)
-	var n := int(SWATH / (CELL * 0.5)) + 1
+	var n := int(swath / (CELL * 0.5)) + 1
 	var share := amount / n
 	for i in n:
-		var p := center + across * (-SWATH / 2.0 + SWATH * i / (n - 1))
+		var p := center + across * (-swath / 2.0 + swath * i / (n - 1))
 		var k := cell(p)
 		if k < 0:
 			off_field += share
