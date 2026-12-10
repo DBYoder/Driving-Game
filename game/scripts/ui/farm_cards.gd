@@ -295,6 +295,9 @@ static func bank_card(farm_: Farm) -> Control:
 	for fee: String in Bank.FEES:
 		if bank.fees.get(fee, 0.0) > 0.0:
 			rows.append([Bank.FEE_NAMES[fee], SaleRingScreen._money(bank.fees[fee])])
+	for what: String in Bank.EARNED:
+		if bank.earned.has(what):
+			rows.append(["%s pay, off the farm" % Bank.EARNED_NAMES[what], DusterRecords.money(bank.earned[what])])
 	for row: Array in rows:
 		for i in 2:
 			var label := CarSelect._label(row[i], 16, Look.RED if row[0].begins_with("SINCE") or i == 0 else Look.INK)

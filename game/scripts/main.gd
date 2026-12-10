@@ -1028,8 +1028,9 @@ func start_flight() -> void:
 ## A job done (Flight.job_done): kept in the records, and its pay on the job card.
 func _on_job_done(order: WorkOrder) -> void:
 	var best := DusterRecords.add_job(menus.records_path, order)
+	var where := menus.farm_game.deposit("dusting", order.pay().total, order.title)
 	get_tree().paused = true
-	menus.open_job_card(order, best)
+	menus.open_job_card(order, best, where)
 
 
 ## The job card's Take the next job: another field, from the strip.

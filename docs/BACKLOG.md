@@ -400,8 +400,58 @@ Where the work goes: the Kalona work is on the `kalona` branch (pull request #20
        neighbors' complaints for drift onto houses, pastures and the creek, and the wind
        changing day to day.
 
-### A11. One bank across the games
+### A11. One bank across the games (done)
 - **Do:** money earned in one game can be spent in another (`COLLECTION_PLAN.md`, Later).
+- **What's in:** the crop duster's pay goes into your farm's bank, and the farm spends it on
+  cattle and hay like any other money.
+  - **A job's pay** (`FarmMenus.deposit`, `Farm.paid_in`): into the bank and the farm saved,
+    with a line in the farm's week ("Crop dusting, Rensberg's west 20: $210 into the
+    bank."). On the loan, it pays the loan down first. A job that cost more than it paid
+    (crashes, product wasted) comes out of the bank.
+  - **No farm yet, or one the bank's taken:** the pay's held in the records, adding up, and
+    a new farm starts with it. The farm's start screen says how much is waiting.
+  - **The job card** says where the pay went ("Paid into your farm's bank: $16,262 on the
+    loan", or "Held for your farm till you start one: $210").
+  - **The bank's screen** has a line for it, "Crop dusting pay, off the farm", for the year
+    since the last review.
+  - Tests, pictures and the haul demo use a farm of their own, so their pay never touches
+    the player's records.
+- **Next:** something in the other direction: the farm's money paying for something in
+  another game (the plane's fuel and product, a bigger hopper).
+
+### A12. The wind, and drift that matters
+- **Why:** the duster's score is about flying clean, but the wind's always the same south
+  breeze, and spray that drifts off the field only costs product. The plan (§5) docks drift
+  onto houses, pastures and the creek.
+- **Do:**
+  - **The wind changes day to day:** its direction and strength (calm to about 12 mph) from
+    the day's date, the same for everyone. The windsock shows it, and the HUD says it ("Wind:
+    SW 8 mph").
+  - **Drift onto what it shouldn't** (`WorkOrder`): spray that lands on a house's yard,
+    pasture with cattle on it or the creek counts against you. The neighbor's complaint is
+    on the job card ("The neighbor's garden got some"), with a fine.
+  - The HUD warns as it happens ("Drifting onto the creek").
+- **Done when:** the wind and drift are on the job card and the HUD, the unit tests spray
+  upwind and downwind of a house and the creek, and `--qa-fly` still flies a clean job in
+  the day's wind.
+
+### A13. Wires and tree crowns, and flying under the wires
+- **Why:** the power lines and the trees' crowns are what make flying low hard, and the plan
+  has a bonus for flying under the wires. Now only the trunks and poles are solid.
+- **Do:** the wires between the poles are hit-tested along their sag; a tree's crown is
+  solid as a rough ball. Flying under a span counts on the job card ("Under the wires: 3,
+  $150"). A wire strike is its own crash.
+- **Done when:** unit tests fly into a wire, under one and through a crown, and the bot's
+  passes and circuit still fly clean.
+
+### A14. The daily crop dusting job
+- **Why:** like the daily sale, one job a day the same for everyone gives the duster a
+  reason to come back and a board to beat.
+- **Do:** the hub's Crop dusting line gets a choice: today's job (the day's field and wind)
+  or free jobs. Today's job's score (the pay) goes to the leaderboard server as the daily
+  sale's does, with its own board.
+- **Done when:** the server's tests and the unit tests cover the new board, and the records
+  keep your best daily job.
 
 ---
 
@@ -431,6 +481,10 @@ Where the work goes: the Kalona work is on the `kalona` branch (pull request #20
 
 ## Done
 (Newest first.)
+- **A11. One bank across the games.** The crop duster's pay goes into your farm's bank (or
+  is held till you start a farm), and the farm spends it like any other money.
+- **A10. The crop duster.** The plane and how it flies, the Kalona airpark's strip, and a
+  field's spraying job: spray it low and even, reload at the strip, and get paid.
 - **A8. The haul.** On sale day, drive your own cattle to the barn in the farm's pickup and
   stock trailer: from the farm's lane through town to the barn's chutes. A gentle ride
   saves the trucking and brings them in fresh; a rough one costs weight and quality.

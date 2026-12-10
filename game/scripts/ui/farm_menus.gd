@@ -6,6 +6,7 @@ extends Node
 ## the daily sale and the market report. Menus gets between the games; the cards are FarmCards.
 
 const FARM_SUBTITLE := "Cattle of your own, and Thursdays at the Kalona Sales Barn"
+const HELD := "kalona_bank"  ## (the records' section for _held)
 
 var menus: Menus
 var farm_title: Menu  ## the farm game's start screen (over your farm: farm_view): your farm, a sale day, the daily sale, the report
@@ -33,6 +34,7 @@ var sale_day := ""  ## the day the daily sale is for ("" = today, UTC)
 var farm_save := ""  ## where your farm's kept (FarmSave; beside the records, "" in tests and pictures: none)
 var _move := Vector2i(-1, -1)  ## the move screen's: from and to (farm.pens' indexes; -1: none)
 var _new_asked := false  ## Start a new farm's been pressed once: again, and it's done
+var _held := {}  ## pay from the other games with no farm to go to: Bank.EARNED → $ (with no farm_save; else in the records: HELD)
 
 
 func setup(menus_: Menus) -> void:
@@ -223,7 +225,9 @@ func open_farm_title(at := 0) -> void:
 
 func _refresh_farm_title() -> void:
 	farm_title.set_text("farm", "Continue" if farm else "Start your farm")
+	var waiting := held()
 	farm_title.set_subtitle(("%s  ·  %s  ·  %d head" % [Challenge.describe_date(farm.date), farm.money_text(), farm.head()]) if farm
+		else "%s held for your farm: it starts with it" % DusterRecords.money(waiting) if waiting != 0.0
 		else FARM_SUBTITLE)
 
 
@@ -334,12 +338,71 @@ func hauled(farm_: Farm, haul: Haul) -> void:
 	barn.open("", farm_)
 
 
-## Your farm: the one you had (saved), or a new one starting this Thursday.
+## Your farm: the one you had (saved), or a new one starting this Thursday (with any pay
+## that's been held for it: deposit()).
 func _start_farm() -> void:
 	if farm == null:
 		farm = FarmSave.load_farm(_farm_path(), market)
 	if farm == null:
 		farm = Farm.start(SaleDay.thursday_from(Challenge.today()), market, randi() % 1000000 + 1)
+		var held_ := _get_held()
+		for what: String in held_:
+			farm.paid_in(what, held_[what], "the pay held for you till you had a farm")
+		if not held_.is_empty():
+			_set_held({})
+			FarmSave.save(farm, _farm_path())
+
+
+## Pay from another game (BACKLOG A11: one bank): `dollars` for `what` (Bank.EARNED), the `job`
+## it was for, into your farm's bank and saved (under zero, out of it); with no farm yet, or
+## one the bank's taken, held for the next one you start. Returns where it went, for the game's
+## card.
+func deposit(what: String, dollars: float, job: String) -> String:
+	if farm == null:
+		farm = FarmSave.load_farm(_farm_path(), market)
+	if farm and not farm.lost:
+		farm.paid_in(what, dollars, job)
+		FarmSave.save(farm, _farm_path())
+		return "%s your farm's bank: %s" % ["Paid into" if dollars >= 0.0 else "Taken out of", farm.money_text()]
+	var held_ := _get_held()
+	held_[what] = held_.get(what, 0.0) + dollars
+	_set_held(held_)
+	return "Held for your farm till you start one: %s" % DusterRecords.money(held())
+
+
+## $ held for a farm you haven't got (deposit()).
+func held() -> float:
+	var total := 0.0
+	var held_ := _get_held()
+	for what: String in held_:
+		total += held_[what]
+	return total
+
+
+## The pay held (Bank.EARNED → $): the player's, in the records beside their farm; a farm of
+## the game's own (no farm_save: tests, pictures, the haul demo), only while it runs.
+func _get_held() -> Dictionary:
+	var cfg := ConfigFile.new()
+	if farm_save == "" or menus.records_path == "" or cfg.load(menus.records_path) != OK:
+		return _held.duplicate() if farm_save == "" else {}
+	var out := {}
+	for what: String in Bank.EARNED:
+		if cfg.has_section_key(HELD, what):
+			out[what] = float(cfg.get_value(HELD, what))
+	return out
+
+
+func _set_held(held_: Dictionary) -> void:
+	if farm_save == "" or menus.records_path == "":
+		_held = held_
+		return
+	var cfg := ConfigFile.new()
+	cfg.load(menus.records_path)
+	if cfg.has_section(HELD):
+		cfg.erase_section(HELD)
+	for what: String in held_:
+		cfg.set_value(HELD, what, held_[what])
+	cfg.save(menus.records_path)
 
 
 func _farm_path() -> String:

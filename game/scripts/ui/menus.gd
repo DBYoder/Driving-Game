@@ -92,8 +92,8 @@ static func new_menu(parent: Node, text: String, subtitle: String, side: String,
 
 
 ## The crop duster's job done (WorkOrder): the field, how it went, and the pay (`best`: the best
-## job yet).
-func open_job_card(order: WorkOrder, best: bool) -> void:
+## job yet; `where`: where the pay went, FarmMenus.deposit()).
+func open_job_card(order: WorkOrder, best: bool, where := "") -> void:
 	var pay := order.pay()
 	job_card.set_subtitle("%s: %d acres of %s, %s" % [order.title, roundi(order.acres()), order.crop, order.product])
 	var box := VBoxContainer.new()
@@ -117,6 +117,8 @@ func open_job_card(order: WorkOrder, best: bool) -> void:
 		grid.add_child(name)
 		grid.add_child(amount)
 	box.add_child(grid)
+	if where != "":
+		box.add_child(CarSelect._label(where, 18, Look.SOFT))
 	if best:
 		box.add_child(CarSelect._label("Your best job yet", 20, Look.RED))
 	job_card.set_body(box)

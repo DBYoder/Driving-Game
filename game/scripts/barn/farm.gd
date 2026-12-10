@@ -595,6 +595,17 @@ func hay_worth() -> float:
 	return total
 
 
+## `dollars` from off the farm (BACKLOG A11: one bank): `what` (Bank.EARNED), the `job` it was
+## for, into the bank (under zero, out of it: it pays the loan down first, or goes on it), with
+## a note.
+func paid_in(what: String, dollars: float, job: String) -> void:
+	cash += dollars
+	bank.earn(what, dollars)
+	var money := SaleRingScreen._money(absf(dollars))
+	notes.insert(0, "%s, %s: %s" % [Bank.EARNED_NAMES.get(what, what), job,
+		"%s into the bank." % money if dollars >= 0.0 else "it cost you %s." % money])
+
+
 ## "$12,000 in the bank" / "$8,500 on the loan"
 func money_text() -> String:
 	return "%s %s" % [SaleRingScreen._money(absf(cash)), "in the bank" if cash >= 0.0 else "on the loan"]

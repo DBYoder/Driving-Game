@@ -11,7 +11,7 @@ extends RefCounted
 ## the line for the year to come: he'll lend LEVERAGE dollars on each one of yours.
 ##
 ## It keeps the year's interest and what the barn and the trucking took (Farm), for the bank's
-## screen.
+## screen; and what's come in from off the farm, the other games' pay (BACKLOG A11: one bank).
 
 const BANKER := "Roger"  ## (made up)
 const RATE := Notebook.INTEREST  ## a year, on the loan (the notebook's plans count it on what you pay)
@@ -24,6 +24,8 @@ const REVIEW_MONTH := 2  ## the yearly review: the first Thursday of this month
 const FEES := ["commission", "yardage", "checkoff", "trucking", "no-sale"]
 const FEE_NAMES := {"commission": "The commission", "yardage": "Yardage", "checkoff": "The checkoff",
 	"trucking": "Trucking", "no-sale": "No-sale fees"}
+const EARNED := ["dusting"]  ## pay from off the farm: the other games (BACKLOG A11)
+const EARNED_NAMES := {"dusting": "Crop dusting"}
 
 var line := 0.0  ## $ you can be on the loan
 var worth_then := 0.0  ## what you were worth at the last review (or to start with)
@@ -31,6 +33,7 @@ var reviewed := ""  ## the last review's date ("": none yet)
 var interest := 0.0  ## $ paid since the last review (or the start)
 var last_interest := 0.0  ## $ the week just fed
 var fees := {}  ## $ the barn and the trucking have taken since then: FEES → $
+var earned := {}  ## $ come in from off the farm since then: EARNED → $ (under zero: it cost you)
 var over_weeks := 0  ## weeks running you've been over the line
 
 
@@ -69,6 +72,11 @@ func pay(fee: String, dollars: float) -> void:
 	fees[fee] = fees.get(fee, 0.0) + dollars
 
 
+## `dollars` come in from off the farm, `what` (EARNED), kept for the year.
+func earn(what: String, dollars: float) -> void:
+	earned[what] = earned.get(what, 0.0) + dollars
+
+
 func fees_total() -> float:
 	var total := 0.0
 	for fee: String in fees:
@@ -99,6 +107,7 @@ func review(worth: float, date: String) -> String:
 	reviewed = date
 	interest = 0.0
 	fees = {}
+	earned = {}
 	var said := "Your yearly review with %s at the bank: " % BANKER
 	if worth <= 0.0:
 		return said + "you owe more than you've got (%s). He won't carry you any further: he's calling the loan." % SaleRingScreen._money(worth)

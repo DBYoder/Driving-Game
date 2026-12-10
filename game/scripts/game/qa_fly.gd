@@ -138,6 +138,8 @@ func _ready() -> void:
 				"the job card: %s for %s (%s flying it, %s of product wasted)" % [DusterRecords.money(_paid.total), _job_title,
 				DusterRecords.money(_paid.fee), DusterRecords.money(_paid.wasted)])
 			_expect(_paid.total > 0.0, "it paid")
+			_expect(text.contains("Held for your farm") and main.menus.farm_game.held() == _paid.total,
+				"no farm yet: the pay's held for one (%s)" % DusterRecords.money(main.menus.farm_game.held()))
 			card.open(QaMenus._line(card, "next"))
 			card.accept()
 			_hold(1.0),
