@@ -10,6 +10,7 @@ The bigger plans have their own documents. This list points into them, and doesn
 them:
 - `docs/COLLECTION_PLAN.md`: the Kalona games (the hub, the sale barn and farm, the crop duster)
 - `docs/GRAPHICS_NEXT.md`: the driving game's graphics
+- `docs/DRONE_PLAN.md`: the crop duster's store, from the plane to spray drones
 
 Where the work goes: the Kalona work is on the `kalona` branch (pull request #20). `main`, the
 `web` branch and the web site stay the driving game alone until the owner says otherwise.
@@ -615,6 +616,10 @@ Where the work goes: the Kalona work is on the `kalona` branch (pull request #20
 - **Decide on a way to try the Kalona games** without building them. For example, a preview
   page beside the web site, with the site itself staying the driving game.
 - **Decide on the farm's pace** (the targets in A3).
+- **Decide on the drone plan** (`docs/DRONE_PLAN.md`, "What I need from you"): made-up or
+  real names, real prices financed on the farm's line or cut down, time sped up while a
+  drone flies a route, whether a drone works your own farm, and where to start (steps 1
+  to 3 are the first playable piece).
 - **Say "merge"** for pull request #20 into `kalona`, and later `kalona` into `main`.
 
 ---
