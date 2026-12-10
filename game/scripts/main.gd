@@ -307,7 +307,7 @@ func _ready() -> void:
 	hud.haul = haul_run
 	flight = Flight.new()
 	add_child(flight)
-	flight.setup(route, world.landmarks.airpark, world.fields)
+	flight.setup(route, world.landmarks.airpark, world.fields, world.power_lines)
 	flight.job_done.connect(_on_job_done)
 	flight.hud.touch = Touch.active
 	Touch.changed.connect(func(on: bool): flight.hud.touch = on)

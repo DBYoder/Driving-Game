@@ -14,7 +14,8 @@ extends RefCounted
 ##   complaint and a fine (FINES).
 ## - **Done** at DONE_AT of the field wet: land on the strip to be paid.
 ## - **The pay:** the acres at RATE, less the product wasted (sprayed twice or off the field,
-##   at LOAD_COST a hopper), the fines and CRASH_COST a crash.
+##   at LOAD_COST a hopper), the fines and CRASH_COST a crash; and UNDER_BONUS for each span of
+##   wires flown under (BACKLOG A13: Airspace).
 
 const CELL := 4.0  ## m: the coverage's squares
 const SWATH := 18.0  ## m across, under the boom
@@ -35,6 +36,7 @@ const YARD_NEAR := 25.0  ## m from a building: in a farmyard (a house, its garde
 const COMPLAINT := 0.02  ## of a hopper onto one of them: a complaint
 const FINES := {"creek": 1000.0, "yard": 500.0, "pasture": 250.0}  ## $ a complaint
 const WARN_FOR := 1.5  ## s: the HUD's "Drifting onto..." after it's last happened
+const UNDER_BONUS := 50.0  ## $ a span of wires flown under (each once)
 ## Made-up farmers whose fields these are.
 const FARMERS := ["Ammerdahl", "Brucklin", "Feldmeier", "Grabill", "Hoverstock", "Kesselring", "Plattner",
 	"Rensberg", "Stutzheim", "Wendling", "Oberlin", "Zehrfeld"]
@@ -59,6 +61,7 @@ var on_field := 0.0  ## of a hopper: onto dry squares of the field (doing the jo
 var twice := 0.0  ## of a hopper: onto squares already wet (wasted)
 var off_field := 0.0  ## of a hopper: drifted off the field, or blew away (wasted, and the neighbors')
 var crashes := 0
+var under := {}  ## the spans of wires flown under (PowerLines' pole index → true)
 var elapsed := 0.0  ## s on the job
 var changed := false  ## (set by spray(): the field's tint wants redrawing)
 
@@ -240,7 +243,7 @@ func drifting_onto(t: float) -> String:
 		"pasture": "Drifting onto a pasture!"}.get(onto_last, "")
 
 
-## The pay: {fee, wasted, fines, crashes, total} in $.
+## The pay: {fee, wasted, fines, crashes, bonus, total} in $.
 func pay() -> Dictionary:
 	var fee := acres() * RATE * (1.0 if done() else coverage())
 	var wasted := (twice + off_field) * LOAD_COST
@@ -248,7 +251,9 @@ func pay() -> Dictionary:
 	for c: Array in complaints():
 		fines += c[2]
 	var wrecks := crashes * CRASH_COST
-	return {"fee": fee, "wasted": wasted, "fines": fines, "crashes": wrecks, "total": fee - wasted - fines - wrecks}
+	var bonus := under.size() * UNDER_BONUS
+	return {"fee": fee, "wasted": wasted, "fines": fines, "crashes": wrecks, "bonus": bonus,
+		"total": fee - wasted - fines - wrecks + bonus}
 
 
 ## What's off the field at a point (`land`), on `route` with its `fields`: the creek's water

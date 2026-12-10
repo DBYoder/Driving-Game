@@ -7,7 +7,8 @@ extends Node
 ## (FlightBot) takes off, flies a circuit and lands back on the strip, where the tender fills the
 ## hopper → the job's field sprayed pass by pass, low (landing to reload when the hopper runs dry),
 ## and paid on the strip (the job card) → the next job → flown into the hangar (back on the strip a
-## few seconds later) → off the north edge of the map (the warning, then back on the strip) → the
+## few seconds later) → low under the power line by the strip (the bonus) and into it at the wires'
+## height → off the north edge of the map (the warning, then back on the strip) → the
 ## pause menu's lines for a flight, Start over on the strip, Back to Kalona (the car and the hub
 ## put back) → in again and Drive a car instead (the garage). Checks each does what it should;
 ## prints a report and exits 0/1.
@@ -17,6 +18,9 @@ const PASS_GAP := 18.0  ## m between the passes over the field: a swath apart
 const LEAD_IN := 200.0  ## m: each pass starts this far short of the field
 const SPRAY_OVER := 4.0  ## m: the wheels over the crop on a pass
 const DAY := "2026-07-13"  ## the day's wind (Wind): south-west at 7 mph, a crosswind on the passes
+const UNDER_OVER := 3.0  ## m: the wheels over the ground, under the wires
+const UNDER_LEAD := 160.0  ## m short of the span to start
+const UNDER_PAST := 70.0  ## m past it to fly on
 
 var main: Node
 var _steps: Array[Callable] = []
@@ -39,6 +43,8 @@ var _job_rect := Rect2()
 var _hopper_left := 1.0  ## (what's left in it, from pass to pass)
 var _paid := {}
 var _before := [0.0, 0.0, 0.0]  ## the order's on_field, twice and off_field before the passes
+var _under := []  ## the span flown under: [its index, from, to] (_span_to_fly_under)
+var _said_under := false  ## the gauges said so
 
 
 func _ready() -> void:
@@ -179,6 +185,49 @@ func _ready() -> void:
 			var plane := flight.plane
 			_expect(plane.wrecked == "" and plane.on_ground and plane.global_position.distance_to(flight.start_spot().origin) < 3.0,
 				"back on the strip a few seconds later")
+			# Low under the power line's nearest span, on the bot.
+			_under = _span_to_fly_under()
+			_expect(not _under.is_empty(), "a span of the power line near the strip, open ground to fly under it")
+			if _under.is_empty():
+				_finish()
+				return
+			var from: Vector3 = _under[1]
+			from.y = flight.route.terrain.height_at(from.x, from.z) + UNDER_OVER + CropDuster.GEAR_HEIGHT
+			main.world.warm_up(from)
+			_crash = ""
+			_said_under = false
+			plane.place_in_air(from, _under[2] - _under[1], FlightBot.CRUISE)
+			plane.spray = false
+			_bot.fly_line(_under[1], _under[2], UNDER_OVER)
+			plane.driver = _bot
+			_hold(15.0, func() -> bool: return _crash != "" or _bot.phase == "lined"),
+		func():
+			var plane := flight.plane
+			var i: int = _under[0]
+			_expect(_crash == "" and _bot.phase == "lined", "flown under the wires, %.0f m up: no crash (\"%s\")" % [UNDER_OVER, _crash])
+			_expect(flight.order.under.has(i) and _said_under, "the gauges say \"Under the wires!\", the job's bonus counts it (%d)"
+				% flight.order.under.size())
+			# Back, and into them: level at the wires' height, hands off.
+			var wires: PowerLines = flight.airspace.wires
+			var w := wires.wires_at(i, 0.5)
+			var across: Vector3 = (_under[2] - _under[1]).normalized()
+			var at := _span_middle(wires, i) - across * 40.0
+			at.y = (w.x + w.y) / 2.0
+			main.world.warm_up(at)
+			plane.driver = null
+			plane.pitch_in = 0.0
+			plane.roll_in = 0.0
+			plane.throttle_in = 0.0
+			_crash = ""
+			plane.place_in_air(at, across, FlightBot.CRUISE)
+			_hold(5.0, func() -> bool: return _crash != ""),
+		func():
+			_expect(_crash == "Flew into the wires", "flown into them at their height: \"%s\"" % _crash)
+			_hold(Flight.RESET_AFTER + 1.0),
+		func():
+			var plane := flight.plane
+			_expect(plane.wrecked == "" and plane.on_ground and plane.global_position.distance_to(flight.start_spot().origin) < 3.0,
+				"back on the strip")
 			# Off the north edge of the map.
 			var north := Vector3(flight.airpark.a.x, 0.0, -2330.0)
 			north.y = flight.route.terrain.height_at(north.x, north.z) + 120.0
@@ -244,6 +293,63 @@ func _physics_process(delta: float) -> void:
 	_drive_passes()
 	if flight.hud.warning != "":
 		_warned = flight.hud.warning
+	if flight.hud._message.visible and flight.hud._message.text == "Under the wires!":
+		_said_under = true
+
+
+## The strung span of the power line nearest the strip with open ground across it (no trees,
+## buildings or the hangar near the line): [its index, from, to], from UNDER_LEAD m short of
+## its middle across it at a right angle to UNDER_PAST m past it (y 0); [] if there's none.
+func _span_to_fly_under() -> Array:
+	var flight: Flight = main.flight
+	var wires: PowerLines = flight.airspace.wires
+	if wires == null:
+		return []
+	var strip: Vector3 = (flight.airpark.a + flight.airpark.b) / 2.0
+	strip.y = 0.0
+	var spans := []
+	for i in wires.poles.size() - 1:
+		if wires.strung(i):
+			spans.append(i)
+	spans.sort_custom(func(i: int, j: int) -> bool:
+		return _span_middle(wires, i).distance_to(strip) < _span_middle(wires, j).distance_to(strip))
+	for i: int in spans.slice(0, 60):
+		var m := _span_middle(wires, i)
+		var along := wires.poles[i + 1].origin - wires.poles[i].origin
+		var across := Vector3(-along.z, 0.0, along.x).normalized()
+		for side: float in [1.0, -1.0]:
+			var from := m - across * side * UNDER_LEAD
+			var to := m + across * side * UNDER_PAST
+			if _open_ground(from, to):
+				return [i, from, to]
+	return []
+
+
+## Span `i`'s middle, on the ground (y 0).
+func _span_middle(wires: PowerLines, i: int) -> Vector3:
+	var m := (wires.poles[i].origin + wires.poles[i + 1].origin) / 2.0
+	return Vector3(m.x, 0.0, m.z)
+
+
+## Nothing to fly into low from `from` to `to`: no tree's crown within a wing (and a bit) of
+## the line, no farmyard, clear of the hangar, on the map all the way.
+func _open_ground(from: Vector3, to: Vector3) -> bool:
+	var flight: Flight = main.flight
+	var route := flight.route
+	var trees := route.trees
+	var hangar: Rect2 = flight.airpark.hangar.grow(60.0)
+	var steps := ceili(from.distance_to(to) / 4.0)
+	for n in steps + 1:
+		var p := from.lerp(to, float(n) / steps)
+		if is_nan(route.terrain.height_at(p.x, p.z)) or hangar.has_point(Vector2(p.x, p.z)):
+			return false
+		if route.terrain.yard_distance_smooth(p.x, p.z) < 30.0:
+			return false
+		for k: int in route.trees_near(p.x, p.z):
+			var d := Vector2(p.x - trees[k * 5], p.z - trees[k * 5 + 1]).length()
+			if d < Scenery.crown_radius(trees, k) + CropDuster.WINGSPAN / 2.0 + 4.0:
+				return false
+	return true
 
 
 ## The passes over `order`'s field: north and south (its long way), PASS_GAP apart, each from

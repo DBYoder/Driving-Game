@@ -8,6 +8,10 @@ extends Node3D
 ##
 ## Built once, in chunks of CHUNK poles (a MultiMesh of poles and a mesh of wire lines
 ## each, drawn out to DRAW_RANGE).
+##
+## The wires are for the crop duster to hit or fly under (BACKLOG A13): spans_near() finds the
+## spans by a point, crossing() where a path crosses one, and wires_at() how high its wires
+## hang there.
 
 const SPACING := 46.0  ## m between poles
 const OFFSET := 15.5  ## m from the centerline: past the ditch, inside the fence (19 m)
@@ -26,10 +30,12 @@ const PERCHED := 0.12  ## share of the spans with birds sitting on a wire...
 const PERCHED_COUNT := Vector2i(3, 11)  ## ...this many...
 const PERCHED_GAP := 0.3  ## ...at least this far apart
 const CROWN_CLEAR := 0.6  ## a pole stands this far outside any tree's crown
+const SPAN_CELL := 100.0  ## m: spans_near()'s cells
 
 var route: RouteData
 var poles: Array[Transform3D] = []  ## base of each pole; basis x = along the crossarm
 var _body: StaticBody3D
+var _span_cells := {}  ## cell → the spans with their middle in it (pole i, strung to i + 1): built the first time it's asked
 
 
 func setup(r: RouteData, streets: Streets) -> void:
@@ -65,6 +71,60 @@ func _place(streets: Streets) -> void:
 		base.y = ground - 0.2
 		poles.append(Transform3D(Basis(right, Vector3.UP, right.cross(Vector3.UP)), base))
 		s += SPACING
+
+
+## Is pole `i` strung to the next (not a gap, stepping round something big)?
+func strung(i: int) -> bool:
+	return i >= 0 and i + 1 < poles.size() and poles[i].origin.distance_to(poles[i + 1].origin) <= SPACING * 3.0
+
+
+## The strung spans (pole i to i + 1, by i) within about SPAN_CELL m of (x, z).
+func spans_near(x: float, z: float) -> Array:
+	if _span_cells.is_empty():
+		for i in poles.size() - 1:
+			if strung(i):
+				var m := (poles[i].origin + poles[i + 1].origin) / 2.0
+				var key := Vector2i(floori(m.x / SPAN_CELL), floori(m.z / SPAN_CELL))
+				if not _span_cells.has(key):
+					_span_cells[key] = []
+				(_span_cells[key] as Array).append(i)
+	var out := []
+	var c := Vector2i(floori(x / SPAN_CELL), floori(z / SPAN_CELL))
+	for dx in range(-1, 2):
+		for dz in range(-1, 2):
+			out.append_array(_span_cells.get(c + Vector2i(dx, dz), []))
+	return out
+
+
+## Where the path from `from` to `to` crosses span `i` (seen from above, between its poles):
+## x, the share of the way along the span (0..1); y, of the way along the path. (-1, -1) if
+## it doesn't.
+func crossing(i: int, from: Vector3, to: Vector3) -> Vector2:
+	var a := Vector2(poles[i].origin.x, poles[i].origin.z)
+	var r := Vector2(poles[i + 1].origin.x, poles[i + 1].origin.z) - a
+	var p := Vector2(from.x, from.z)
+	var s := Vector2(to.x, to.z) - p
+	var den := r.cross(s)
+	if absf(den) < 1e-6:
+		return Vector2(-1.0, -1.0)
+	var t := (p - a).cross(s) / den
+	var u := (p - a).cross(r) / den
+	if t < 0.0 or t > 1.0 or u < 0.0 or u > 1.0:
+		return Vector2(-1.0, -1.0)
+	return Vector2(t, u)
+
+
+## Span `i`'s wires `t` of the way along it (0..1), sagging: the lowest's height and the
+## highest's (world y).
+func wires_at(i: int, t: float) -> Vector2:
+	var sag := SAG * 4.0 * t * (1.0 - t)
+	var low := INF
+	var high := -INF
+	for attach: Vector3 in _attach_points():
+		var y := lerpf((poles[i] * attach).y, (poles[i + 1] * attach).y, t) - sag
+		low = minf(low, y)
+		high = maxf(high, y)
+	return Vector2(low, high)
 
 
 ## Is (x, z) of `p` under a tree's crown (CROWN_CLEAR m to spare), as the scenery draws it?

@@ -26,6 +26,7 @@ var sound: PlaneSound
 var route: RouteData
 var airpark := {}  ## Landmarks.airpark
 var fields: Fields  ## what's growing where (the jobs are on corn and soybeans)
+var airspace: Airspace  ## the wires and the trees' crowns, to hit or fly under
 var order: WorkOrder  ## the job (null: a free flight)
 var job := 0  ## which job it is (WorkOrder.pick)
 var paid := false  ## the job's finished
@@ -40,11 +41,14 @@ var _off_map := 0.0
 var _redrawn := 0.0  ## s since the field's tint was redrawn
 
 
-func setup(r: RouteData, park: Dictionary, f: Fields = null) -> void:
+func setup(r: RouteData, park: Dictionary, f: Fields = null, wires: PowerLines = null) -> void:
 	route = r
 	airpark = park
 	fields = f if f != null else Fields.new(r)
+	airspace = Airspace.new(r, wires)
+	airspace.flew_under.connect(_on_under)
 	plane = CropDuster.new()
+	plane.airspace = airspace
 	plane.visible = false
 	plane.process_mode = Node.PROCESS_MODE_DISABLED
 	plane.ground_height = func(p: Vector3) -> float: return route.terrain.height_at(p.x, p.z)
@@ -179,6 +183,13 @@ func _on_crashed(reason: String) -> void:
 	_since_crash = 0.0
 	hud.message(reason, RESET_AFTER)
 	crashed.emit(reason)
+
+
+## Under span `span` of the wires: on a job, the first time under it, paid for (WorkOrder).
+func _on_under(span: int) -> void:
+	hud.message("Under the wires!", 1.5)
+	if order != null and not paid:
+		order.under[span] = true
 
 
 func _physics_process(delta: float) -> void:

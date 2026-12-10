@@ -112,6 +112,8 @@ func open_job_card(order: WorkOrder, best: bool, where := "") -> void:
 		rows.append([c[1], -c[2]])
 	if order.crashes > 0:
 		rows.append(["%d %s" % [order.crashes, "crash" if order.crashes == 1 else "crashes"], -pay.crashes])
+	if not order.under.is_empty():
+		rows.append(["Under the wires: %d at $%d" % [order.under.size(), roundi(WorkOrder.UNDER_BONUS)], pay.bonus])
 	rows.append(["The pay", pay.total])
 	for r: Array in rows:
 		var name := CarSelect._label(r[0], 20, Look.INK)

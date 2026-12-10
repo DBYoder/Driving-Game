@@ -445,14 +445,27 @@ Where the work goes: the Kalona work is on the `kalona` branch (pull request #20
 - **Next:** the plane drifting in the wind too (a crab on the passes), and a crosswind on
   landing.
 
-### A13. Wires and tree crowns, and flying under the wires
+### A13. Wires and tree crowns, and flying under the wires (done)
 - **Why:** the power lines and the trees' crowns are what make flying low hard, and the plan
-  has a bonus for flying under the wires. Now only the trunks and poles are solid.
-- **Do:** the wires between the poles are hit-tested along their sag; a tree's crown is
-  solid as a rough ball. Flying under a span counts on the job card ("Under the wires: 3,
-  $150"). A wire strike is its own crash.
-- **Done when:** unit tests fly into a wire, under one and through a crown, and the bot's
-  passes and circuit still fly clean.
+  has a bonus for flying under the wires. Only the trunks and poles were solid.
+- **What's in:**
+  - **The wires** (`PowerLines.spans_near`, `crossing`, `wires_at`): each span between two
+    poles is checked where the plane's path crosses it, at the wires' height there, sagging
+    to the middle. A wing reaches up or down by how far the plane's banked. Into them is its
+    own crash, "Flew into the wires".
+  - **The crowns** (`scripts/plane/airspace.gd`): each tree's crown is solid as a rough egg,
+    a bit inside the one that's drawn, from about a third of the way up the tree to its
+    top. The plane's middle and both wingtips are checked, so a wingtip clipping one
+    crashes ("Flew into a tree") and flying under a tall tree's crown clear of the trunk
+    doesn't.
+  - **Under the wires:** "Under the wires!" on the gauges, and $50 a span on the job's pay,
+    counted once a span, and only flown (not rolled under on the wheels). The job card has a
+    line for it ("Under the wires: 2 at $50").
+  - **The QA walk** flies low under the span nearest the strip with open ground across it
+    (3 m up, the bonus counted) and then into the same span at the wires' height. Its
+    circuit and passes fly clean with the wires and crowns solid.
+- **Next:** the bonus could want more: a span over the field you're working, or a run of
+  them along a road.
 
 ### A14. The daily crop dusting job
 - **Why:** like the daily sale, one job a day the same for everyone gives the duster a
@@ -491,6 +504,8 @@ Where the work goes: the Kalona work is on the `kalona` branch (pull request #20
 
 ## Done
 (Newest first.)
+- **A13. Wires and tree crowns.** The power lines' wires and the trees' crowns are solid
+  now, and flying under a span shows on the gauges and pays $50 on the job.
 - **A12. The wind, and drift that matters.** The day's wind (the same for everyone), the
   windsock turning with it, and spray that drifts onto the creek, a farmyard or a pasture
   brings a complaint and a fine.

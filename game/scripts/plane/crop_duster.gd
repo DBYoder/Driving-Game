@@ -79,6 +79,7 @@ var alpha := 0.0  ## the wing's angle to the air, rad (as last flown)
 ## terrain, past where the world's built its collision; flat in the tests). NaN: none.
 var ground_height: Callable
 var collide := true  ## hit the world's solid things (the ground near the focus, buildings, trunks)
+var airspace: Airspace  ## and the wires and the trees' crowns (Flight's; null: none)
 var _prop: Node3D
 var _plume: MeshInstance3D  ## the spray, while it's spraying
 
@@ -245,6 +246,11 @@ func _fly(delta: float) -> void:
 	var next := global_position + velocity * delta
 	if _hits_something(global_position, next):
 		return
+	if collide and airspace != null:
+		var into := airspace.check(global_position, next, global_basis.x, not on_ground)
+		if into != "":
+			crash(into)
+			return
 	global_position = next
 	_touch_ground()
 
