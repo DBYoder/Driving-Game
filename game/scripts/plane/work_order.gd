@@ -6,12 +6,15 @@ extends RefCounted
 ## 4 m squares are wet, what was sprayed twice, and what drifted off it, and works out the pay.
 ##
 ## - **The swath:** 18 m wide under the boom (a real Pawnee's is about 15).
-## - **Drift:** the droplets settle at FALL m/s while the wind carries them, so they land
-##   wind × height / FALL downwind: 4 m at 3 m up in this breeze, 20 m at 15. Above TOP it all
-##   blows away.
+## - **Drift:** the droplets settle at FALL m/s while the day's wind (Wind) carries them, so
+##   they land wind × height / FALL downwind: 4 m from 3 m up in a 7 mph breeze, 19 m from 15.
+##   Above TOP it all blows away.
+## - **Drift onto what it shouldn't** (BACKLOG A12): what lands off the field on a creek, a
+##   farmyard or a pasture (`land`) is kept, and past COMPLAINT of a hopper on one, there's a
+##   complaint and a fine (FINES).
 ## - **Done** at DONE_AT of the field wet: land on the strip to be paid.
 ## - **The pay:** the acres at RATE, less the product wasted (sprayed twice or off the field,
-##   at LOAD_COST a hopper) and CRASH_COST a crash.
+##   at LOAD_COST a hopper), the fines and CRASH_COST a crash.
 
 const CELL := 4.0  ## m: the coverage's squares
 const SWATH := 18.0  ## m across, under the boom
@@ -27,6 +30,11 @@ const HEADLAND := 8.0  ## m in from the cell's edge: the field's edge (a fence r
 const NEAREST := 500.0  ## m from the strip's middle: the jobs are this far out...
 const FURTHEST := 2600.0  ## ...to this
 const ROOM := 300.0  ## m of map past each end of the field, to turn round in
+const CREEK_NEAR := 4.0  ## m from a creek's water: in it, as far as the neighbors go
+const YARD_NEAR := 25.0  ## m from a building: in a farmyard (a house, its garden, the barns)
+const COMPLAINT := 0.02  ## of a hopper onto one of them: a complaint
+const FINES := {"creek": 1000.0, "yard": 500.0, "pasture": 250.0}  ## $ a complaint
+const WARN_FOR := 1.5  ## s: the HUD's "Drifting onto..." after it's last happened
 ## Made-up farmers whose fields these are.
 const FARMERS := ["Ammerdahl", "Brucklin", "Feldmeier", "Grabill", "Hoverstock", "Kesselring", "Plattner",
 	"Rensberg", "Stutzheim", "Wendling", "Oberlin", "Zehrfeld"]
@@ -36,7 +44,12 @@ var crop := ""  ## Fields.CORN or Fields.SOYBEANS
 var product := "fungicide"
 var rect := Rect2()  ## the field, world x/z
 var top := 0.3  ## m: the crop's top over the ground (corn's canopy: it's tall)
-var wind := Vector2(1.0, -2.8)  ## m/s on the ground's x/z: the windsock's south breeze
+var wind := Vector2(1.0, -2.8)  ## m/s on the ground's x/z, the way it blows (Wind: the day's)
+var neighbor := "Neighbor"  ## the neighbors round the field (a made-up name)
+var land := Callable()  ## (Vector2) -> String: what's off the field at a point ("creek", "yard", "pasture" or ""): lookup()
+var onto := {}  ## of a hopper, drifted onto what it shouldn't: "creek" / "yard" / "pasture" → amount
+var onto_last := ""  ## what it last drifted onto...
+var onto_at := -INF  ## ...and when (s)
 var cols := 0
 var rows := 0
 var sprayed := PackedFloat32Array()  ## when each square's last pass started (s; -1: never)
@@ -76,6 +89,7 @@ static func pick(route: RouteData, fields: Fields, airpark: Dictionary, job: int
 	var farmer: String = FARMERS[rng.randi() % FARMERS.size()]
 	var o := WorkOrder.new(spot[0], spot[1], "%s's %s 20" % [farmer, spot[2]])
 	o.product = "fungicide" if spot[1] == Fields.CORN or rng.randf() < 0.6 else "insecticide (aphids)"
+	o.neighbor = FARMERS[(FARMERS.find(farmer) + 1 + rng.randi() % (FARMERS.size() - 1)) % FARMERS.size()]
 	return o
 
 
@@ -148,6 +162,11 @@ func spray(pos: Vector3, right: Vector3, height: float, amount: float, t: float)
 		var k := cell(p)
 		if k < 0:
 			off_field += share
+			var what: String = land.call(p) if land.is_valid() else ""
+			if what != "":
+				onto[what] = onto.get(what, 0.0) + share
+				onto_last = what
+				onto_at = t
 			continue
 		if sprayed[k] < 0.0 or t - sprayed[k] > AGAIN_AFTER:  # (a pass over it starts)
 			if sprayed[k] < 0.0:
@@ -200,12 +219,49 @@ func acres() -> float:
 	return rect.get_area() / ACRE
 
 
-## The pay: {fee, wasted, crashes, total} in $.
+## The neighbors' complaints: [what it drifted onto, what they said, the fine $], a creek
+## first.
+func complaints() -> Array:
+	var out := []
+	for what: String in ["creek", "yard", "pasture"]:
+		if onto.get(what, 0.0) >= COMPLAINT:
+			var said: String = {"creek": "Some got into the creek",
+				"yard": "The %ss' yard got some" % neighbor,
+				"pasture": "The %ss' pasture got some, cattle and all" % neighbor}[what]
+			out.append([what, said, FINES[what]])
+	return out
+
+
+## "Drifting into the creek!" while it's drifting onto what it shouldn't (at `t` s), or "".
+func drifting_onto(t: float) -> String:
+	if t - onto_at > WARN_FOR:
+		return ""
+	return {"creek": "Drifting into the creek!", "yard": "Drifting onto a farmyard!",
+		"pasture": "Drifting onto a pasture!"}.get(onto_last, "")
+
+
+## The pay: {fee, wasted, fines, crashes, total} in $.
 func pay() -> Dictionary:
 	var fee := acres() * RATE * (1.0 if done() else coverage())
 	var wasted := (twice + off_field) * LOAD_COST
+	var fines := 0.0
+	for c: Array in complaints():
+		fines += c[2]
 	var wrecks := crashes * CRASH_COST
-	return {"fee": fee, "wasted": wasted, "crashes": wrecks, "total": fee - wasted - wrecks}
+	return {"fee": fee, "wasted": wasted, "fines": fines, "crashes": wrecks, "total": fee - wasted - fines - wrecks}
+
+
+## What's off the field at a point (`land`), on `route` with its `fields`: the creek's water
+## (and CREEK_NEAR of it), a farmyard (YARD_NEAR of a building), a pasture, or "".
+static func lookup(route: RouteData, fields: Fields) -> Callable:
+	return func(p: Vector2) -> String:
+		if route.terrain.bank_smooth(p.x, p.y) < CREEK_NEAR:
+			return "creek"
+		if route.terrain.yard_distance_smooth(p.x, p.y) < YARD_NEAR:
+			return "yard"
+		if fields.crop_at(p.x, p.y) == Fields.PASTURE:
+			return "pasture"
+		return ""
 
 
 ## Which way it is from `from` and how far: "1.4 km south-east".

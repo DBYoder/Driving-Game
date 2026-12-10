@@ -226,9 +226,14 @@ func open_farm_title(at := 0) -> void:
 func _refresh_farm_title() -> void:
 	farm_title.set_text("farm", "Continue" if farm else "Start your farm")
 	var waiting := held()
-	farm_title.set_subtitle(("%s  ·  %s  ·  %d head" % [Challenge.describe_date(farm.date), farm.money_text(), farm.head()]) if farm
-		else "%s held for your farm: it starts with it" % DusterRecords.money(waiting) if waiting != 0.0
-		else FARM_SUBTITLE)
+	if farm:
+		farm_title.set_subtitle("%s  ·  %s  ·  %d head" % [Challenge.describe_date(farm.date), farm.money_text(), farm.head()])
+	elif waiting > 0.0:
+		farm_title.set_subtitle("%s held for your farm: it starts with it" % DusterRecords.money(waiting))
+	elif waiting < 0.0:
+		farm_title.set_subtitle("Your farm starts %s down: crop dusting that cost you" % DusterRecords.money(-waiting))
+	else:
+		farm_title.set_subtitle(FARM_SUBTITLE)
 
 
 ## The farm game's start screen: on to your farm's week (a new farm, the first time), into the
@@ -367,7 +372,9 @@ func deposit(what: String, dollars: float, job: String) -> String:
 	var held_ := _get_held()
 	held_[what] = held_.get(what, 0.0) + dollars
 	_set_held(held_)
-	return "Held for your farm till you start one: %s" % DusterRecords.money(held())
+	var total := held()
+	return ("Held for your farm till you start one: %s" if total >= 0.0 else "Owed by your farm when you start one: %s") \
+		% DusterRecords.money(absf(total))
 
 
 ## $ held for a farm you haven't got (deposit()).

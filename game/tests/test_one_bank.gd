@@ -53,6 +53,12 @@ func test_deposit() -> void:
 	check(menus.farm_game.farm == null and not FarmSave.exists(path), "no farm started for it")
 	menus.farm_game.deposit("dusting", 90.0, "Test's east 20")
 	check(menus.farm_game.held() == 300.0, "held, adding up")
+	said = menus.farm_game.deposit("dusting", -500.0, "Test's south 20")
+	check(said == "Owed by your farm when you start one: $200", "more lost than held: owed (%s)" % said)
+	menus.farm_game.open_farm_title()
+	check(menus.farm_game.farm_title._subtitle.text == "Your farm starts $200 down: crop dusting that cost you", menus.farm_game.farm_title._subtitle.text)
+	menus.farm_game.farm_title.close()
+	menus.farm_game.deposit("dusting", 500.0, "Test's north 20")
 	menus.free()
 
 	var again := _menus(records)

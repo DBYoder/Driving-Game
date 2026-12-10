@@ -419,21 +419,31 @@ Where the work goes: the Kalona work is on the `kalona` branch (pull request #20
 - **Next:** something in the other direction: the farm's money paying for something in
   another game (the plane's fuel and product, a bigger hopper).
 
-### A12. The wind, and drift that matters
-- **Why:** the duster's score is about flying clean, but the wind's always the same south
-  breeze, and spray that drifts off the field only costs product. The plan (§5) docks drift
+### A12. The wind, and drift that matters (done)
+- **Why:** the duster's score is about flying clean, but the wind was always the same south
+  breeze, and spray that drifted off the field only cost product. The plan (§5) docks drift
   onto houses, pastures and the creek.
-- **Do:**
-  - **The wind changes day to day:** its direction and strength (calm to about 12 mph) from
-    the day's date, the same for everyone. The windsock shows it, and the HUD says it ("Wind:
-    SW 8 mph").
-  - **Drift onto what it shouldn't** (`WorkOrder`): spray that lands on a house's yard,
-    pasture with cattle on it or the creek counts against you. The neighbor's complaint is
-    on the job card ("The neighbor's garden got some"), with a fine.
-  - The HUD warns as it happens ("Drifting onto the creek").
-- **Done when:** the wind and drift are on the job card and the HUD, the unit tests spray
-  upwind and downwind of a house and the creek, and `--qa-fly` still flies a clean job in
-  the day's wind.
+- **What's in:**
+  - **The day's wind** (`scripts/plane/wind.gd`): its direction and strength from the day's
+    date, the same for everyone. Mostly out of the south and south-west (in a year's days,
+    about 45%), some north-west behind a front, a calm day in ten; 6 mph on average and
+    never over 12. The HUD gives it beside the field ("Wind: SW 7 mph"), and the job card.
+  - **The windsock turns with it** (`windsock.gd`): its own mesh now, on the baked pole,
+    pointing the way the wind blows and drooping by how hard: straight out at 15 knots,
+    hanging nearly straight down in a calm.
+  - **Drift onto what it shouldn't** (`WorkOrder.land`, `lookup`): spray that lands off the
+    field is checked against what's there: the creek (within 4 m of its water, from the
+    terrain's banks), a farmyard (within 25 m of a building) or a pasture. Past 2% of a
+    hopper on one, the neighbors complain, and there's a fine: $1,000 for the creek, $500 a
+    farmyard, $250 a pasture. They're on the job card ("The Oberlins' yard got some") and off
+    the pay.
+  - **The HUD warns** while it happens: "Drifting into the creek!", "Drifting onto a
+    farmyard!", "Drifting onto a pasture!".
+  - **The QA walk** flies a fixed day's wind (south-west at 7 mph, a crosswind on the
+    passes), and its bot lays the passes upwind by the drift, as a pilot would: 98% wet, 2%
+    drifted off, no complaints.
+- **Next:** the plane drifting in the wind too (a crab on the passes), and a crosswind on
+  landing.
 
 ### A13. Wires and tree crowns, and flying under the wires
 - **Why:** the power lines and the trees' crowns are what make flying low hard, and the plan
@@ -481,6 +491,9 @@ Where the work goes: the Kalona work is on the `kalona` branch (pull request #20
 
 ## Done
 (Newest first.)
+- **A12. The wind, and drift that matters.** The day's wind (the same for everyone), the
+  windsock turning with it, and spray that drifts onto the creek, a farmyard or a pasture
+  brings a complaint and a fine.
 - **A11. One bank across the games.** The crop duster's pay goes into your farm's bank (or
   is held till you start a farm), and the farm spends it like any other money.
 - **A10. The crop duster.** The plane and how it flies, the Kalona airpark's strip, and a

@@ -18,6 +18,7 @@ var warning := ""  ## Flight's (the edge of the map)
 var touch := false
 var order: WorkOrder  ## the job (Flight's; null: a free flight)
 var loading := false  ## the tender truck's filling the hopper (Flight says)
+var wind := Vector2.ZERO  ## the day's (Flight's: Wind)
 var _job: Label
 var _pointer: Control
 var _speed: Label
@@ -120,9 +121,12 @@ func _show_job() -> void:
 	var lines := ["%s: %s, %s" % [order.title, order.crop, order.product]]
 	var here := plane.global_position
 	var way := order.bearing_from(here)
-	lines.append("Over the field" if way == "here" else "The field: " + way)
+	lines.append("%s    Wind: %s" % ["Over the field" if way == "here" else "The field: " + way, Wind.describe(wind)])
 	lines.append("Wet: %d%%    Drifted off: %d%%" % [floori(order.coverage() * 100.0), roundi(order.drift_share() * 100.0)])
-	if loading:
+	var onto := order.drifting_onto(order.elapsed)
+	if onto != "":
+		lines.append(onto)
+	elif loading:
 		lines.append("Loading the hopper: %d%%" % roundi(plane.hopper * 100.0))
 	elif order.done():
 		lines.append("Done: land on the strip to be paid")

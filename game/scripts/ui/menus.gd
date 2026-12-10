@@ -91,21 +91,25 @@ static func new_menu(parent: Node, text: String, subtitle: String, side: String,
 	return m
 
 
-## The crop duster's job done (WorkOrder): the field, how it went, and the pay (`best`: the best
-## job yet; `where`: where the pay went, FarmMenus.deposit()).
+## The crop duster's job done (WorkOrder): the field, how it went (the day's wind), and the pay,
+## the neighbors' complaints off it (`best`: the best job yet; `where`: where the pay went,
+## FarmMenus.deposit()).
 func open_job_card(order: WorkOrder, best: bool, where := "") -> void:
 	var pay := order.pay()
 	job_card.set_subtitle("%s: %d acres of %s, %s" % [order.title, roundi(order.acres()), order.crop, order.product])
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 4)
-	var how := CarSelect._label("%d%% of it wet in %d:%02d    %d%% drifted off it, %d%% sprayed twice" % [floori(order.coverage() * 100.0),
-		int(order.elapsed) / 60, int(order.elapsed) % 60, roundi(order.drift_share() * 100.0), roundi(order.twice_share() * 100.0)], 18, Look.SOFT)
+	var how := CarSelect._label("%d%% of it wet in %d:%02d, wind %s    %d%% drifted off it, %d%% sprayed twice" % [floori(order.coverage() * 100.0),
+		int(order.elapsed) / 60, int(order.elapsed) % 60, Wind.describe(order.wind), roundi(order.drift_share() * 100.0),
+		roundi(order.twice_share() * 100.0)], 18, Look.SOFT)
 	box.add_child(how)
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 40)
 	var rows := [["Flying it: %d acres at $%d" % [roundi(order.acres()), roundi(WorkOrder.RATE)], pay.fee],
 		["The product wasted", -pay.wasted]]
+	for c: Array in order.complaints():
+		rows.append([c[1], -c[2]])
 	if order.crashes > 0:
 		rows.append(["%d %s" % [order.crashes, "crash" if order.crashes == 1 else "crashes"], -pay.crashes])
 	rows.append(["The pay", pay.total])

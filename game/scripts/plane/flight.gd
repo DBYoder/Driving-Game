@@ -30,6 +30,7 @@ var order: WorkOrder  ## the job (null: a free flight)
 var job := 0  ## which job it is (WorkOrder.pick)
 var paid := false  ## the job's finished
 var marker: FieldMarker
+var day := ""  ## the day the wind's for (Wind: "" today; the QA walk's is fixed)
 var tender: MeshInstance3D  ## the tender truck by the hangar
 var active := false
 var pilot: Object = PlanePilot.new()  ## who flies it (anything with update(plane, delta))
@@ -80,6 +81,9 @@ func begin(working := false) -> void:
 		new_job(job)
 	else:
 		_drop_job()
+	hud.wind = wind()
+	if airpark.get("windsock") != null:
+		(airpark.windsock as Windsock).set_wind(hud.wind)
 	active = true
 	plane.process_mode = Node.PROCESS_MODE_INHERIT
 	plane.visible = true
@@ -108,6 +112,8 @@ func new_job(n: int) -> void:
 	order = WorkOrder.pick(route, fields, airpark, n)
 	if order == null:
 		return
+	order.wind = wind()
+	order.land = WorkOrder.lookup(route, fields)
 	marker = FieldMarker.new()
 	add_child(marker)
 	marker.setup(order, route.terrain)
@@ -123,6 +129,11 @@ func _drop_job() -> void:
 	hud.order = null
 	hud.loading = false
 	paid = false
+
+
+## The day's wind (Wind.for_day), m/s on the ground's x/z.
+func wind() -> Vector2:
+	return Wind.for_day(day if day != "" else Challenge.today())
 
 
 ## Is (x, z) on the strip (or just off its edge)?

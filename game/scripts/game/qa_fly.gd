@@ -16,6 +16,7 @@ const FLY_LIMIT := 420.0  ## s: the bot's circuit should be flown in this
 const PASS_GAP := 18.0  ## m between the passes over the field: a swath apart
 const LEAD_IN := 200.0  ## m: each pass starts this far short of the field
 const SPRAY_OVER := 4.0  ## m: the wheels over the crop on a pass
+const DAY := "2026-07-13"  ## the day's wind (Wind): south-west at 7 mph, a crosswind on the passes
 
 var main: Node
 var _steps: Array[Callable] = []
@@ -49,6 +50,7 @@ func _ready() -> void:
 			_expect(flight.available(), "this route has the airpark")
 			var hub: Menu = main.menus.hub
 			_expect(hub.visible, "the game's at the hub")
+			flight.day = DAY
 			hub.open(QaMenus._line(hub, "duster"))
 			hub.accept()
 			_hold(1.0),
@@ -92,7 +94,12 @@ func _ready() -> void:
 			_expect(order != null and flight.marker != null and order.wet == 0,
 				"a job: %s (%d acres of %s, %s), %s" % [order.title, roundi(order.acres()), order.crop, order.product,
 				order.bearing_from(plane.global_position)] if order != null else "a job")
-			_expect(order != null and order.off_field > 0.0, "the bot's spray round the circuit all drifted off (from 380 ft up)")
+			_expect(order != null and order.off_field > 0.0 and order.onto.is_empty(),
+				"the bot's spray round the circuit all drifted off (from 380 ft up), and blew away")
+			var sock: Windsock = flight.airpark.windsock
+			_expect(order != null and order.wind.is_equal_approx(Wind.for_day(DAY)) and sock.wind == order.wind
+				and flight.hud._job.text.contains("Wind: " + Wind.describe(order.wind)),
+				"the day's wind, %s: the job's, the windsock's and on the gauges" % Wind.describe(Wind.for_day(DAY)))
 			_expect(flight.hud.loading and flight.hud._job.text.contains("Loading the hopper"),
 				"stopped on the strip, the tender fills the hopper (\"%s\")" % flight.hud._job.text.get_slice("\n", 3))
 			_hold(Flight.RELOAD_SECONDS + 1.0, func() -> bool: return plane.hopper >= 1.0),
@@ -123,6 +130,7 @@ func _ready() -> void:
 			var total := on + twice + off
 			_expect(off / total < 0.12 and twice / total < 0.3, "on the passes, %d%% drifted off it and %d%% went on twice (where they overlap), of %.1f hoppers"
 				% [roundi(off / total * 100.0), roundi(twice / total * 100.0), total])
+			_expect(order.complaints().is_empty(), "the passes laid upwind of the drift: no complaints (%s)" % [order.onto])
 			_expect(flight.hud._job.text.contains("land on the strip to be paid"), "the gauges say to land and be paid")
 			# Down on the strip.
 			plane.driver = null
@@ -239,10 +247,12 @@ func _physics_process(delta: float) -> void:
 
 
 ## The passes over `order`'s field: north and south (its long way), PASS_GAP apart, each from
-## LEAD_IN short of it to just past it.
+## LEAD_IN short of it to just past it; laid upwind by the drift from SPRAY_OVER, as a pilot
+## would, so the spray lands on the field.
 func _plan_passes(order: WorkOrder) -> void:
 	_passes.clear()
 	var r := order.rect
+	r.position.x -= order.drift(SPRAY_OVER).x
 	var x := r.position.x + PASS_GAP / 2.0
 	var south := true
 	while x < r.end.x + PASS_GAP / 2.0 - 2.0:
@@ -298,7 +308,8 @@ func _drive_passes() -> void:
 	var to: Vector3 = _passes[_pass][1]
 	var along := (to - from).normalized()
 	var done_along := (Vector3(p.x, 0.0, p.z) - from).dot(along)
-	plane.spray = flight.order.rect.has_point(Vector2(p.x, p.z)) and done_along >= _resume
+	var lands := Vector2(p.x, p.z) + flight.order.drift(plane.height() + Flight.BOOM_UP - flight.order.top)
+	plane.spray = flight.order.rect.has_point(lands) and done_along >= _resume  # (on where it'll land)
 	_hopper_left = plane.hopper
 	if plane.hopper <= 0.0:
 		# Dry: down on the strip (stopped, empty) for the tender, then back where it ran dry.

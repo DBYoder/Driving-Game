@@ -7,7 +7,8 @@ extends RefCounted
 ##   each end;
 ## - the hangar by its north end, east of it: white steel under a galvanized gable, its door
 ##   open to the strip, with a gravel apron out to the strip's edge;
-## - the windsock on its pole beside the strip, orange and white, in a south wind.
+## - the windsock on its pole beside the strip, orange and white (Windsock: it turns with the
+##   day's wind, Wind).
 ## The map ends 400 m north of the strip and runs 2 km south, so the plane starts at the north
 ## end and takes off south.
 ## Built with the Landmarks node's helpers and material in one mesh.
@@ -28,7 +29,7 @@ const DOOR_HIGH := 4.2  ## the door's opening (an 11 m wingspan through it)
 const DOOR_WIDE := 12.0
 const SOCK_POLE := 6.0
 const SOCK_LENGTH := 2.8
-const SOCK_DROOP := 0.18  ## rad: a breeze, not a gale
+const SOCK_RING := 0.36  ## m: the ring it hangs from (its mouth)
 const START_IN := 15.0  ## m in from the strip's start end (north), where the plane starts
 
 var lm: Landmarks
@@ -53,9 +54,14 @@ func build(l: Dictionary) -> void:
 	var strip_edge: float = (local.call(a) as Vector2).x + half
 	_slab(st, g, Rect2(strip_edge, hangar.position.y + 2.0, hangar.position.x - strip_edge, hangar.size.y - 4.0), GRAVEL, 0.04)
 	_hangar(st, g, hangar)
-	var sock: Vector2 = local.call(Vector2(float(l.windsock[0]), float(l.windsock[1])))
-	_windsock(st, g, sock, Vector2(0.35, -1.0).normalized())
+	var sock_at: Vector2 = local.call(Vector2(float(l.windsock[0]), float(l.windsock[1])))
+	var sock_top := _windsock_pole(st, g, sock_at)
 	lm._finish(g)
+	var sock := Windsock.new()
+	sock.material_override = lm.material
+	sock.position = g.at + g.basis * sock_top
+	sock.set_wind(Wind.for_day(Challenge.today()))
+	lm.add_child(sock)
 	var dir := (b - a).normalized()
 	var start := a + dir * START_IN
 	var ground_at := func(p: Vector2) -> float:
@@ -67,6 +73,7 @@ func build(l: Dictionary) -> void:
 		"half_width": half,
 		"start": Transform3D(Basis.looking_at(Vector3(dir.x, 0.0, dir.y), Vector3.UP), Vector3(start.x, ground_at.call(start), start.y)),
 		"hangar": Rect2(hangar.position + Vector2(origin.x, origin.z), hangar.size),
+		"windsock": sock,
 	}
 
 
@@ -111,19 +118,12 @@ func _hangar(st: SurfaceTool, g: Dictionary, r: Rect2) -> void:
 		MeshKit.box(st, Vector3(0.12, DOOR_HIGH, 0.25), Vector3(x0 - 0.06, fl + DOOR_HIGH / 2.0, mid + side * (DOOR_WIDE / 2.0 + 0.12)), TRIM)
 
 
-## The windsock at `at` (local), on its galvanized pole, blowing `toward` (flat).
-func _windsock(st: SurfaceTool, g: Dictionary, at: Vector2, toward: Vector2) -> void:
+## The windsock's galvanized pole at `at` (local). Returns where the sock hangs (local), near
+## its top.
+func _windsock_pole(st: SurfaceTool, g: Dictionary, at: Vector2) -> Vector3:
 	var base := Vector3(at.x, lm._ground_y(g, at), at.y)
 	MeshKit.cylinder(st, 0.06, SOCK_POLE, base + Vector3.UP * SOCK_POLE / 2.0, POLE, POLE, 6, Vector3.UP)
-	var top := base + Vector3.UP * (SOCK_POLE - 0.3)
-	var dir := Vector3(toward.x, -sin(SOCK_DROOP), toward.y).normalized()
-	MeshKit.cylinder(st, 0.36, 0.06, top, POLE, POLE, 12, dir)  # (the ring it hangs from)
-	var bands := 5
-	for i in bands:
-		var r0 := lerpf(0.36, 0.18, float(i) / bands)
-		var r1 := lerpf(0.36, 0.18, float(i + 1) / bands)
-		_frustum(st, top + dir * SOCK_LENGTH * i / bands, top + dir * SOCK_LENGTH * (i + 1) / bands, r0, r1,
-			SOCK_ORANGE if i % 2 == 0 else SOCK_WHITE)
+	return base + Vector3.UP * (SOCK_POLE - 0.3)
 
 
 ## A cone's slice from `p0` (radius r0) to `p1` (r1), open at the ends, its outside out.
