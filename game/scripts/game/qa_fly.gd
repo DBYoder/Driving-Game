@@ -80,6 +80,7 @@ func _ready() -> void:
 			_expect(flight.sound.on and flight.sound.playing, "the engine's running")
 			_expect(main.touch_pad.flying and main.touch_pad.pads.gas.action == "throttle_up", "the touch buttons fly it")
 			_expect(main.world.focus.distance_to(plane.global_position) < 1.0, "the world's built round the plane")
+			_expect(main.livestock.flying == plane and flight.livestock == main.livestock, "the herds and the flock follow the plane")
 			# The bot's circuit: off the strip, round and back down on it.
 			_bot = FlightBot.new(flight.airpark.a, flight.airpark.b)
 			plane.driver = _bot
@@ -274,6 +275,7 @@ func _ready() -> void:
 			_expect(hub.visible and hub.selected_id() == "duster", "at the hub, on Crop dusting")
 			_expect(main.car.visible and main.car.process_mode == Node.PROCESS_MODE_INHERIT and main.cops.enabled == main._flight_was.cops
 				and main.deer.enabled == main._flight_was.deer and not main.touch_pad.flying, "the car, the speed traps and the deer put back")
+			_expect(main.livestock.flying == null, "the herds and the flock back with the car")
 			_expect(main.menus.driving.pause.items[_line("restart")].text == "Restart the run", "the pause menu's the driving game's again")
 			hub.accept()
 			var title: Menu = main.menus.duster_title

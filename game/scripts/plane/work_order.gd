@@ -16,6 +16,8 @@ extends RefCounted
 ## - **The pay:** the acres at RATE, less the product wasted (sprayed twice or off the field,
 ##   at LOAD_COST a hopper), the fines and CRASH_COST a crash; and UNDER_BONUS for each span of
 ##   wires flown under (BACKLOG A13: Airspace).
+## - **The cattle** (BACKLOG A15): a low pass over a pasture spooks its cattle into a trot
+##   (Livestock.scare); past BUZZED head spooked on the job, their owners complain (FINES).
 
 const CELL := 4.0  ## m: the coverage's squares
 const SWATH := 18.0  ## m across, under the boom
@@ -34,7 +36,8 @@ const ROOM := 300.0  ## m of map past each end of the field, to turn round in
 const CREEK_NEAR := 4.0  ## m from a creek's water: in it, as far as the neighbors go
 const YARD_NEAR := 25.0  ## m from a building: in a farmyard (a house, its garden, the barns)
 const COMPLAINT := 0.02  ## of a hopper onto one of them: a complaint
-const FINES := {"creek": 1000.0, "yard": 500.0, "pasture": 250.0}  ## $ a complaint
+const FINES := {"creek": 1000.0, "yard": 500.0, "pasture": 250.0, "cattle": 250.0}  ## $ a complaint
+const BUZZED := 12  ## head of cattle spooked on a job (counting a cow each time): a complaint
 const WARN_FOR := 1.5  ## s: the HUD's "Drifting onto..." after it's last happened
 const UNDER_BONUS := 50.0  ## $ a span of wires flown under (each once)
 ## Made-up farmers whose fields these are.
@@ -62,6 +65,7 @@ var twice := 0.0  ## of a hopper: onto squares already wet (wasted)
 var off_field := 0.0  ## of a hopper: drifted off the field, or blew away (wasted, and the neighbors')
 var crashes := 0
 var under := {}  ## the spans of wires flown under (PowerLines' pole index → true)
+var buzzed := 0  ## head of cattle spooked by low passes (a cow spooked twice is two)
 var elapsed := 0.0  ## s on the job
 var changed := false  ## (set by spray(): the field's tint wants redrawing)
 
@@ -222,8 +226,8 @@ func acres() -> float:
 	return rect.get_area() / ACRE
 
 
-## The neighbors' complaints: [what it drifted onto, what they said, the fine $], a creek
-## first.
+## The neighbors' complaints: [what it drifted onto (or "cattle"), what they said, the fine
+## $], a creek first, the cattle last.
 func complaints() -> Array:
 	var out := []
 	for what: String in ["creek", "yard", "pasture"]:
@@ -232,6 +236,8 @@ func complaints() -> Array:
 				"yard": "The %ss' yard got some" % neighbor,
 				"pasture": "The %ss' pasture got some, cattle and all" % neighbor}[what]
 			out.append([what, said, FINES[what]])
+	if buzzed >= BUZZED:
+		out.append(["cattle", "The %ss' cattle got spooked" % neighbor, FINES["cattle"]])
 	return out
 
 

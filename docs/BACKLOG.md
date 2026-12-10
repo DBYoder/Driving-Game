@@ -488,14 +488,33 @@ Where the work goes: the Kalona work is on the `kalona` branch (pull request #20
 - **Next:** a look at the field from the start screen before you fly it (a small map), and
   the week's best daily job.
 
-### A15. Cattle that scatter, and bird strikes
+### A15. Cattle that scatter, and bird strikes (done)
 - **Why:** the plan (§5) reuses the pastures' cattle and the blackbird flock: buzzing the
   cattle should scatter them, and a flock is something to fly round.
-- **Do:** cattle near the plane's path, low, trot away from it (and a neighbor's complaint
-  if you keep at it). The flock's birds in the plane's way are a bird strike: a crack in the
-  windshield and the engine coughing for a few seconds, not a crash.
-- **Done when:** unit tests buzz a herd (they move off) and fly through the flock (a strike,
-  then the engine's back), and the QA walk's circuit and passes still fly clean.
+- **What's in:**
+  - **In the plane, the herds and the flock follow it**, not the parked car: the herds along
+    the road nearest the plane, and the flock put up 450 to 900 m ahead of it (again once
+    it's 1,200 m off).
+  - **Cattle spook** (`Livestock.scare`): a plane under 25 m (82 ft) up, within 45 m of a
+    cow, sends it trotting straight away from the plane at 3.5 m/s for 6 s, or till it comes
+    to the edge of its pasture. They never leave it. Taxiing past doesn't bother them. The
+    gauges say "Spooked the cattle!"
+  - **A complaint if you keep at it:** on a job, 12 head spooked (a cow spooked twice
+    counts twice) and the neighbors complain: "The Brucklins' cattle got spooked", $250 on
+    the job card.
+  - **Bird strikes:** a bird of the flock within reach of the nose (the propeller and the
+    windshield) is a bird strike: "Bird strike!", the engine coughs for 4 s at about a third
+    of its power, sputtering (you hear it), and the windshield's cracked. That shows in the
+    cockpit view, a smear and a star of cracks, until you're back on the strip. Not a crash,
+    but low and slow it can become one.
+- **Checked:** unit tests buzz a herd (only the ones close under it trot off, away from the
+  plane, and stay in the pasture), follow the plane with the herds and the flock, strike a
+  bird (the cough, the lost speed, the engine back), fly the plane into the flock and over a
+  herd through `Flight`, the complaint and its fine, and the crack in the cockpit only. The
+  QA walk's circuit and passes still fly clean, with the herds and the flock following the
+  plane and back with the car after.
+- **Next:** a grazing cow trots with its head down (its mesh isn't swapped for the standing
+  one); a few birds scattering from the strike; the flock lifting off as the plane comes.
 
 ### A16. The plane in the wind
 - **Why:** the day's wind (A12) moves the spray but not the plane. Crabbing into a
@@ -552,6 +571,9 @@ Where the work goes: the Kalona work is on the `kalona` branch (pull request #20
 
 ## Done
 (Newest first.)
+- **A15. Cattle that scatter, and bird strikes.** A low pass spooks a herd into a trot away
+  from the plane (and a complaint if you keep at it); a bird in the flock is a bird strike:
+  the engine coughs and the windshield cracks.
 - **A14. The daily crop dusting job.** One job a day, the same field and wind for everyone,
   with its own leaderboard; Crop dusting's start screen picks it or free jobs.
 - **A13. Wires and tree crowns.** The power lines' wires and the trees' crowns are solid

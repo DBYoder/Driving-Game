@@ -21,6 +21,7 @@ extends Node3D
 ## The origin is the center of gravity, at the wing; -z is forward.
 
 signal crashed(reason: String)
+signal bird_struck  ## a bird through the windshield (strike_bird): not a crash
 
 const G := 9.8
 const RHO := 1.225  ## kg/m³, the air
@@ -56,6 +57,8 @@ const TAXI_TURN := deg_to_rad(45.0)  ## a second, full rudder, slow
 const TIRE_GRIP := 6.0  ## a second: how fast the tires take out a skid
 const TAIL_DOWN := 0.1257  ## rad (7.2°): sitting on its tailwheel (atan(0.6 / 4.75))
 const TAIL_UP_SPEED := 18.0  ## m/s: the tail's up, rolling
+const COUGH_SECONDS := 4.0  ## after a bird strike, the engine coughs this long...
+const COUGH_POWER := 0.35  ## ...giving about this share of its power, sputtering
 const CRASH_SINK := 4.0  ## m/s down at touchdown: more is a crash
 const CRASH_BANK := deg_to_rad(10.0)  ## banked more than this at touchdown (a wingtip is 12°)
 const SPRAY_SECONDS := 75.0  ## a full hopper sprayed out
@@ -74,6 +77,8 @@ var hopper := 1.0  ## how full, 0..1
 var driver: Object  ## anything with update(plane, delta), or null: hands off
 var on_ground := false
 var wrecked := ""  ## why it crashed ("" while it hasn't)
+var cough := 0.0  ## s left of the engine coughing (a bird strike)
+var cracked := false  ## the windshield, since a bird strike (till it's back on the strip)
 var alpha := 0.0  ## the wing's angle to the air, rad (as last flown)
 ## (Vector3) -> float: the ground's height under a point where there's nothing solid to hit (the
 ## terrain, past where the world's built its collision; flat in the tests). NaN: none.
@@ -132,6 +137,8 @@ func place_on_ground(pos: Vector3, facing: Vector3) -> void:
 	on_ground = true
 	wrecked = ""
 	hopper = 1.0
+	cough = 0.0
+	cracked = false  # (a new windshield: back on the strip)
 	reset_physics_interpolation()
 
 
@@ -143,6 +150,7 @@ func place_in_air(pos: Vector3, facing: Vector3, speed_: float) -> void:
 	throttle = 0.55
 	on_ground = false
 	wrecked = ""
+	cough = 0.0
 	reset_physics_interpolation()
 
 
@@ -154,6 +162,25 @@ static func lift_coefficient(alpha_: float, h := INF) -> float:
 	if h < WINGSPAN:
 		cl *= 1.0 + GROUND_EFFECT * (1.0 - maxf(h, 0.0) / WINGSPAN)
 	return cl
+
+
+## The engine's share of its power now: all of it, or (coughing after a bird strike) about
+## COUGH_POWER, sputtering.
+func power() -> float:
+	if cough <= 0.0:
+		return 1.0
+	return clampf(COUGH_POWER + 0.25 * sin(cough * 23.0) + 0.1 * sin(cough * 61.0), 0.05, 1.0)
+
+
+## A bird through the windshield: the engine coughs for COUGH_SECONDS and the windshield's
+## cracked. Not a crash. (One at a time: false while it's still coughing from the last.)
+func strike_bird() -> bool:
+	if cough > 0.0 or wrecked != "":
+		return false
+	cough = COUGH_SECONDS
+	cracked = true
+	bird_struck.emit()
+	return true
 
 
 ## The propeller's pull at `throttle_` and `v` m/s (N).
@@ -172,6 +199,7 @@ func step(delta: float) -> void:
 	if driver:
 		driver.update(self, delta)
 	throttle = clampf(throttle + throttle_in * THROTTLE_RATE * delta, 0.0, 1.0)
+	cough = maxf(cough - delta, 0.0)
 	if spraying():
 		hopper = maxf(hopper - delta / SPRAY_SECONDS, 0.0)
 	_turn(delta)
@@ -222,7 +250,7 @@ func _fly(delta: float) -> void:
 	var v := speed()
 	var h := height()
 	var m := mass()
-	var force := Vector3.DOWN * G * m + fwd * thrust(throttle, v)
+	var force := Vector3.DOWN * G * m + fwd * thrust(throttle * power(), v)
 	if v > 1.0:
 		var dir := velocity / v
 		alpha = atan2(-velocity.dot(up), velocity.dot(fwd))

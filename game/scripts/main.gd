@@ -1026,6 +1026,8 @@ func start_flight(daily := "") -> void:
 	livestock.refresh()
 	corn.warm_up()
 	flight.begin(true, daily)
+	flight.livestock = livestock
+	livestock.follow(flight.plane)
 	weather.camera = flight.camera
 	world.night_lamps.camera = flight.camera
 	touch_pad.flying = true
@@ -1062,6 +1064,7 @@ func _end_flight() -> void:
 	get_tree().paused = false
 	menus.close_all()
 	flight.finish()
+	livestock.follow(null)
 	touch_pad.flying = false
 	_flight_labels(false)
 	weather.camera = camera

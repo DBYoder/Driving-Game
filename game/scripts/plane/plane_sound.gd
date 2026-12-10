@@ -58,7 +58,7 @@ func _process(delta: float) -> void:
 		play()
 		_playback = get_stream_playback()
 	var running := on and plane != null and plane.wrecked == ""
-	var want := rpm_for(plane.throttle, plane.speed()) if running else 0.0
+	var want := rpm_for(plane.throttle * plane.power(), plane.speed()) if running else 0.0  # (coughing after a bird strike)
 	_rpm = lerpf(_rpm, want, 1.0 - exp(-delta * 3.0))
 	_level = lerpf(_level, (0.35 + 0.45 * plane.throttle) if running else 0.0, 1.0 - exp(-delta * 4.0))
 	var wind_want := clampf(plane.speed() / 60.0, 0.0, 1.0) if on and plane != null else 0.0

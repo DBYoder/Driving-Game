@@ -20,6 +20,7 @@ var order: WorkOrder  ## the job (Flight's; null: a free flight)
 var loading := false  ## the tender truck's filling the hopper (Flight says)
 var wind := Vector2.ZERO  ## the day's (Flight's: Wind)
 var daily := false  ## the job's the daily job (Flight.daily)
+var cockpit := false  ## the camera's in the cockpit (show_view): a cracked windshield shows
 var _job: Label
 var _pointer: Control
 var _speed: Label
@@ -30,6 +31,7 @@ var _alert: Label
 var _message: Label
 var _hint: Label
 var _view: Label
+var _crack: Control  ## the windshield's crack, after a bird strike (in the cockpit)
 var _clock := 0.0
 var _message_left := 0.0
 var _view_left := 0.0
@@ -59,6 +61,13 @@ func setup(p: CropDuster) -> void:
 	_pointer.pivot_offset = Vector2(16, 16)
 	_pointer.draw.connect(_draw_pointer)
 	add_child(_pointer)
+	_crack = Control.new()
+	_crack.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_crack.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_crack.draw.connect(_draw_crack)
+	_crack.visible = false
+	add_child(_crack)
+	move_child(_crack, 0)  # (under the gauges)
 	visible = false
 
 
@@ -77,6 +86,7 @@ func message(text: String, seconds := 4.0) -> void:
 func show_view(text: String) -> void:
 	_view.text = text
 	_view_left = 2.5
+	cockpit = text == "Cockpit"
 
 
 func _process(delta: float) -> void:
@@ -101,6 +111,7 @@ func _process(delta: float) -> void:
 		_message.text = ""
 	_view_left -= delta
 	_view.visible = _view_left > 0.0
+	_crack.visible = cockpit and plane.cracked
 	_hint.text = _keys()
 	_show_job()
 	_hint.modulate.a = 1.0 if get_tree().paused else clampf((HINT_SHOWN + HINT_FADE - _clock) / HINT_FADE, 0.0, 1.0)
@@ -140,6 +151,43 @@ func _show_job() -> void:
 	var ahead := -plane.global_basis.z
 	_pointer.rotation = 0.0 if way == "here" else atan2(to.x, -to.y) - atan2(ahead.x, -ahead.z)
 	_pointer.queue_redraw()
+
+
+## Where the bird hit the windshield, up and to the right of the middle: a smear and a star
+## of cracks, a ring of them round it (the same every time).
+func _draw_crack() -> void:
+	var size := _crack.size
+	var c := Vector2(size.x * 0.62, size.y * 0.3)
+	var px := size.y / 720.0  # (a pixel at 720 high)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 23
+	var line := Color(0.92, 0.95, 0.97, 0.6)
+	var smear := PackedVector2Array()
+	for k in 14:
+		var a := TAU * k / 14.0
+		smear.append(c + Vector2(cos(a), sin(a) * 0.8) * rng.randf_range(12.0, 26.0) * px)
+	_crack.draw_colored_polygon(smear, Color(0.32, 0.27, 0.22, 0.55))
+	var rays := 11
+	var ends := []
+	for k in rays:
+		var a := TAU * (k + rng.randf_range(-0.3, 0.3)) / rays
+		var length := rng.randf_range(120.0, 340.0) * px
+		var p := c
+		var points := PackedVector2Array([p])
+		var steps := 5
+		for j in steps:
+			a += rng.randf_range(-0.25, 0.25)
+			p += Vector2(cos(a), sin(a)) * length / steps
+			points.append(p)
+		_crack.draw_polyline(points, line, 1.6 * px, true)
+		ends.append(points)
+	for ring: int in [1, 2]:  # (the rings, joining the rays partway out)
+		for k in rays:
+			if rng.randf() < 0.35:
+				continue
+			var a: PackedVector2Array = ends[k]
+			var b: PackedVector2Array = ends[(k + 1) % rays]
+			_crack.draw_line(a[ring], b[ring] + Vector2(rng.randf_range(-6, 6), rng.randf_range(-6, 6)) * px, line, 1.2 * px, true)
 
 
 ## A gold arrowhead in a dark ring: up is straight ahead.

@@ -21,6 +21,8 @@ const EDGE_LOOK := 350.0  ## m ahead: the edge of the map there, the warning's u
 const OFF_MAP_HOLD := 3.0  ## s off the map: back on the strip
 const RELOAD_SECONDS := 10.0  ## s to fill an empty hopper, stopped on the strip
 const BOOM_UP := 0.85  ## m: the boom over the wheels' bottoms
+const NOSE := 2.2  ## m ahead of the middle: the propeller and the windshield (where a bird hits)...
+const NOSE_REACH := 1.6  ## ...and how far round it
 
 var plane: CropDuster
 var camera: PlaneCamera
@@ -30,6 +32,7 @@ var route: RouteData
 var airpark := {}  ## Landmarks.airpark
 var fields: Fields  ## what's growing where (the jobs are on corn and soybeans)
 var airspace: Airspace  ## the wires and the trees' crowns, to hit or fly under
+var livestock: Livestock  ## the cattle to spook and the flock to hit (Main's; null: none)
 var order: WorkOrder  ## the job (null: a free flight)
 var job := 0  ## which job it is (WorkOrder.pick)
 var daily := ""  ## the day of the daily job being flown ("": a free job)
@@ -58,6 +61,7 @@ func setup(r: RouteData, park: Dictionary, f: Fields = null, wires: PowerLines =
 	plane.ground_height = func(p: Vector3) -> float: return route.terrain.height_at(p.x, p.z)
 	add_child(plane)
 	plane.crashed.connect(_on_crashed)
+	plane.bird_struck.connect(_on_bird_struck)
 	camera = PlaneCamera.new()
 	add_child(camera)
 	camera.setup(plane, func(x: float, z: float) -> float: return route.terrain.height_at(x, z))
@@ -209,6 +213,11 @@ func _on_crashed(reason: String) -> void:
 	crashed.emit(reason)
 
 
+## A bird through the windshield (CropDuster.strike_bird).
+func _on_bird_struck() -> void:
+	hud.message("Bird strike!", 2.5)
+
+
 ## Under span `span` of the wires: on a job, the first time under it, paid for (WorkOrder).
 func _on_under(span: int) -> void:
 	hud.message("Under the wires!", 1.5)
@@ -234,7 +243,23 @@ func _physics_process(delta: float) -> void:
 	if _off_map > OFF_MAP_HOLD:
 		plane.crash("Flew off the map")
 		return
+	_wildlife()
 	_work(delta)
+
+
+## The flock in the way (a bird strike) and the cattle under a low pass (spooked: on a job,
+## counted against it, WorkOrder.buzzed).
+func _wildlife() -> void:
+	if livestock == null or plane.on_ground or plane.wrecked != "":
+		return
+	var p := plane.global_position
+	if livestock.bird_in_the_way(p - plane.global_basis.z * NOSE, NOSE_REACH):
+		plane.strike_bird()
+	var spooked := livestock.scare(p, plane.height())
+	if spooked > 0:
+		if order != null and not paid:
+			order.buzzed += spooked
+		hud.message("Spooked the cattle!", 1.5)
 
 
 ## The job: the spray onto the field, the hopper filled on the strip, and paid at the end.
