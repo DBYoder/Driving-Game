@@ -10,7 +10,8 @@ extends Node3D
 ## A crash puts a new one on the pad a few seconds later, and costs its parts on the job.
 ##
 ## Your own pasture's thistles (BACKLOG A22: ThistleJob, farm_job()) fly the same way: the
-## truck in the pasture, the patches growing there (ThistlePatches) and marked to spray.
+## truck in the pasture, the patches growing there (ThistlePatches) and marked to spray. So does
+## frost seeding its clover (CloverJob), the drone's spreading system on.
 
 signal crashed(reason: String)
 signal job_done(order: WorkOrder)
@@ -118,12 +119,16 @@ func new_job(n: int) -> void:
 	_take(DroneJob.pick(route, fields, airpark, n))
 
 
-## Your own pasture's job (ThistleJob.make's `pick`): the truck in the pasture, its thistle
-## patches growing there and marked.
+## Your own pasture's job (ThistleJob.make's `pick`, or CloverJob.make's): the truck in the
+## pasture, its thistle patches growing there and marked; or the spreading system on for seed.
 func farm_job(pick: Dictionary) -> void:
 	_drop_job()
 	_take(pick)
-	if order != null:
+	if order == null:
+		return
+	if order.seeding:
+		drone.set_seeder(true, CloverJob.LOAD_AREA)
+	elif not order.spots.is_empty():
 		thistles = ThistlePatches.new()
 		add_child(thistles)
 		thistles.setup(order.spots, route.terrain, season_day)
@@ -135,7 +140,8 @@ func _take(pick: Dictionary) -> void:
 		return
 	order = pick.order
 	order.wind = wind()
-	order.land = WorkOrder.lookup(route, fields)
+	if not order.land.is_valid():  # (your own pasture's job knows its own: ThistleJob, CloverJob)
+		order.land = WorkOrder.lookup(route, fields)
 	var at: Transform3D = pick.truck
 	var to_field := Vector3(order.rect.get_center().x, 0.0, order.rect.get_center().y) - at.origin
 	truck.setup(1.0 if to_field.dot(at.basis.x) >= 0.0 else -1.0)  # (the pad on the field's side)
@@ -163,6 +169,7 @@ func _drop_job() -> void:
 	if thistles != null:
 		thistles.queue_free()
 		thistles = null
+	drone.set_seeder(false)
 	order = null
 	hud.order = null
 	hud.loading = false

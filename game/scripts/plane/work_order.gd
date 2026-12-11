@@ -89,6 +89,8 @@ var targets := PackedByteArray()  ## spot work: 1 for each square in a patch (em
 var want := 0  ## squares to spray (all of them, or the patches')
 var beside := 0.0  ## of a hopper: onto the field off its patches (spot work: wasted)
 var painted := PackedInt32Array()  ## the squares sprayed, in the order they first were (for the map)
+var seeding := false  ## seed spread, not sprayed (CloverJob: your pasture's clover, frost seeded)
+var start_wet := 0  ## squares wet before it was flown (seeded on an earlier flight)
 var changed := false  ## (set by spray(): the field's tint wants redrawing)
 
 

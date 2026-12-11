@@ -70,6 +70,9 @@ var sprayed_on := ""  ## the farm's Thursday it was last sprayed ("" never)
 var clover := 0.0  ## the stand of clover, at its best (0..1: all of it seeded and taken)
 var clover_days := -1  ## days since it was frost seeded (-1: no clover)
 var seeded_on := ""  ## the farm's Thursday it was last frost seeded ("" never)
+var seeded_share := 0.0  ## of it frost seeded this winter (your drone's flights add up)
+var seeded_mask := PackedByteArray()  ## which of the drone's squares it's seeded this winter (CloverJob)
+var clover_base := 0.0  ## the stand there was before this winter's seeding
 
 
 func _init(name_ := "Pasture", acres_ := 40.0) -> void:
@@ -113,18 +116,36 @@ func seed_cost(hired: bool) -> float:
 	return acres * (SEED_LB * SEED_PRICE + (HIRE_SEED if hired else 0.0))
 
 
-## Frost seeded on the Thursday `date_`, `share` of it (1: all of it): the clover that takes
-## joins what's there (seeded and not up yet, all of it), a new stand. Returns the stand it
-## added.
+## Frost seeded on the Thursday `date_`, `share` more of it (1: all of it; your drone's
+## flights in a winter each seed more of it, not what's seeded already): what takes joins the
+## stand there was, a new one. Returns the stand it added.
 func frost_seed(date_: String, share := 1.0) -> float:
-	var now := clover if clover_days >= 0 and clover_days < CLOVER_UP[1] else clover_now()
-	var more := clampf(share, 0.0, 1.0) * TAKE * (1.0 - now)
-	if more <= 0.0:
-		return 0.0
-	clover = now + more
-	clover_days = 0
+	if not seeding_now():  # (this winter's first)
+		clover_base = clover_now()
+		seeded_share = 0.0
+		seeded_mask = PackedByteArray()
+		clover_days = 0
+		clover = clover_base
+	var before := clover
+	seeded_share = minf(seeded_share + clampf(share, 0.0, 1.0), 1.0)
+	clover = clover_base + TAKE * seeded_share * (1.0 - clover_base)
 	seeded_on = date_
-	return more
+	return clover - before
+
+
+## Whether it's been frost seeded this winter (and not up yet).
+func seeding_now() -> bool:
+	return clover_days >= 0 and clover_days < CLOVER_UP[0]
+
+
+## Whether it's all frost seeded this winter: nothing more to seed.
+func seeded_all() -> bool:
+	return seeding_now() and seeded_share >= 0.999
+
+
+## Of it that's left to frost seed this winter (1: all of it).
+func seed_left() -> float:
+	return 1.0 - seeded_share if seeding_now() else 1.0
 
 
 ## "none" / "seeded, coming up" / "a good stand" / "thinning"

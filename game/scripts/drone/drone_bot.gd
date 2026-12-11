@@ -43,6 +43,11 @@ func plan(order: WorkOrder, pad_: Vector3) -> void:
 			lines.append([Vector2(r.position.x + 1.5, r.position.y + off), Vector2(r.end.x - 1.5, r.position.y + off)])
 		else:
 			lines.append([Vector2(r.position.x + off, r.position.y + 1.5), Vector2(r.position.x + off, r.end.y - 1.5)])
+	if order.start_wet > 0:  # (seeding flown again, CloverJob: just the passes not seeded yet)
+		lines = lines.filter(func(line: Array) -> bool: return _left(order, line) > 0.2)
+		if lines.is_empty():
+			passes = []
+			return
 	var near := func(line: Array) -> float: return minf((line[0] as Vector2).distance_to(pad), (line[1] as Vector2).distance_to(pad))
 	if near.call(lines[-1]) < near.call(lines[0]):
 		lines.reverse()
@@ -56,6 +61,21 @@ func plan(order: WorkOrder, pad_: Vector3) -> void:
 			passes[i] = [passes[i][1], passes[i][0]]
 	var along: Vector2 = passes[0][1] - passes[0][0]
 	nose = atan2(-along.x, -along.y)
+
+
+## Of pass `line`'s squares (along its middle), the share not wet yet.
+static func _left(order: WorkOrder, line: Array) -> float:
+	var a: Vector2 = line[0]
+	var b: Vector2 = line[1]
+	var n := maxi(int(a.distance_to(b) / WorkOrder.CELL), 1)
+	var dry := 0
+	var on := 0
+	for k in n + 1:
+		var at := order.cell(a.lerp(b, float(k) / n))
+		if at >= 0:
+			on += 1
+			dry += 1 if order.sprayed[at] < 0.0 else 0
+	return float(dry) / float(maxi(on, 1))
 
 
 ## Spot work (ThistleJob): each patch in the tour's order, its passes across it east and west,

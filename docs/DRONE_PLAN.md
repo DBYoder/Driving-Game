@@ -196,7 +196,9 @@ The modes, as DJI names them:
 - **Weed patches:** spray only the patches on a weed map (Iowa State's crops team has
   written about drone weed mapping for targeted spraying).
 - **Whole fields** (step 4 on): the same work orders as the plane's, flown from the truck.
-- **Your own farm** (decided: yes): the pastures' weeds, or seed spread before winter.
+- **Your own farm** (decided: yes; done, A22): the pastures' thistles sprayed patch by
+  patch, and red clover frost seeded in late winter with the T25's spreading system
+  ($999, a 35 L hopper that spreads 25 kg a load).
 - **Night jobs** (step 6): the swarm exemption covers night.
 
 The scoring stays the work order's: how much of it's wet, what drifted off, the

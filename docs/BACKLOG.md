@@ -687,7 +687,7 @@ Where the work goes: the Kalona work is on the `kalona` branch (pull request #20
   fields come with the route modes and the bigger drone (the plan's steps 4 and 5).
 - **Next (A22):** the drone on your own farm: spraying the pastures' weeds, seeding cover.
 
-### A22. The drone on your own farm (pieces 1 and 2 done, piece 3 half)
+### A22. The drone on your own farm (done: all three pieces)
 - **Why:** the owner: "If you have a drone, then you should be able to use it on the farm."
 - **What a cattle farm round Kalona uses one for:** the thistles in its pastures (musk and
   Canada thistle), sprayed in the spring or the fall, mostly spot by spot; and frost
@@ -798,9 +798,46 @@ Where the work goes: the Kalona work is on the `kalona` branch (pull request #20
     says it too.
   - **The farm bot** frost seeds a pasture whose stand is under 30%. Its pace over three
     years on three seeds didn't move: a median of $99.5k at week 156, against $99.8k.
-  - **The spreader** is in the records already (Drones.PARTS: the T25's spreading system,
-    $999 at a US drone dealer, a 35 L hopper that spreads 25 kg a load). The hangar line
-    and seeding with your own drone are the second half.
+- **Piece 3, second half** (clover seeded with your own drone):
+  - **The spreader:** the hangar sells the T25's spreading system for $999, on the farm's
+    line, once you have the drone. That's its price at a US drone dealer: a 35 L hopper
+    that holds 25 kg, and a spinner under it that throws the seed out a swath wide. It's
+    the hangar's last line ("The T25's spreading system, a 35 L hopper and spinner, for
+    seed: $999 on the farm's line").
+  - **The job** (CloverJob): at frost seeding time, with the spreader, the Pastures
+    screen's How has "your drone and its spreader: just the seed". A pasture's line flies
+    it: "Fly your drone over North pasture with clover seed: about $852 of seed". The job is
+    the whole pasture, from the truck parked in it, on a late winter day (a new look: the
+    snow gone, the grass brown, a gray sky, frost in the ground). The drone carries 25 kg of
+    seed in place of its 20 L tank, so it's heavier and its battery runs down sooner. A
+    hopper does about 9 acres at 6 lb an acre. Seed falls fast and hardly drifts, and none
+    of it is anyone's complaint.
+  - **Real time:** all 37 acres take about 80 minutes: 56 passes a swath apart, and the
+    trips back to the truck for a battery or the hopper. So it can be flown in pieces.
+    Leave from the pause menu's Back to your farm and what's seeded is kept, its seed paid
+    for. The next flight that winter starts with it seeded (dark on the map and the ground)
+    and the gauges say so. The bot skips the passes that are done. Hiring the rest pays for
+    just the rest.
+  - **The screens:** back on the Pastures screen, for example "Creek pasture, with your
+    drone: 49% of it seeded, for $396: 49% of it all told. Fly it again for the rest (it'll
+    come up in April)." The line then shows "(49% of it seeded)", and once it's all done,
+    "Creek pasture: all frost seeded this winter". The gauges say SEED and SPREAD, and how to
+    fly it: "spread the seed 3 m over the ground, a swath (7 m) apart".
+  - **2,4-D on clover, by the drone:** spot spraying a pasture's thistles now hurts its
+    clover only where the spray landed. Before, the drone's spray was counted as none.
+  - **Fixed on the way:** the drone's thistle jobs lost their own "what's round it" (your
+    own pasture isn't a neighbor's) when the flight set up the field's. And a new flight
+    started with the last flight's last tick of spray, a puff on the pad.
+  - `--pasture-day=<date>` puts the `--pasture` picture on another day (2027-02-11 for
+    seeding it).
+- **Checked:** unit tests (the order, its par, cost and what's kept; the seeder drone; the
+  bot seeding 2½ minutes of it and the next flight's plan; the hangar's line; the Pastures
+  screen through a flight, hiring the rest and the save; the late winter look). `--qa-drone`
+  goes on to February: the bot seeds 2 minutes of the North pasture (3%, $21 of seed), Back
+  to your farm keeps it, and the next flight starts with it seeded and leaves with nothing
+  more paid. The walk takes 104 s. Pictures of the seeding and the hangar were checked.
+- **Next (A23):** the drone plan's step 4, route and A-B modes: whole fields planned and
+  flown by the drone itself, with the pilot watching.
 - **Not decided here:** nothing the owner needs to answer yet.
 
 ---
@@ -828,20 +865,26 @@ Where the work goes: the Kalona work is on the `kalona` branch (pull request #20
   pad, or the keys), M+ against Manual, the three views, the trips back to the truck, and
   whether a job's pay against the drone's price feels right. Then spray your own pastures'
   thistles with it (A22: the farm's Move cattle, The pastures' thistles, How: your drone) and
-  say whether the patches are worth the time against hiring it done.
+  say whether the patches are worth the time against hiring it done. In February, with the
+  spreader ($999 in the hangar), frost seed a pasture's clover with it: it's real time, about
+  80 minutes for a whole pasture, flown in pieces. Say if that's too long.
 - **Decide on a way to try the Kalona games** without building them. For example, a preview
   page beside the web site, with the site itself staying the driving game.
 - **Decide on the farm's pace** (the targets in A3).
 - **Where to start on the drones:** decided (real names, real prices financed, real time,
   drones on your farm); the plan's steps 1 to 3 are built (A19 to A21), and the drone on
-  your own farm (A22) has its first two pieces: the pastures' thistles, and your drone
-  spraying them. Say if you'd rather go somewhere else.
+  your own farm (A22): the pastures' thistles, sprayed by your drone, and clover frost
+  seeded with its spreader. Say if you'd rather go somewhere else.
 - **Say "merge"** for pull request #20 into `kalona`, and later `kalona` into `main`.
 
 ---
 
 ## Done
 (Newest first.)
+- **A22. The drone on your own farm.** The pastures' thistles: they spread and take their
+  share of the grass, sprayed hired or by your drone, patch by patch for just the 2,4-D.
+  And red clover frost seeded in February and March, hired or with the drone's spreading
+  system ($999), in real time and in pieces: more grass for two summers.
 - **A21. The first drone, the DJI Agras T25.** Sold in the hangar at its real price on
   the farm's line, flown by hand in real time on small jobs by yards, the creek and the
   road, from a truck at the field's edge that swaps its battery and fills its tank.

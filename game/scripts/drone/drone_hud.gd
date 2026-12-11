@@ -98,10 +98,10 @@ func _process(delta: float) -> void:
 	if not get_tree().paused:
 		_clock += delta
 	var left := drone.seconds_left()
-	_readout.text = "TANK %d%%    BATTERY %d%% (%s)\n%.1f m/s    %s\n%s    SPRAY %s" % [roundi(drone.tank * 100.0),
+	_readout.text = "%s %d%%    BATTERY %d%% (%s)\n%.1f m/s    %s\n%s    %s %s" % ["SEED" if drone.seeder else "TANK", roundi(drone.tank * 100.0),
 		roundi(drone.battery * 100.0), WorkOrder.clock(left) if drone.motors else "--:--", drone.speed(),
-		"on the ground" if drone.on_ground else "%.1f m over the crop" % maxf(drone.height(), 0.0), drone.mode,
-		"ON" if drone.spraying() else ("on" if drone.spray else "off")]
+		"on the ground" if drone.on_ground else "%.1f m over the %s" % [maxf(drone.height(), 0.0), "ground" if drone.seeder else "crop"], drone.mode,
+		"SPREAD" if drone.seeder else "SPRAY", "ON" if drone.spraying() else ("on" if drone.spray else "off")]
 	var low := not drone.on_ground and drone.battery < SprayDrone.LOW
 	if drone.wrecked == "" and low:
 		_alert.text = "LOW BATTERY: bring it back" if drone.battery >= SprayDrone.CRITICAL else "BATTERY CRITICAL: coming down"
@@ -128,7 +128,7 @@ func _process(delta: float) -> void:
 
 func _keys() -> String:
 	return "W A S D or the right stick: move    Shift / Ctrl, ↑ ↓ or the left stick: up, down (left stick up: take off)\n" \
-		+ "Q / E, ← → or the left stick: turn    Space or A: spray    V or X: M+ or Manual    C or Y: camera\n" \
+		+ "Q / E, ← → or the left stick: turn    Space or A: %s    V or X: M+ or Manual    C or Y: camera\n" % ("spread" if drone.seeder else "spray") \
 		+ "R or Back: back to the truck    Esc or Start: menu"
 
 
@@ -141,28 +141,36 @@ func _show_job() -> void:
 	var here := drone.global_position
 	var way := order.bearing_from(here)
 	lines.append("%s    Wind: %s" % ["Over the field" if way == "here" else "The field: " + way, Wind.describe(wind)])
-	lines.append("Wet: %d%%    Drifted off: %d%%    Time: %s of %s" % [floori(order.coverage() * 100.0), roundi(order.drift_share() * 100.0),
-		WorkOrder.clock(order.elapsed), WorkOrder.clock(order.par())])
+	if order.seeding:
+		lines.append("Seeded: %d%%    Time: %s of %s" % [floori(order.coverage() * 100.0), WorkOrder.clock(order.elapsed), WorkOrder.clock(order.par())])
+	else:
+		lines.append("Wet: %d%%    Drifted off: %d%%    Time: %s of %s" % [floori(order.coverage() * 100.0), roundi(order.drift_share() * 100.0),
+			WorkOrder.clock(order.elapsed), WorkOrder.clock(order.par())])
+	var tank := "hopper" if order.seeding else "tank"
 	var onto := order.drifting_onto(order.elapsed)
 	if onto != "":
 		lines.append(onto)
 	elif loading:
-		lines.append("At the truck: a fresh battery, and the tank filling: %d%%" % roundi(drone.tank * 100.0))
+		lines.append("At the truck: a fresh battery, and the %s filling: %d%%" % [tank, roundi(drone.tank * 100.0)])
 	elif order.done():
 		lines.append("Done: land on the pad by the truck" + ("" if order.own else " to be paid"))
 	elif drone.tank <= 0.0:
-		lines.append("The tank's empty: land on the pad by the truck to fill it")
+		lines.append("The %s's empty: land on the pad by the truck to fill it" % tank)
 	elif drone.battery < SprayDrone.LOW:
 		lines.append("The battery's low: land on the pad by the truck for a fresh one")
-	elif drone.on_ground and order.coverage() == 0.0:
+	elif drone.on_ground and order.wet == order.start_wet:
 		lines.append("Left stick up (Shift) to take off, then " + _how())
-	elif order.coverage() == 0.0:
+	elif order.wet == order.start_wet:
 		lines.append(_how().left(1).to_upper() + _how().substr(1))
 	_job.text = "\n".join(lines)
 
 
-## How it's sprayed: "spray it 3 m over the crop, a swath (7 m) apart", or the patches.
+## How it's sprayed: "spray it 3 m over the crop, a swath (7 m) apart", or the patches, or
+## the seed spread.
 func _how() -> String:
+	if order.seeding:
+		return "spread the seed 3 m over the ground, a swath (7 m) apart" + (
+			": the dark's seeded already" if order.start_wet > 0 else "")
 	if not order.spots.is_empty():
 		return "spray the purple patches on the map, 3 m over them, a swath (7 m) apart"
 	return "spray it 3 m over the crop, a swath (7 m) apart"

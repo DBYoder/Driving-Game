@@ -222,12 +222,14 @@ static func _truck(route: RouteData, fields: Fields, r: Rect2, out: Vector2, alo
 	return Transform3D()
 
 
-## A drone job's par (s; spot work's is ThistleJob's): the passes, a swath apart, at M+'s speed with a stop and turn at
+## A drone job's par (s; spot work's is ThistleJob's, seeding's CloverJob's): the passes, a swath apart, at M+'s speed with a stop and turn at
 ## the end of each; and for each tank it takes, out to the field from the truck and back, and
 ## the stop at the truck.
 static func par(o: WorkOrder) -> float:
 	if not o.spots.is_empty():
 		return ThistleJob.par(o)  # (spot work: patch by patch)
+	if o.seeding:
+		return CloverJob.par(o)  # (seeding: a pasture, maybe partly seeded already)
 	var across := minf(o.rect.size.x, o.rect.size.y)
 	var along := maxf(o.rect.size.x, o.rect.size.y)
 	var passes := ceilf(across / o.swath)

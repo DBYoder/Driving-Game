@@ -47,12 +47,22 @@ func test_the_stand() -> void:
 
 func test_seeded_twice() -> void:
 	var p := _pasture()
-	p.frost_seed("2027-02-11", 0.5)
+	check_near(p.frost_seed("2027-02-11", 0.5), 0.5 * Pasture.TAKE, 0.0001, "half of it")
+	check(p.seeding_now() and not p.seeded_all() and is_equal_approx(p.seed_left(), 0.5), "half left to seed")
 	p.graze(CattleMarket.day_of_year("2027-02-11"))
-	check_near(p.frost_seed("2027-02-18", 0.5), 0.5 * Pasture.TAKE * (1.0 - 0.5 * Pasture.TAKE), 0.0001,
-		"the other half a week later: the first half's still there, not up yet")
-	check_near(p.clover, 1.0 - pow(1.0 - 0.5 * Pasture.TAKE, 2.0), 0.0001, "both halves")
-	check(p.seeded_on == "2027-02-18", "the latest")
+	check_near(p.frost_seed("2027-02-18", 0.5), 0.5 * Pasture.TAKE, 0.0001, "the other half a week later: the first's still there, not up yet")
+	check_near(p.clover, Pasture.TAKE, 0.0001, "both halves: all of it")
+	check(p.seeded_all() and p.seed_left() == 0.0 and p.seeded_on == "2027-02-18", "all seeded, the latest")
+	check_near(p.frost_seed("2027-02-25", 0.5), 0.0, 0.0001, "nothing more to seed")
+	# The winter after next: a new seeding over what's left of the old stand.
+	var day := CattleMarket.day_of_year("2027-02-18")
+	for w in 100:
+		p.graze(day + w * 7)
+	var old := p.clover_now()
+	check(old > 0.0 and not p.seeding_now() and p.seed_left() == 1.0, "a thinning stand (%.2f), and a new winter's seeding to do" % old)
+	check_near(p.frost_seed("2029-02-15", 0.5), 0.5 * Pasture.TAKE * (1.0 - old), 0.0001, "what it added")
+	check_near(p.clover, old + 0.5 * Pasture.TAKE * (1.0 - old), 0.0001, "half of it seeded again, into the old stand")
+	check(p.seeded_share == 0.5 and p.clover_days == 0, "a new winter's: half, just seeded")
 
 
 func test_more_grass() -> void:
@@ -154,10 +164,10 @@ func test_the_pastures_screen() -> void:
 	check(screen._subtitle.text == "North pasture frost seeded with red clover, for %s: it'll come up in April, and be a stand by July." % SaleRingScreen._money(
 		north.seed_cost(true)), screen._subtitle.text)
 	check_near(cash - farm.cash, north.seed_cost(true), 0.01, "paid for")
-	check(screen.items[1].text == "North pasture: seeded this week" and QaMenus._texts(screen).has("seeded, coming up"), "seeded this week, and coming up")
+	check(screen.items[1].text == "North pasture: all frost seeded this winter" and QaMenus._texts(screen).has("seeded, coming up"), "seeded, and coming up")
 	cash = farm.cash
 	screen.accept()
-	check(farm.cash == cash and screen._subtitle.text == "North pasture's been seeded this week.", "not again")
+	check(farm.cash == cash and screen._subtitle.text == "North pasture's all frost seeded this winter.", "not again")
 	# How: no drone, then a drone with no spreader.
 	screen.open(Menus._line(screen, "how"))
 	screen.accept()

@@ -85,6 +85,8 @@ var oncoming := {"semi": 0.2, "pickup": 0.3, "car": 0.5}
 
 
 static func preset(condition_id: String) -> Condition:
+	if condition_id == "thaw":
+		return _thaw()
 	var c := Condition.new()
 	c.id = condition_id
 	match condition_id:
@@ -253,3 +255,29 @@ func corn_light() -> Color:
 ## "car|condition" for the others.
 func records_key(car_name: String) -> String:
 	return Routes.records_key(car_name if id == "summer" else "%s|%s" % [car_name, id])
+
+
+## Late winter with the snow gone (not one of the garage's IDS: frost seeding's, BACKLOG A22):
+## winter's gray sky and bare trees over dormant brown grass and bare fields, the ground frozen.
+static func _thaw() -> Condition:
+	var c := preset("winter")
+	c.id = "thaw"
+	c.display_name = "Late winter"
+	c.tagline = "The snow's gone, the ground's frozen: frost seeding time."
+	c.snow = 0.0
+	c.snowfall = 0.0
+	c.fog_begin = 200.0
+	c.fog_end = 2200.0
+	c.cloud_cover = 0.6
+	c.shadow_sun = 0.3
+	c.corn_ground = Color(0.40, 0.34, 0.26)
+	c.soybeans = Color(0.50, 0.44, 0.33)
+	c.stubble = Color(0.58, 0.50, 0.36)
+	c.hay = Color(0.55, 0.50, 0.34)
+	c.pasture = Color(0.52, 0.48, 0.31)
+	c.verge = Color(0.56, 0.52, 0.36)
+	c.road_verge = Color(0.52, 0.48, 0.34)
+	c.gravel = Color(0.62, 0.60, 0.56)
+	c.grip = 0.95
+	c.ice_grip = 0.6
+	return c

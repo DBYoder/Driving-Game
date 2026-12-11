@@ -5,8 +5,9 @@ extends Node
 ## hopper, a wider boom), paid with the money in your farm's bank; and the FAA's Part 107 test
 ## (Part107), a remote pilot's certificate, $175 a try, that a drone's pilot needs; and the
 ## drones (Drones.LINE, A21: the DJI Agras T25), once you've passed it, financed on the farm's
-## line. Whatever the hangar sells, your farm pays for (FarmMenus.farm_if_any): it comes off
-## the year's crop dusting pay on the bank's card, and with no farm, nothing's bought.
+## line, and their parts (Drones.PARTS, A22: the T25's spreading system, for seed). Whatever
+## the hangar sells, your farm pays for (FarmMenus.farm_if_any): it comes off the year's crop
+## dusting pay on the bank's card, and with no farm, nothing's bought.
 
 var menus: Menus
 var hangar: Menu  ## what's for sale, and what's yours
@@ -22,6 +23,8 @@ func setup(menus_: Menus) -> void:
 		hangar.add_button(id, "")
 	hangar.add_button("part107", "")
 	for id: String in Drones.LINE:
+		hangar.add_button(id, "")
+	for id: String in Drones.PARTS:
 		hangar.add_button(id, "")
 	hangar.add_button("done", "Done")
 	hangar.set_footer("▲ ▼ choose     Enter / A: OK     Esc / B: back")
@@ -68,6 +71,8 @@ func _on_hangar(id: String) -> void:
 		take_test()
 	elif Drones.LINE.has(id):
 		buy_drone(id)
+	elif Drones.PARTS.has(id):
+		buy_drone_part(id)
 	else:
 		close()
 
@@ -78,6 +83,8 @@ func _has(id: String) -> bool:
 		return Part107.passed_on(menus.records_path) != ""
 	if Drones.LINE.has(id):
 		return Drones.owned(menus.records_path).get(id, false)
+	if Drones.PARTS.has(id):
+		return Drones.parts(menus.records_path).get(id, false)
 	return DusterKit.owned(menus.records_path).get(id, false)
 
 
@@ -133,6 +140,25 @@ func buy_drone(id: String) -> String:
 		_pay(drone.price, "a %s spray drone" % drone.name.trim_prefix("the "))
 		Drones.add(menus.records_path, id)
 		said = "Bought %s on the farm's line: fly it from Crop dusting's screen" % drone.name
+	_refresh()
+	hangar.set_subtitle(said)
+	return said
+
+
+## Buy drone part `id` (Drones.PARTS): for a drone you have, on the farm's line (not past it),
+## once; kept in the records. Returns what the hangar says.
+func buy_drone_part(id: String) -> String:
+	var part: Dictionary = Drones.PARTS[id]
+	var drone: Dictionary = Drones.LINE[part.drone]
+	var said := _cant_pay(part.price, true)
+	if _has(id):
+		said = "%s is yours already" % _capital(part.name)
+	elif not _has(part.drone):
+		said = "%s is for %s: buy it first" % [_capital(part.name), drone.name]
+	elif said == "":
+		_pay(part.price, part.name.trim_prefix("the "))
+		Drones.add_part(menus.records_path, id)
+		said = "Bought %s on the farm's line: frost seed your pastures with it (Move cattle: the pastures)" % part.name
 	_refresh()
 	hangar.set_subtitle(said)
 	return said
@@ -204,9 +230,14 @@ func _refresh() -> void:
 		hangar.set_text(id, "%s spray drone: yours" % _capital(drone.name) if _has(id)
 			else "%s, %s: %s on the farm's line%s" % [_capital(drone.name), drone.short, DusterRecords.money(drone.price),
 				"" if passed != "" else ", with Part 107"])
+	for id: String in Drones.PARTS:
+		var part: Dictionary = Drones.PARTS[id]
+		hangar.set_text(id, "%s: yours" % _capital(part.name) if _has(id)
+			else "%s, %s: %s on the farm's line%s" % [_capital(part.name), part.short, DusterRecords.money(part.price),
+				"" if _has(part.drone) else ", with the drone"])
 	var said := CarSelect._label(("The plane's kit is paid for with the money in your farm's bank, and free jobs fly with it "
 		+ "(today's job's flown in the plane as it came, the same as everyone's). A drone's pilot needs the FAA's Part 107 "
-		+ "certificate. The test and the drones go on the farm's line, as a farm buys its machines."), 16, Look.SOFT)
+		+ "certificate. The test, the drones and their kit go on the farm's line, as a farm buys its machines."), 16, Look.SOFT)
 	said.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	said.custom_minimum_size.x = 640
 	hangar.set_body(said)

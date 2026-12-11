@@ -345,14 +345,27 @@ func drone_spray(pasture: Pasture, covered: float, cost: float, over := 0.0) -> 
 	return pasture.spray(day, date, Pasture.kill(day) * covered, over)
 
 
-## `pasture` frost seeded with clover this week (Pasture.frost_seed), hired done: the seed and
-## the plane paid for. Returns the stand it added (0: it's not frost seeding time, or it's
-## been seeded this week).
+## `pasture` frost seeded with clover (Pasture.frost_seed), hired done: the seed and the plane
+## paid for, for all of it your drone hasn't seeded this winter. Returns the stand it added (0: it's not frost seeding time, or it's all
+## been seeded this winter).
 func seed_pasture(pasture: Pasture) -> float:
-	if pasture.seeded_on == date or not Pasture.frost_seeding(day):
+	if pasture.seeded_all() or not Pasture.frost_seeding(day):
 		return 0.0
-	cash -= pasture.seed_cost(true)
-	return pasture.frost_seed(date)
+	var left := pasture.seed_left()  # (the rest of it, past what your drone's seeded)
+	cash -= pasture.seed_cost(true) * left
+	return pasture.frost_seed(date, left)
+
+
+## `pasture` frost seeded with your own drone and its spreader (CloverJob): `share` more of it
+## seeded (the squares in `mask`, all it's seeded this winter), for `cost` (the seed, a crash's
+## parts: paid whatever it got). Returns the stand it added.
+func drone_seed(pasture: Pasture, share: float, cost: float, mask: PackedByteArray) -> float:
+	cash -= cost
+	if share <= 0.0:
+		return 0.0
+	var more := pasture.frost_seed(date, share)
+	pasture.seeded_mask = mask
+	return more
 
 
 ## Hay you bought at the hay sale: `lot` (its `hay`) at `price` a bale, paid for and into the

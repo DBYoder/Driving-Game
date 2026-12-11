@@ -10,14 +10,18 @@ extends Node
 ## Back to Kalona (the car and the hub put back) → your own farm's Creek pasture (BACKLOG A22),
 ## from its Pastures screen: the truck in the pasture, the bot sprays its thistle patches and
 ## lands, and the farm's screen is back with them cleared and the 2,4-D paid for → the North
-## pasture, left from the pause menu's Back to your farm, nothing sprayed. Checks each does what
-## it should; prints a report and exits 0/1. In real time: the jobs are about twenty minutes of
-## the game's clock.
+## pasture, left from the pause menu's Back to your farm, nothing sprayed → February: the North
+## pasture frost seeded with clover, the drone's spreader on (the late winter's look), the bot
+## seeding part of it, Back to your farm (what's seeded kept and its seed paid for) → flown
+## again, starting with that seeded, and left. Checks each does what it should; prints a report
+## and exits 0/1. In real time: the jobs are about twenty minutes of the game's clock.
 
 const DAY := "2026-07-13"  ## the day's wind (Wind): south-west at 7 mph
 const JOB_LIMIT := 1.6  ## the job should be done in this many of its par
 const FARM_DAY := "2027-05-10"  ## your farm's day: the thistles rosettes, the time to spray them
 const THISTLES := 0.03  ## the Creek pasture's share in thistles: a short job
+const SEED_DAY := "2027-02-11"  ## frost seeding time
+const SEEDING := 120.0  ## s of the North pasture's seeding flown (a piece of it)
 
 var main: Node
 var _steps: Array[Callable] = []
@@ -32,6 +36,7 @@ var _views: Array[String] = []
 var _lowest_battery := 1.0
 var _farm: Farm  ## your own (not saved)
 var _money := 0.0  ## the farm's, before the drone
+var _seeded := 0  ## squares of the North pasture seeded on the first flight
 
 
 func _ready() -> void:
@@ -174,6 +179,60 @@ func _ready() -> void:
 			_expect(not flight.active and game.pastures_menu.visible and game.pastures_menu._subtitle.text.ends_with("nothing sprayed."),
 				"Back to your farm: its Pastures screen, nothing sprayed (%s)" % game.pastures_menu._subtitle.text)
 			_expect(_farm.cash == _money and (_farm.pastures()[0] as Pasture).sprayed_on == "", "and nothing paid")
+			# February: the North pasture frost seeded, your drone and its spreader.
+			_farm.set_date(SEED_DAY)
+			flight.pilot = DronePilot.new()
+			main.menus.fly_pasture.emit(_farm, 0)
+			_hold(1.0),
+		func():
+			var order := flight.order
+			_expect(flight.active and order != null and order.seeding and order.title == "North pasture's clover" and order.start_wet == 0,
+				"February: the North pasture's clover (%s)" % (order.title if order != null else "none"))
+			_expect(flight.drone.seeder and flight.thistles == null and main.condition.id == "thaw", "the spreader on, the late winter's look, no thistles")
+			_expect(_texts(flight.hud).contains("spread the seed 3 m over the ground") and _texts(flight.hud).contains("SEED 100%"),
+				"the gauges: the hopper, and how to spread it")
+			_crash = ""
+			_bot = DroneBot.new()
+			_bot.plan(order, flight.truck.pad())
+			flight.pilot = _bot
+			flight.drone.driver = _bot
+			_hold(SEEDING),
+		func():
+			var order := flight.order
+			_seeded = order.wet
+			_expect(_crash == "" and CloverJob.seeded(order) > 0.03, "%s of it: %.1f%% seeded" % [WorkOrder.clock(SEEDING), CloverJob.seeded(order) * 100.0])
+			_expect(_texts(flight.hud).contains("Seeded: "), "the gauges count it seeded")
+			_money = _farm.cash
+			main.toggle_pause()
+			main.menus.driving._on_pause("title")
+			_hold(1.0),
+		func():
+			var game: FarmMenus = main.menus.farm_game
+			var p := _farm.pastures()[0] as Pasture
+			var said := game.pastures_menu._subtitle.text
+			_expect(not flight.active and game.pastures_menu.visible and said.begins_with("North pasture, with your drone: ") and said.contains("of it all told"),
+				"Back to your farm: %s" % said)
+			_expect(p.seeding_now() and p.seeded_share > 0.03 and p.seeded_on == SEED_DAY and p.seeded_mask.count(1) == _seeded,
+				"what's seeded kept: %.1f%% of it" % (p.seeded_share * 100.0))
+			var paid := _money - _farm.cash
+			_expect(paid > 0.0 and paid < p.seed_cost(false) * p.seeded_share * 1.6, "its seed paid for: %s" % DusterRecords.money(paid))
+			flight.pilot = DronePilot.new()  # (the player's sticks: the bot's done)
+			main.menus.fly_pasture.emit(_farm, 0)
+			_hold(1.0),
+		func():
+			var order := flight.order
+			_expect(flight.active and order.seeding and order.start_wet == _seeded and order.wet == _seeded,
+				"flown again: it starts with what's seeded (%d squares)" % order.start_wet)
+			_expect(_texts(flight.hud).contains("the dark's seeded already"), "and says so")
+			_money = _farm.cash
+			main.toggle_pause()
+			main.menus.driving._on_pause("title")
+			_hold(1.0),
+		func():
+			var game: FarmMenus = main.menus.farm_game
+			_expect(not flight.active and not flight.drone.seeder and game.pastures_menu._subtitle.text.ends_with("nothing seeded."),
+				"left: %s" % game.pastures_menu._subtitle.text)
+			_expect(_farm.cash == _money and (_farm.pastures()[0] as Pasture).seeded_mask.count(1) == _seeded, "nothing paid, what was seeded still")
 			_finish(),
 	]
 

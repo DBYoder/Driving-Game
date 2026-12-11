@@ -19,6 +19,9 @@ extends Node3D
 ## the weight to the 1.5). Under LOW it warns; under CRITICAL it comes down where it is;
 ## flat, it falls.
 ##
+## With its spreading system on (set_seeder(), A22: frost seeding your pastures' clover), the
+## tank's a hopper of seed, LOAD_SEED_KG a load, flung out a swath wide by a spinner under it.
+##
 ## DJI's T25 figures where they're published (the weights, the tank, the speeds, the wind it
 ## holds in); the acceleration and the battery's time are estimates (DRONE_PLAN.md).
 
@@ -32,6 +35,8 @@ const SWATH := 7.0  ## m across, from HOLD over the crop
 const RATE := 2.0  ## gallons an acre (DJI's corn case)
 const GALLON := 3.785  ## L
 const TANK_AREA := TANK_L / (RATE * GALLON) * WorkOrder.ACRE  ## m² a tank sprays (2.6 acres)
+const LOAD_SEED_KG := 25.0  ## kg: the spreading system's hopper, full (DJI: a 35 L hopper, 25 kg)
+const SEED_TAN := Color(0.92, 0.80, 0.52)  ## the seed flung out, catching the light (it shows over the brown grass)
 ## m² the plane's stock hopper sprays: a work order counts product in these (WorkOrder.spray),
 ## so an acre sprayed by the drone is the same product, and the same money, as the plane's.
 const HOPPER_AREA := WorkOrder.SWATH * WorkOrder.PAR_CRUISE * CropDuster.SPRAY_SECONDS
@@ -69,6 +74,9 @@ var yaw_in := 0.0  ## -1..1: the left stick, left to right
 var spray := false  ## the spray switch
 var mode := "M+"  ## "M+" (the height held over the crop) or "Manual"
 var tank := 1.0  ## how full, 0..1
+var seeder := false  ## the spreading system on in place of the spray tank (set_seeder())
+var load_kg := TANK_KG  ## kg, full: the spray tank's, or the hopper's seed
+var load_area := TANK_AREA  ## m² a full one does
 var battery := 1.0  ## 0..1
 var hold := HOLD  ## m over the crop, in M+
 var altitude := 0.0  ## m: the height Manual holds its middle at
@@ -87,6 +95,8 @@ var _tilt := Vector2.ZERO  ## (pitch, roll), rad: how it leans
 var _rotors: Array[Node3D] = []
 var _discs: Array[MeshInstance3D] = []
 var _mist: Array[MeshInstance3D] = []
+var _fan: MeshInstance3D  ## the seed flung out by the spinner (seeder)
+var _spinner: MeshInstance3D
 var _lights: Array[MeshInstance3D] = []
 var _clock := 0.0
 
@@ -96,7 +106,16 @@ func _ready() -> void:
 
 
 func mass() -> float:
-	return EMPTY_KG + TANK_KG * tank
+	return EMPTY_KG + load_kg * tank
+
+
+## The spreading system on (`area`: m² a full hopper of seed does) or off (the spray tank).
+func set_seeder(on: bool, area := TANK_AREA) -> void:
+	seeder = on
+	load_kg = LOAD_SEED_KG if on else TANK_KG
+	load_area = area if on else TANK_AREA
+	if _spinner != null:
+		_spinner.visible = on
 
 
 ## m/s over the ground, flat.
@@ -149,6 +168,7 @@ func seconds_left() -> float:
 func place_on_ground(pos: Vector3, facing: Vector3) -> void:
 	heading = atan2(-facing.x, -facing.z)
 	velocity = Vector3.ZERO
+	sprayed = 0.0  # (not the last flight's last tick, onto this one's pad)
 	on_ground = true
 	motors = false
 	wrecked = ""
@@ -167,6 +187,7 @@ func place_on_ground(pos: Vector3, facing: Vector3) -> void:
 func place_in_air(pos: Vector3, facing: Vector3) -> void:
 	heading = atan2(-facing.x, -facing.z)
 	velocity = Vector3.ZERO
+	sprayed = 0.0
 	on_ground = false
 	motors = true
 	wrecked = ""
@@ -265,8 +286,8 @@ func _fly(delta: float) -> void:
 	_orient()
 	_touch_ground()
 	if spraying():
-		sprayed = minf(SWATH * speed() * delta, tank * TANK_AREA)
-		tank = maxf(tank - sprayed / TANK_AREA, 0.0)
+		sprayed = minf(SWATH * speed() * delta, tank * load_area)
+		tank = maxf(tank - sprayed / load_area, 0.0)
 
 
 ## Is something solid in the way of `want` (m/s), within where it'd stop and LOOK past it?
@@ -356,7 +377,10 @@ func _animate(delta: float) -> void:
 		_discs[i].visible = motors
 		(_rotors[i] as Node3D).visible = not motors  # (spinning, the blades are a blur)
 	for m: MeshInstance3D in _mist:
-		m.visible = spraying()
+		m.visible = spraying() and not seeder
+	if _fan != null:
+		_fan.visible = spraying() and seeder
+		_spinner.rotate_y(40.0 * delta)
 	for i in _lights.size():
 		_lights[i].visible = motors and fmod(_clock + i * 0.25, 1.0) < 0.5
 
@@ -450,6 +474,30 @@ func _build() -> void:
 		column.visible = false
 		add_child(column)
 		_mist.append(column)
+	# The spreading system: a spinner disc under the hopper, and the seed it flings out a swath
+	# wide, falling fast (it's heavier than the spray).
+	var grain := ShaderMaterial.new()
+	grain.shader = preload("res://shaders/crop_spray.gdshader")
+	grain.set_shader_parameter("tint", SEED_TAN)
+	grain.set_shader_parameter("strength", 0.6)
+	_fan = MeshInstance3D.new()
+	_fan.mesh = _mist_column(Vector3(0.0, -0.3, 0.05), SWATH / 2.0)
+	_fan.material_override = grain
+	_fan.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_fan.visible = false
+	add_child(_fan)
+	var disc := CylinderMesh.new()
+	disc.top_radius = 0.16
+	disc.bottom_radius = 0.16
+	disc.height = 0.03
+	var dark := StandardMaterial3D.new()
+	dark.albedo_color = DARK
+	disc.material = dark
+	_spinner = MeshInstance3D.new()
+	_spinner.mesh = disc
+	_spinner.position = Vector3(0.0, -0.22, 0.05)
+	_spinner.visible = seeder
+	add_child(_spinner)
 
 
 ## Where the four motors are, on the arms' ends.
@@ -461,16 +509,17 @@ static func _motor_spots() -> Array[Vector3]:
 	return out
 
 
-## Mist from `from` down HOLD + LEGS, spreading to half the swath: two sheets crossed. UV.x
-## across, UV.y down (the shader thins it out to the bottom).
-static func _mist_column(from: Vector3) -> ArrayMesh:
+## Mist from `from` down HOLD + LEGS, spreading to `half` across (an atomizer's: half the
+## swath between the two): two sheets crossed. UV.x across, UV.y down (the shader thins it out
+## to the bottom).
+static func _mist_column(from: Vector3, half_at_bottom := SWATH / 4.0 + 0.3) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	const ROWS := 5
 	var drop := HOLD + LEGS + 0.5
 	for across: Vector3 in [Vector3.RIGHT, Vector3.BACK]:
 		var at := func(f: float, u: float) -> Vector3:
-			var half := lerpf(0.1, SWATH / 4.0 + 0.3, pow(f, 0.7))
+			var half := lerpf(0.1, half_at_bottom, pow(f, 0.7))
 			return from + across * lerpf(-half, half, u) + Vector3.DOWN * drop * f
 		for i in ROWS:
 			var f0 := float(i) / ROWS

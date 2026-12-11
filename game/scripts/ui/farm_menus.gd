@@ -660,10 +660,10 @@ func _on_pastures(id: String) -> void:
 
 
 ## Pasture `i` (`p`) frost seeded with clover: out to fly your drone and its spreader over it
-## (Menus.fly_pasture), or hired flown on.
+## (Menus.fly_pasture: as many flights as it takes), or hired flown on.
 func _seed(p: Pasture, i: int) -> void:
-	if p.seeded_on == farm.date:
-		pastures_menu.set_subtitle("%s's been seeded this week." % p.name)
+	if p.seeded_all():
+		pastures_menu.set_subtitle("%s's all frost seeded this winter." % p.name)
 		return
 	if by_drone and _can_fly():
 		FarmSave.save(farm, _farm_path())
@@ -697,11 +697,12 @@ func _refresh_pastures() -> void:
 		var p := pastures[i] as Pasture
 		var text: String
 		if seeding:
-			text = "Hire %s frost seeded with clover: %s" % [p.name, SaleRingScreen._money(p.seed_cost(true))]
+			text = "Hire %s frost seeded with clover: %s" % [p.name, SaleRingScreen._money(p.seed_cost(true) * p.seed_left())]
 			if by_drone:
-				text = "Fly your drone over %s with clover seed: %s of seed" % [p.name, SaleRingScreen._money(p.seed_cost(false))]
-			if p.seeded_on == farm.date:
-				text = "%s: seeded this week" % p.name
+				text = "Fly your drone over %s with clover seed: about %s of seed%s" % [p.name, SaleRingScreen._money(maxf(CloverJob.estimate(p), 1.0)),
+					" (%d%% of it seeded)" % floori(p.seeded_share * 100.0) if p.seeding_now() else ""]
+			if p.seeded_all():
+				text = "%s: all frost seeded this winter" % p.name
 		else:
 			text = "Hire %s sprayed: %s" % [p.name, SaleRingScreen._money(p.spray_cost(true))]
 			if by_drone:
@@ -722,18 +723,47 @@ func pasture_sprayed(farm_: Farm, i: int, order: WorkOrder) -> void:
 	var p := farm.pastures()[i] as Pasture
 	var before := p.thistles
 	var cost := ThistleJob.cost(order)
-	var cleared := farm.drone_spray(p, order.coverage(), cost)
+	var over := order.sprayed_total() * SprayDrone.HOPPER_AREA / (p.acres * WorkOrder.ACRE)  # (where the 2,4-D landed: its clover there)
+	var cleared := farm.drone_spray(p, order.coverage(), cost, over)
+	_back_to_pastures(i)
+	var how := "%s, with your drone: %d%% of the patches, for %s" % [p.name, floori(order.coverage() * 100.0), SaleRingScreen._money(cost)]
+	if order.crashes > 0:
+		how += " (a crash's parts among it)" if order.crashes == 1 else " (%d crashes' parts among it)" % order.crashes
+	pastures_menu.set_subtitle(how + (": about %d%% of it was thistles, about %d%% now." % [roundi(before * 100.0), maxi(roundi(p.thistles * 100.0), 1)]
+		if cleared > 0.0 else ": nothing sprayed."))
+
+
+## Your drone's back from frost seeding pasture `i` (main: CloverJob's `order`, flown): what it
+## seeded joins what's seeded this winter, the farm pays for the seed (and any crash), saved;
+## and the Pastures screen again, saying how it went.
+func pasture_seeded(farm_: Farm, i: int, order: WorkOrder) -> void:
+	farm = farm_
+	var p := farm.pastures()[i] as Pasture
+	var cost := CloverJob.cost(order)
+	var more := CloverJob.seeded(order)
+	farm.drone_seed(p, more, cost, CloverJob.mask(order))
+	_back_to_pastures(i)
+	var how := "%s, with your drone: %d%% of it seeded, for %s" % [p.name, floori(more * 100.0), SaleRingScreen._money(cost)]
+	if order.crashes > 0:
+		how += " (a crash's parts among it)" if order.crashes == 1 else " (%d crashes' parts among it)" % order.crashes
+	if more <= 0.0:
+		how += ": nothing seeded."
+	elif p.seeded_all():
+		how += ": all of it now. It'll come up in April, and be a stand by July."
+	else:
+		how += ": %d%% of it all told. Fly it again for the rest (it'll come up in April)." % floori(p.seeded_share * 100.0)
+	pastures_menu.set_subtitle(how)
+
+
+## Back from your drone over pasture `i`: the farm saved, its screen behind, and the Pastures
+## screen on that pasture's line.
+func _back_to_pastures(i: int) -> void:
 	FarmSave.save(farm, _farm_path())
 	_move = _first_move()
 	open_farm()
 	farm_menu.close()
 	by_drone = true
 	open_pastures(Menus._line(pastures_menu, "spray%d" % i))
-	var how := "%s, with your drone: %d%% of the patches, for %s" % [p.name, floori(order.coverage() * 100.0), SaleRingScreen._money(cost)]
-	if order.crashes > 0:
-		how += " (a crash's parts among it)" if order.crashes == 1 else " (%d crashes' parts among it)" % order.crashes
-	pastures_menu.set_subtitle(how + (": about %d%% of it was thistles, about %d%% now." % [roundi(before * 100.0), maxi(roundi(p.thistles * 100.0), 1)]
-		if cleared > 0.0 else ": nothing sprayed."))
 
 
 ## Why there's no hay sale to go to.
