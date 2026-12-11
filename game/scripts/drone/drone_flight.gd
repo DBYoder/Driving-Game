@@ -12,6 +12,9 @@ extends Node3D
 ## Your own pasture's thistles (BACKLOG A22: ThistleJob, farm_job()) fly the same way: the
 ## truck in the pasture, the patches growing there (ThistlePatches) and marked to spray. So does
 ## frost seeding its clover (CloverJob), the drone's spreading system on.
+##
+## Each job has its Route and A-B operations (ops: DroneRoute, BACKLOG A23), for the player's
+## controller (DronePilot) to fly it by.
 
 signal crashed(reason: String)
 signal job_done(order: WorkOrder)
@@ -41,6 +44,7 @@ var season_day := 196  ## the day of the year it's flown on (the thistles: roset
 var day := ""  ## the day the wind's for ("" today)
 var active := false
 var pilot: Object = DronePilot.new()  ## who flies it (anything with update(drone, delta))
+var ops: DroneRoute  ## the job's Route and A-B (null: no job)
 var crashes := 0
 var _since_crash := -1.0
 var _at_truck := 0.0  ## s landed on the pad, the motors off
@@ -92,6 +96,7 @@ func begin() -> void:
 	if order == null:
 		new_job(job)
 	active = true
+	drone.mode = "M+"
 	drone.process_mode = Node.PROCESS_MODE_INHERIT
 	drone.visible = true
 	drone.driver = pilot
@@ -151,6 +156,8 @@ func _take(pick: Dictionary) -> void:
 	marker.setup(order, route.terrain)
 	hud.order = order
 	hud.truck_at = truck.pad()
+	ops = DroneRoute.new(order, truck.pad())
+	hud.ops = ops
 	camera.eye = truck.pilot_eye()
 	hud.wind = order.wind
 	drone.wind = Vector3(order.wind.x, 0.0, order.wind.y)
@@ -171,7 +178,9 @@ func _drop_job() -> void:
 		thistles = null
 	drone.set_seeder(false)
 	order = null
+	ops = null
 	hud.order = null
+	hud.ops = null
 	hud.loading = false
 	paid = false
 
@@ -183,6 +192,8 @@ func wind() -> Vector2:
 
 ## On the pad, the motors off, a full tank and a fresh battery, facing the field.
 func reset() -> void:
+	if ops != null:  # (where it was, or crashed, its breakpoint; on the pad, it waits for go)
+		ops.pause(drone)
 	var pad := truck.pad()
 	var to_field := Vector3.FORWARD
 	if order != null:
@@ -193,7 +204,8 @@ func reset() -> void:
 	drone.climb_in = 0.0
 	drone.yaw_in = 0.0
 	drone.spray = false
-	drone.mode = "M+"
+	if drone.mode == "Manual":
+		drone.mode = "M+"
 	_since_crash = -1.0
 	_at_truck = 0.0
 	hud.restart()
@@ -231,6 +243,12 @@ func _physics_process(delta: float) -> void:
 		return
 	var far := Vector2(p.x - camera.eye.x, p.z - camera.eye.z).length() > SIGHT
 	hud.warning = "Too far to see it: keep it in sight (Part 107)" if far else ""
+	if pilot is DronePilot:
+		var hand := pilot as DronePilot
+		hand.route = ops
+		if hand.said != "":
+			hud.note(hand.said)
+			hand.said = ""
 	_work(delta)
 
 
@@ -238,11 +256,11 @@ func _physics_process(delta: float) -> void:
 func _work(delta: float) -> void:
 	var stopped := on_pad() and not drone.motors
 	_at_truck = _at_truck + delta if stopped else 0.0
-	hud.loading = stopped and (drone.tank < 1.0 or drone.battery < 1.0)
 	if stopped:
 		if _at_truck >= SWAP:
 			drone.battery = 1.0
 		drone.tank = minf(drone.tank + delta / FILL, 1.0)
+	hud.loading = stopped and (drone.tank < 1.0 or drone.battery < 1.0)
 	if order == null or paid:
 		return
 	order.elapsed += delta

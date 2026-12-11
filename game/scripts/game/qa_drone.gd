@@ -6,7 +6,8 @@ extends Node
 ## field → the bot (DroneBot) takes off and flies the strip's passes in M+, back to the truck
 ## for a fresh battery and the tank filled, and lands on the pad: paid (the job card) → the
 ## next job (the truck by another field) → the three views → into the ground in Manual (a
-## crash, back on the pad) → the pause menu's lines for the drone, Start over at the truck,
+## crash, back on the pad) → Route mode (A23): go, and it flies the field by itself, till a
+## touch of the stick stops it → the pause menu's lines for the drone, Start over at the truck,
 ## Back to Kalona (the car and the hub put back) → your own farm's Creek pasture (BACKLOG A22),
 ## from its Pastures screen: the truck in the pasture, the bot sprays its thistle patches and
 ## lands, and the farm's screen is back with them cleared and the 2,4-D paid for → the North
@@ -22,6 +23,7 @@ const FARM_DAY := "2027-05-10"  ## your farm's day: the thistles rosettes, the t
 const THISTLES := 0.03  ## the Creek pasture's share in thistles: a short job
 const SEED_DAY := "2027-02-11"  ## frost seeding time
 const SEEDING := 120.0  ## s of the North pasture's seeding flown (a piece of it)
+const ROUTE_FOR := 45.0  ## s of the next job flown by its route
 
 var main: Node
 var _steps: Array[Callable] = []
@@ -37,6 +39,7 @@ var _lowest_battery := 1.0
 var _farm: Farm  ## your own (not saved)
 var _money := 0.0  ## the farm's, before the drone
 var _seeded := 0  ## squares of the North pasture seeded on the first flight
+var _wet := 0  ## squares wet before the route
 
 
 func _ready() -> void:
@@ -117,6 +120,39 @@ func _ready() -> void:
 			_hold(DroneFlight.RESET_AFTER + 1.0),
 		func():
 			_expect(flight.on_pad() and flight.drone.wrecked == "" and flight.drone.mode == "M+", "a few seconds later, a drone on the pad again")
+			# Route (A23): V or X twice, then go (T or B): it flies the field by itself.
+			flight.drone.driver = flight.pilot  # (the player's controller again)
+			Input.action_press("drone_mode")
+			_hold(0.2),
+		func():
+			Input.action_release("drone_mode")
+			_hold(0.2),
+		func():
+			Input.action_press("drone_mode")
+			_hold(0.2),
+		func():
+			Input.action_release("drone_mode")
+			_expect(flight.drone.mode == "Route", "V or X twice: Route (%s)" % flight.drone.mode)
+			_expect(_texts(flight.hud).contains("Route: the field's planned on the map. Go (T or B) to fly it"), "the gauges: the route's planned")
+			Input.action_press("drone_go")
+			_hold(0.2),
+		func():
+			Input.action_release("drone_go")
+			_wet = flight.order.wet
+			_hold(ROUTE_FOR),
+		func():
+			var ops: DroneRoute = flight.ops
+			_expect(ops.running and not flight.drone.on_ground and flight.order.wet > _wet + 100 and _crash == "Hit the ground",
+				"go: it took off and flies the route by itself (%d squares wet), no crash" % (flight.order.wet - _wet))
+			_expect(_texts(flight.hud).contains("Flying the route: pass "), "the gauges: which pass it's on")
+			Input.action_press("drone_forward")
+			_hold(0.3),
+		func():
+			Input.action_release("drone_forward")
+			var ops: DroneRoute = flight.ops
+			_expect(not ops.running and ops.bot.resume != Vector2.INF, "a touch of the stick stops it, its breakpoint kept")
+			_hold(1.0),
+		func():
 			main.toggle_pause()
 			var pause: Menu = main.menus.driving.pause
 			_expect(pause.visible and pause.items[_line("restart")].text == "Start over at the truck" and pause._subtitle.text == "Drone jobs",

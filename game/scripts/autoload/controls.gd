@@ -37,6 +37,7 @@ var bindings := {
 	"drone_turn_left": [KEY_Q, KEY_LEFT, {"axis": JOY_AXIS_LEFT_X, "value": -1.0}],
 	"drone_turn_right": [KEY_E, KEY_RIGHT, {"axis": JOY_AXIS_LEFT_X, "value": 1.0}],
 	"drone_mode": [KEY_V, {"button": JOY_BUTTON_X}],
+	"drone_go": [KEY_T, {"button": JOY_BUTTON_B}],  ## Route and A-B: go, stop (DroneRoute)
 	# The car-select screen.
 	"menu_left": [KEY_A, KEY_LEFT, {"button": JOY_BUTTON_DPAD_LEFT}, {"axis": JOY_AXIS_LEFT_X, "value": -1.0}],
 	"menu_right": [KEY_D, KEY_RIGHT, {"button": JOY_BUTTON_DPAD_RIGHT}, {"axis": JOY_AXIS_LEFT_X, "value": 1.0}],

@@ -256,7 +256,7 @@ game/                  Godot 4.6.3 project (GL Compatibility renderer)
                        drift, the wires and tree crowns, the kit, the Part 107 test
   scripts/drone/       the spray drones: the DJI Agras T25 and how it flies, its truck, the
                        drone jobs, your own pastures' thistles and clover seeding, the
-                       controller's screen and the views
+                       controller's screen, its Route and A-B modes, and the views
   scripts/ui/          the HUD, results, the garage (car select), the Kalona hub, the title
                        screen and menus
   scripts/autoload/    the controls and the player's settings

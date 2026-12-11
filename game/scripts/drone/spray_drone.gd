@@ -72,7 +72,7 @@ var side_in := 0.0  ## -1..1: the right stick, left to right
 var climb_in := 0.0  ## -1..1: the left stick, down to up
 var yaw_in := 0.0  ## -1..1: the left stick, left to right
 var spray := false  ## the spray switch
-var mode := "M+"  ## "M+" (the height held over the crop) or "Manual"
+var mode := "M+"  ## "M+" (the height held over the crop), "Manual", or "Route" or "A-B" (flown as M+ is: DroneRoute)
 var tank := 1.0  ## how full, 0..1
 var seeder := false  ## the spreading system on in place of the spray tank (set_seeder())
 var load_kg := TANK_KG  ## kg, full: the spray tank's, or the hopper's seed
@@ -241,7 +241,7 @@ func _fly(delta: float) -> void:
 	heading = wrapf(heading - yaw_in * YAW_RATE * delta, -PI, PI)
 	# Across the ground: the stick's speed, braked short of what the radar sees ahead.
 	var stick := Vector2(side_in, forward_in).limit_length(1.0)
-	var want := (right() * stick.x + forward() * stick.y) * (MPLUS_SPEED if mode == "M+" else MAX_SPEED)
+	var want := (right() * stick.x + forward() * stick.y) * (MAX_SPEED if mode == "Manual" else MPLUS_SPEED)
 	if critical:
 		want = Vector3.ZERO
 	braking = _blocked(want, accel)
@@ -259,7 +259,7 @@ func _fly(delta: float) -> void:
 	var vy := 0.0
 	if critical:
 		vy = -LAND_SPEED
-	elif mode == "M+":
+	elif mode != "Manual":  # (M+, and Route and A-B: DroneRoute)
 		hold = clampf(hold + climb_in * CLIMB * delta, 0.0, HOLD_MAX)
 		vy = clampf((surface(p) + LEGS + hold - p.y) * 1.5, -CLIMB, CLIMB)
 		if hold <= 0.0 and climb_in < -0.3:

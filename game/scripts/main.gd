@@ -70,7 +70,8 @@ extends Node3D
 ##                        lines and back to the hub; exit 0/1 (on Highway 22)
 ##   --drone              a drone job: the DJI Agras T25 on its pad by the truck at a field's edge
 ##                        (--drone-air: a few passes in, flying one, spraying; --drone-view=<n>:
-##                        0 from the truck, 1 the drone's camera, 2 behind it; for pictures)
+##                        0 from the truck, 1 the drone's camera, 2 behind it; --drone-mode=Route:
+##                        flying the rest by its route; for pictures)
 ##   --pasture=<i>        your drone over your farm's pasture i (0 north, 1 the creek's): a farm of its
 ##                        own in July, a sixth of it in thistles in flower (with --drone-air and
 ##                        --drone-view as --drone's; --pasture-day=<date>: another day of its, as
@@ -521,6 +522,12 @@ func _ready() -> void:
 			start_drone()
 		if drone_flight.active and args.has("drone-air"):
 			_drone_mid_job()
+		if drone_flight.active and str(args.get("drone-mode", "")) == "Route":  # (the rest of it on its route)
+			var hand := DronePilot.new()
+			drone_flight.pilot = hand
+			drone_flight.drone.driver = hand
+			drone_flight.drone.mode = "Route"
+			drone_flight.ops.go(drone_flight.drone, "Route")
 		if drone_flight.active and args.has("drone-view"):
 			drone_flight.camera.view = clampi(int(args["drone-view"]), 0, DroneCamera.VIEWS.size() - 1)
 			drone_flight.camera.snap()
@@ -627,7 +634,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("restart"):
 		restart()
-	elif event.is_action_pressed("recover"):
+	elif event.is_action_pressed("recover") and not drone_flight.active:  # (T and X are the drone's own: go, the mode)
 		_tow()
 	elif event.is_action_pressed("scenery_detail"):
 		Settings.step("scenery", 1)

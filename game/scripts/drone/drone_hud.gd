@@ -5,7 +5,9 @@ extends CanvasLayer
 ## map of the job's field, north up, with what's wet, the drone and which way it's facing,
 ## and the truck. Under the map: the tank, the battery and the time it's got, the speed, the
 ## height over the crop, the mode and the spray. The job is at the top left, as the plane's is
-## (FlightHud); warnings are in the middle, and the keys show for the first few seconds.
+## (FlightHud); warnings are in the middle, and the keys show for the first few seconds. In
+## Route and A-B (DroneRoute, A23) the map has the route's passes, its breakpoint and A and B,
+## and the job's lines say where it's got to.
 
 const HINT_SHOWN := 14.0
 const HINT_FADE := 1.5
@@ -15,9 +17,13 @@ const FIELD := Color(0.24, 0.36, 0.2)
 const WET := Color(0.3, 0.62, 0.95)
 const TWICE := Color(0.55, 0.85, 1.0)
 const PATCH := Color(0.62, 0.3, 0.6)  ## spot work: a thistle patch to spray
+const ROUTE := Color(1.0, 1.0, 1.0, 0.35)  ## the route's passes
+const POINT := Color(1.0, 0.85, 0.2)  ## A, B and the breakpoint
+const NOTE_FOR := 4.0  ## s a note from the controller shows
 
 var drone: SprayDrone
 var order: WorkOrder  ## the job (DroneFlight's)
+var ops: DroneRoute  ## its Route and A-B (DroneFlight's)
 var truck_at := Vector3.ZERO  ## the pad by the truck
 var warning := ""  ## DroneFlight's (out of sight, the edge of the map)
 var loading := false  ## at the truck: the battery swapped and the tank filling (DroneFlight says)
@@ -34,6 +40,8 @@ var _clock := 0.0
 var _message_left := 0.0
 var _view_left := 0.0
 var _redrawn := 0.0
+var _note := ""
+var _note_left := 0.0
 
 
 func setup(d: SprayDrone) -> void:
@@ -80,11 +88,19 @@ func restart() -> void:
 	_clock = 0.0
 	_message_left = 0.0
 	_message.text = ""
+	_note_left = 0.0
 
 
 func message(text: String, seconds := 4.0) -> void:
 	_message.text = text
 	_message_left = seconds
+
+
+## What the controller says (DronePilot.said: A marked, stopped...), on the job's lines a
+## few seconds.
+func note(text: String) -> void:
+	_note = text
+	_note_left = NOTE_FOR
 
 
 func show_view(text: String) -> void:
@@ -117,6 +133,7 @@ func _process(delta: float) -> void:
 		_message.text = ""
 	_view_left -= delta
 	_view.visible = _view_left > 0.0
+	_note_left -= delta
 	_hint.text = _keys()
 	_hint.modulate.a = 1.0 if get_tree().paused else clampf((HINT_SHOWN + HINT_FADE - _clock) / HINT_FADE, 0.0, 1.0)
 	_show_job()
@@ -128,8 +145,9 @@ func _process(delta: float) -> void:
 
 func _keys() -> String:
 	return "W A S D or the right stick: move    Shift / Ctrl, ↑ ↓ or the left stick: up, down (left stick up: take off)\n" \
-		+ "Q / E, ← → or the left stick: turn    Space or A: %s    V or X: M+ or Manual    C or Y: camera\n" % ("spread" if drone.seeder else "spray") \
-		+ "R or Back: back to the truck    Esc or Start: menu"
+		+ "Q / E, ← → or the left stick: turn    Space or A: %s    V or X: the mode (M+, Manual, Route, A-B)    C or Y: camera\n" % (
+			"spread" if drone.seeder else "spray") \
+		+ "T or B: go, stop (Route, A-B)    R or Back: back to the truck    Esc or Start: menu"
 
 
 ## The work order's lines (as the plane's).
@@ -148,12 +166,19 @@ func _show_job() -> void:
 			WorkOrder.clock(order.elapsed), WorkOrder.clock(order.par())])
 	var tank := "hopper" if order.seeding else "tank"
 	var onto := order.drifting_onto(order.elapsed)
-	if onto != "":
+	var flying := ops.status(drone, drone.mode) if ops != null else ""
+	if _note_left > 0.0 and _note != "":
+		lines.append(_note)
+	elif onto != "":
 		lines.append(onto)
 	elif loading:
 		lines.append("At the truck: a fresh battery, and the %s filling: %d%%" % [tank, roundi(drone.tank * 100.0)])
+	elif flying != "" and ops.running:
+		lines.append(flying)
 	elif order.done():
 		lines.append("Done: land on the pad by the truck" + ("" if order.own else " to be paid"))
+	elif flying != "":
+		lines.append(flying)
 	elif drone.tank <= 0.0:
 		lines.append("The %s's empty: land on the pad by the truck to fill it" % tank)
 	elif drone.battery < SprayDrone.LOW:
@@ -193,6 +218,8 @@ func _draw_map() -> void:
 		var at := order.rect.position + Vector2(k % order.cols, k / order.cols) * WorkOrder.CELL
 		_map.draw_rect(Rect2(to_map.call(at), cell), WET if order.coats[k] == 1 else TWICE)
 	_map.draw_rect(Rect2(to_map.call(order.rect.position), order.rect.size * scale), Color(1.0, 0.6, 0.15), false, 1.5)
+	if ops != null and drone.mode in ["Route", "A-B"]:
+		_draw_route(to_map)
 	var t: Vector2 = to_map.call(Vector2(truck_at.x, truck_at.z))
 	_map.draw_rect(Rect2(t - Vector2(5, 5), Vector2(10, 10)), Color(0.85, 0.85, 0.8))
 	var d: Vector2 = to_map.call(Vector2(drone.global_position.x, drone.global_position.z))
@@ -201,6 +228,25 @@ func _draw_map() -> void:
 	var r := Vector2(-f.y, f.x)
 	_map.draw_colored_polygon(PackedVector2Array([d + f * 9.0, d - f * 6.0 + r * 6.0, d - f * 3.0, d - f * 6.0 - r * 6.0]),
 		Color(1.0, 0.85, 0.2) if drone.wrecked == "" else Color(1.0, 0.3, 0.2))
+
+
+## The route on the map: the passes left, the breakpoint, and A-B's points.
+func _draw_route(to_map: Callable) -> void:
+	if ops.kind == drone.mode:
+		for i in range(ops.bot.at_pass, ops.bot.passes.size()):
+			var line: Array = ops.bot.passes[i]
+			var from: Vector2 = ops.bot.resume if i == ops.bot.at_pass and ops.bot.resume != Vector2.INF else line[0]
+			_map.draw_line(to_map.call(from), to_map.call(line[1]), ROUTE, 1.0)
+		if ops.bot.resume != Vector2.INF:
+			var at: Vector2 = to_map.call(ops.bot.resume)
+			_map.draw_line(at - Vector2(4, 4), at + Vector2(4, 4), POINT, 2.0)
+			_map.draw_line(at - Vector2(4, -4), at + Vector2(4, -4), POINT, 2.0)
+	if drone.mode == "A-B":
+		for p: Vector2 in [ops.a, ops.b]:
+			if p != Vector2.INF:
+				_map.draw_circle(to_map.call(p), 4.0, POINT)
+		if ops.a != Vector2.INF and ops.b != Vector2.INF:
+			_map.draw_line(to_map.call(ops.a), to_map.call(ops.b), POINT, 1.5)
 
 
 func _label(size: int, preset: Control.LayoutPreset, offset: Vector2) -> Label:

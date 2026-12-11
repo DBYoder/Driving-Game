@@ -840,6 +840,54 @@ Where the work goes: the Kalona work is on the `kalona` branch (pull request #20
   flown by the drone itself, with the pilot watching.
 - **Not decided here:** nothing the owner needs to answer yet.
 
+### A23. Route and A-B modes (done)
+- **Why:** the drone plan's step 4. A real T25 flies most of a field by itself: the pilot
+  plans it on the controller and watches. The owner's "real time" stays: it flies at the
+  T25's own pace, and nothing's sped up.
+- **How DJI's work** (the Agras manuals and DJI's own pages): Route plans the field on the
+  controller's map and flies it all; A-B has the pilot hover at one end of a pass and mark
+  A, fly to its other end and mark B, then flies passes parallel to that line, to the right
+  of it unless told left, with the nose pointing from A to B the whole way. Either way, a
+  touch of a stick stops it: it hovers, records a breakpoint, and is the pilot's to fly.
+  Going on flies it back to the breakpoint and on. Obstacle bypass is off by default.
+- **What's in:**
+  - **The modes:** V or X goes round M+, Manual, Route and A-B; the controller's screen says
+    which. Go is T or B: it starts it, and while it flies, stops it.
+  - **Route:** the job's planned from its work order: the passes a swath apart along the
+    field (or, on a pasture, the thistle patches), past what's already sprayed or seeded.
+    The map shows the passes still to fly. Go flies it: up off the pad, along each pass, its
+    nose along it, spraying (or spreading) on the pass and off between them.
+  - **A-B:** hover at one end of a pass and go marks A; fly down the pass (spraying it, if
+    you like) and hover at its other end, and go marks B (at least 10 m from A). It picks
+    the side the field's on, flies the passes parallel to A-B a swath apart, nose from A to
+    B, and ends when the next would miss the field. The map shows A, B, the line and the
+    passes. Once it's flown, go marks a new A.
+  - **The truck:** with the tank or hopper empty or the battery low, it flies itself back to
+    the truck and lands. Once the truck's done, go sends it back to where it stopped and on.
+  - **Stopping:** go, or any stick past a touch, stops it where it is: it hovers, and if it
+    was on a pass, that's its breakpoint (an X on the map). It's then yours to fly as M+.
+    Changing the mode, a crash or Start over stops it too, the breakpoint kept.
+  - **The screen's lines:** "Flying the route: pass 3 of 12 (a stick or go stops it)", "back
+    to the truck", "Stopped at its breakpoint: go (T or B) to fly back to it and on", and
+    what each A-B press did ("A marked: fly down the pass ...") for a few seconds.
+  - Route and A-B fly at M+'s 7 m/s with M+'s height held over the crop, and the radar
+    brakes short of a tree or pole as in M+. The poles and wires aren't planned round: the
+    job's strips have none in them.
+  - `--drone-mode=Route` (with `--drone-air`) puts the drone partway through a job flying
+    the route, for pictures.
+- **Fixed on the way:** the pad's X (the mode, since A21) and now T are also the car's
+  Recover, and pressing them in a drone sent it back to its pad. And the next drone job after a QA walk had no pilot on the
+  sticks.
+- **Checked:** unit tests (the modes going round, Route flying a job by itself to the truck
+  and back on, a stick stopping it at its breakpoint and go flying back to it, A-B's marks
+  and passes toward the field and its end). `--qa-drone` goes on to a Route leg: V twice to
+  Route, go, 45 s of it flying by itself and spraying with no crash, then a stick stops it at
+  its breakpoint. Pictures of a route flying checked.
+- **Not yet:** touch controls and the drone's own sound, as before. A-B's left or right is
+  the side the field's on; there's no key to swap it.
+- **Next (A24):** the drone plan's step 5, the 40 L drone and the trailer: whole fields,
+  three batteries to keep charged.
+
 ---
 
 ## B. Waiting for the owner
@@ -867,13 +915,15 @@ Where the work goes: the Kalona work is on the `kalona` branch (pull request #20
   thistles with it (A22: the farm's Move cattle, The pastures' thistles, How: your drone) and
   say whether the patches are worth the time against hiring it done. In February, with the
   spreader ($999 in the hangar), frost seed a pasture's clover with it: it's real time, about
-  80 minutes for a whole pasture, flown in pieces. Say if that's too long.
+  80 minutes for a whole pasture, flown in pieces. Say if that's too long. Then try Route
+  and A-B (A23: V or X for the mode, T or B to go and stop) and say whether watching it fly
+  is fun, and whether stopping it with a stick and flying a corner by hand works.
 - **Decide on a way to try the Kalona games** without building them. For example, a preview
   page beside the web site, with the site itself staying the driving game.
 - **Decide on the farm's pace** (the targets in A3).
 - **Where to start on the drones:** decided (real names, real prices financed, real time,
-  drones on your farm); the plan's steps 1 to 3 are built (A19 to A21), and the drone on
-  your own farm (A22): the pastures' thistles, sprayed by your drone, and clover frost
+  drones on your farm); the plan's steps 1 to 4 are built (A19 to A21, A23), and the drone
+  on your own farm (A22): the pastures' thistles, sprayed by your drone, and clover frost
   seeded with its spreader. Say if you'd rather go somewhere else.
 - **Say "merge"** for pull request #20 into `kalona`, and later `kalona` into `main`.
 
@@ -881,6 +931,9 @@ Where the work goes: the Kalona work is on the `kalona` branch (pull request #20
 
 ## Done
 (Newest first.)
+- **A23. Route and A-B modes.** The drone flies a job by itself: Route from the plan on the
+  controller's map, A-B from a pass you mark. It goes back to the truck for a refill and on
+  to where it stopped; a stick or go stops it at a breakpoint.
 - **A22. The drone on your own farm.** The pastures' thistles: they spread and take their
   share of the grass, sprayed hired or by your drone, patch by patch for just the 2,4-D.
   And red clover frost seeded in February and March, hired or with the drone's spreading

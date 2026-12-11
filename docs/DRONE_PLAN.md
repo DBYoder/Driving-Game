@@ -137,19 +137,20 @@ Real ag drones use the standard Mode 2 sticks (DJI's default): the left stick cl
 descends and turns it; the right stick moves it forward, back and sideways. A gamepad is
 already that controller.
 
+As built (A21, A23):
+
 | | Gamepad | Keyboard |
 |---|---|---|
 | Forward, back, sideways | Right stick | W A S D |
-| Climb, descend | Left stick up, down (with the height held: nudges the height over the crop) | R, F |
-| Turn | Left stick left, right | Q, E |
-| Spray on, off (hand-flown) | A | Space |
-| Start, pause the route | X | T |
-| Mode: Route, A-B, M+, Manual | Y | M |
-| Come back to the truck | Hold B | Hold H |
-| Camera: from the truck, the drone's camera, behind it | Right shoulder | C |
+| Climb, descend | Left stick up, down (with the height held: nudges the height over the crop) | Shift, Ctrl or ↑ ↓ |
+| Turn | Left stick left, right | Q, E or ← → |
+| Spray (hand-flown) | A, held | Space, held |
+| Go, stop (Route, A-B) | B | T |
+| Mode: M+, Manual, Route, A-B | X | V |
+| Back to the truck (start over) | Back | R |
+| Camera: from the truck, the drone's camera, behind it | Y | C |
 
-(The plane's bindings stay as they are. The keyboard's R and T are Restart and Recover in
-the car now, so these would need sorting out when it's built.)
+(The plane's bindings stay as they are.)
 
 The modes, as DJI names them:
 - **Route:** the field's planned (its edge, the obstacles); the drone flies all of it.
@@ -221,9 +222,11 @@ Each step a piece that works and can be played on its own.
    spray drone's swath is across the way it's going, not across its nose (it flies a pass
    backward or sideways as often as forward), and the pilot has to stand up on something
    by the truck to see it over corn.
-4. **Route and A-B modes.** The field planned from the job (its edge, the poles and the
-   wires marked), the passes flown by themselves with the stop to refill and the pick-up
-   where it stopped, in real time.
+4. **Route and A-B modes (done, A23).** The field planned from the job, the passes flown
+   by themselves with the stop to refill and the pick-up where it stopped, in real time.
+   A stick or go stops it at a breakpoint, as DJI's do. The poles and wires aren't planned
+   round: the job's strips have none in them, and the radar brakes short of a pole or tree
+   as in M+.
 5. **The 40 L drone and the trailer.** Whole fields, three batteries to keep charged.
 6. **The US-made big drone.**
 7. **The swarm.** Three drones on one field, and night jobs.

@@ -43,7 +43,7 @@ func plan(order: WorkOrder, pad_: Vector3) -> void:
 			lines.append([Vector2(r.position.x + 1.5, r.position.y + off), Vector2(r.end.x - 1.5, r.position.y + off)])
 		else:
 			lines.append([Vector2(r.position.x + off, r.position.y + 1.5), Vector2(r.position.x + off, r.end.y - 1.5)])
-	if order.start_wet > 0:  # (seeding flown again, CloverJob: just the passes not seeded yet)
+	if order.wet > 0:  # (some of it done already: seeding flown again, CloverJob, or a route after flying by hand)
 		lines = lines.filter(func(line: Array) -> bool: return _left(order, line) > 0.2)
 		if lines.is_empty():
 			passes = []
