@@ -1,0 +1,203 @@
+class_name DroneHud
+extends CanvasLayer
+## The drone's gauges (docs/DRONE_PLAN.md, "The views"; BACKLOG A21). The controller's
+## screen at the bottom right, as on the real one (the DJI RC Plus has a 7-inch screen): a
+## map of the job's field, north up, with what's wet, the drone and which way it's facing,
+## and the truck. Under the map: the tank, the battery and the time it's got, the speed, the
+## height over the crop, the mode and the spray. The job is at the top left, as the plane's is
+## (FlightHud); warnings are in the middle, and the keys show for the first few seconds.
+
+const HINT_SHOWN := 14.0
+const HINT_FADE := 1.5
+const MAP := Vector2(250, 170)
+const SCREEN := Vector2(270, 262)
+const FIELD := Color(0.24, 0.36, 0.2)
+const WET := Color(0.3, 0.62, 0.95)
+const TWICE := Color(0.55, 0.85, 1.0)
+
+var drone: SprayDrone
+var order: WorkOrder  ## the job (DroneFlight's)
+var truck_at := Vector3.ZERO  ## the pad by the truck
+var warning := ""  ## DroneFlight's (out of sight, the edge of the map)
+var loading := false  ## at the truck: the battery swapped and the tank filling (DroneFlight says)
+var wind := Vector2.ZERO
+var _screen: Panel
+var _map: Control
+var _readout: Label
+var _job: Label
+var _alert: Label
+var _message: Label
+var _hint: Label
+var _view: Label
+var _clock := 0.0
+var _message_left := 0.0
+var _view_left := 0.0
+var _redrawn := 0.0
+
+
+func setup(d: SprayDrone) -> void:
+	drone = d
+	layer = 1
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_screen = Panel.new()
+	var frame := StyleBoxFlat.new()
+	frame.bg_color = Color(0.05, 0.06, 0.07, 0.86)
+	frame.border_color = Color(0.2, 0.21, 0.22)
+	frame.set_border_width_all(6)
+	frame.set_corner_radius_all(10)
+	_screen.add_theme_stylebox_override("panel", frame)
+	_screen.custom_minimum_size = SCREEN
+	add_child(_screen)
+	_screen.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE)
+	_screen.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_screen.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_screen.position += Vector2(-18, -18)
+	_map = Control.new()
+	_map.position = Vector2(10, 10)
+	_map.size = MAP
+	_map.clip_contents = true
+	_map.draw.connect(_draw_map)
+	_screen.add_child(_map)
+	_readout = Label.new()
+	_readout.add_theme_font_size_override("font_size", 15)
+	_readout.add_theme_color_override("font_color", Color(0.92, 0.95, 0.92))
+	_readout.position = Vector2(12, MAP.y + 14)
+	_screen.add_child(_readout)
+	_alert = _label(30, Control.PRESET_CENTER_TOP, Vector2(0, 24))
+	_alert.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_message = _label(40, Control.PRESET_CENTER, Vector2(0, -200))
+	_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_view = _label(22, Control.PRESET_CENTER_TOP, Vector2(0, 72))
+	_view.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hint = _label(15, Control.PRESET_BOTTOM_LEFT, Vector2(24, -24))
+	_job = _label(20, Control.PRESET_TOP_LEFT, Vector2(24, 18))
+	visible = false
+
+
+## Back to the start: the keys again.
+func restart() -> void:
+	_clock = 0.0
+	_message_left = 0.0
+	_message.text = ""
+
+
+func message(text: String, seconds := 4.0) -> void:
+	_message.text = text
+	_message_left = seconds
+
+
+func show_view(text: String) -> void:
+	_view.text = text
+	_view_left = 2.5
+
+
+func _process(delta: float) -> void:
+	if drone == null or not visible:
+		return
+	if not get_tree().paused:
+		_clock += delta
+	var left := drone.seconds_left()
+	_readout.text = "TANK %d%%    BATTERY %d%% (%s)\n%.1f m/s    %s\n%s    SPRAY %s" % [roundi(drone.tank * 100.0),
+		roundi(drone.battery * 100.0), WorkOrder.clock(left) if drone.motors else "--:--", drone.speed(),
+		"on the ground" if drone.on_ground else "%.1f m over the crop" % maxf(drone.height(), 0.0), drone.mode,
+		"ON" if drone.spraying() else ("on" if drone.spray else "off")]
+	var low := not drone.on_ground and drone.battery < SprayDrone.LOW
+	if drone.wrecked == "" and low:
+		_alert.text = "LOW BATTERY: bring it back" if drone.battery >= SprayDrone.CRITICAL else "BATTERY CRITICAL: coming down"
+		_alert.add_theme_color_override("font_color", Color(1.0, 0.35, 0.25) if fmod(_clock, 0.5) < 0.3 else Color(1, 1, 1))
+	elif drone.braking:
+		_alert.text = "Obstacle ahead: stopped"
+		_alert.add_theme_color_override("font_color", Look.GOLD)
+	else:
+		_alert.text = warning
+		_alert.add_theme_color_override("font_color", Look.GOLD)
+	_message_left -= delta
+	if _message_left <= 0.0 and drone.wrecked == "":
+		_message.text = ""
+	_view_left -= delta
+	_view.visible = _view_left > 0.0
+	_hint.text = _keys()
+	_hint.modulate.a = 1.0 if get_tree().paused else clampf((HINT_SHOWN + HINT_FADE - _clock) / HINT_FADE, 0.0, 1.0)
+	_show_job()
+	_redrawn += delta
+	if _redrawn > 0.2:
+		_redrawn = 0.0
+		_map.queue_redraw()
+
+
+func _keys() -> String:
+	return "W A S D or the right stick: move    Shift / Ctrl, ↑ ↓ or the left stick: up, down (left stick up: take off)\n" \
+		+ "Q / E, ← → or the left stick: turn    Space or A: spray    V or X: M+ or Manual    C or Y: camera\n" \
+		+ "R or Back: back to the truck    Esc or Start: menu"
+
+
+## The work order's lines (as the plane's).
+func _show_job() -> void:
+	_job.visible = order != null
+	if order == null:
+		return
+	var lines := ["%s: %d acres, %s" % [order.title, roundi(order.acres()), order.product]]
+	var here := drone.global_position
+	var way := order.bearing_from(here)
+	lines.append("%s    Wind: %s" % ["Over the field" if way == "here" else "The field: " + way, Wind.describe(wind)])
+	lines.append("Wet: %d%%    Drifted off: %d%%    Time: %s of %s" % [floori(order.coverage() * 100.0), roundi(order.drift_share() * 100.0),
+		WorkOrder.clock(order.elapsed), WorkOrder.clock(order.par())])
+	var onto := order.drifting_onto(order.elapsed)
+	if onto != "":
+		lines.append(onto)
+	elif loading:
+		lines.append("At the truck: a fresh battery, and the tank filling: %d%%" % roundi(drone.tank * 100.0))
+	elif order.done():
+		lines.append("Done: land on the pad by the truck to be paid")
+	elif drone.tank <= 0.0:
+		lines.append("The tank's empty: land on the pad by the truck to fill it")
+	elif drone.battery < SprayDrone.LOW:
+		lines.append("The battery's low: land on the pad by the truck for a fresh one")
+	elif drone.on_ground and order.coverage() == 0.0:
+		lines.append("Left stick up (Shift) to take off, then spray it 3 m over the crop, a swath (7 m) apart")
+	elif order.coverage() == 0.0:
+		lines.append("Spray it 3 m over the crop, a swath (7 m) apart")
+	_job.text = "\n".join(lines)
+
+
+## The map: the field, what's wet, the truck and the drone, north up.
+func _draw_map() -> void:
+	_map.draw_rect(Rect2(Vector2.ZERO, MAP), Color(0.11, 0.13, 0.11))
+	if order == null:
+		return
+	var bounds := order.rect.expand(Vector2(truck_at.x, truck_at.z)).grow(12.0)
+	var scale := minf(MAP.x / bounds.size.x, MAP.y / bounds.size.y)
+	var off := (MAP - bounds.size * scale) / 2.0
+	var to_map := func(p: Vector2) -> Vector2: return off + (p - bounds.position) * scale
+	_map.draw_rect(Rect2(to_map.call(order.rect.position), order.rect.size * scale), FIELD)
+	var cell := Vector2.ONE * WorkOrder.CELL * scale
+	for k in order.cols * order.rows:
+		if order.coats[k] == 0:
+			continue
+		var at := order.rect.position + Vector2(k % order.cols, k / order.cols) * WorkOrder.CELL
+		_map.draw_rect(Rect2(to_map.call(at), cell), WET if order.coats[k] == 1 else TWICE)
+	_map.draw_rect(Rect2(to_map.call(order.rect.position), order.rect.size * scale), Color(1.0, 0.6, 0.15), false, 1.5)
+	var t: Vector2 = to_map.call(Vector2(truck_at.x, truck_at.z))
+	_map.draw_rect(Rect2(t - Vector2(5, 5), Vector2(10, 10)), Color(0.85, 0.85, 0.8))
+	var d: Vector2 = to_map.call(Vector2(drone.global_position.x, drone.global_position.z))
+	d = d.clamp(Vector2(6, 6), MAP - Vector2(6, 6))
+	var f := Vector2(drone.forward().x, drone.forward().z)
+	var r := Vector2(-f.y, f.x)
+	_map.draw_colored_polygon(PackedVector2Array([d + f * 9.0, d - f * 6.0 + r * 6.0, d - f * 3.0, d - f * 6.0 - r * 6.0]),
+		Color(1.0, 0.85, 0.2) if drone.wrecked == "" else Color(1.0, 0.3, 0.2))
+
+
+func _label(size: int, preset: Control.LayoutPreset, offset: Vector2) -> Label:
+	var label := Label.new()
+	label.add_theme_font_size_override("font_size", size)
+	label.add_theme_color_override("font_color", Color(1, 1, 1))
+	Look.over_world(label, size)
+	add_child(label)
+	label.set_anchors_and_offsets_preset(preset, Control.PRESET_MODE_MINSIZE)
+	label.grow_horizontal = Control.GROW_DIRECTION_BEGIN if offset.x < 0 else Control.GROW_DIRECTION_END
+	if preset == Control.PRESET_CENTER or preset == Control.PRESET_CENTER_TOP:
+		label.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	label.grow_vertical = Control.GROW_DIRECTION_BEGIN if offset.y < 0 and preset != Control.PRESET_CENTER \
+		else Control.GROW_DIRECTION_END
+	label.position += offset
+	return label

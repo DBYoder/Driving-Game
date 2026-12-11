@@ -6,8 +6,8 @@ thing as a game can be. Researched on 2026-12-10. The sources are listed at the 
 something couldn't be confirmed it says so.
 
 **Decided (the owner, 2026-12-11):** real names, real prices financed on the farm's line,
-real time (no speeding up), and a drone you own works your own farm too. Steps 1 and 2 are
-built (BACKLOG A19, A20); step 3, the DJI Agras T25, is next (A21).
+real time (no speeding up), and a drone you own works your own farm too. Steps 1 to 3 are
+built (BACKLOG A19 to A21); the drone on your own farm is next (A22).
 
 ## What's real, in short
 
@@ -212,10 +212,13 @@ Each step a piece that works and can be played on its own.
    certificate. Still paid from the farm's bank.
 2. **The Part 107 test (done, A20).** A short quiz in the BQA quiz's style, on the real
    test's topics; 70% to pass; $175 a try. Passing it opens the drone store.
-3. **The first drone, hand-flown.** The 20 L drone: its model and look, the flight model
-   above (position mode, the height held over the crop, the battery, the tank), the
-   controls and the three views, the truck to refill at, and the small jobs. M+ and Manual
-   only. A `--qa-drone` walk like `--qa-fly`.
+3. **The first drone, hand-flown (done, A21).** The 20 L drone: its model and look, the
+   flight model above (position mode, the height held over the crop, the battery, the
+   tank), the controls and the three views, the truck to refill at, and the small jobs. M+
+   and Manual only. A `--qa-drone` walk like `--qa-fly`. Two things found building it: a
+   spray drone's swath is across the way it's going, not across its nose (it flies a pass
+   backward or sideways as often as forward), and the pilot has to stand up on something
+   by the truck to see it over corn.
 4. **Route and A-B modes.** The field planned from the job (its edge, the poles and the
    wires marked), the passes flown by themselves with the stop to refill and the pick-up
    where it stopped, in real time.

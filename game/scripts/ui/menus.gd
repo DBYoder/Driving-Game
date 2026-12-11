@@ -16,6 +16,7 @@ signal to_driving  ## the hub's Highways 1 & 22: main opens the driving title (o
 signal to_hub  ## the driving title's Back to Kalona: main opens the hub (in the Casey's)
 signal haul(farm: Farm)  ## your farm's Go to the sale, hauling your own: main drives the haul (then FarmMenus.hauled)
 signal fly(day: String)  ## Crop dusting's Today's job (`day`) or Free jobs (""): main starts the flight (Main.start_flight)
+signal fly_drone  ## Crop dusting's Drone jobs: main starts one (Main.start_drone)
 signal quit
 
 const VERSION := "v0.9.15"
@@ -24,7 +25,7 @@ const SETTINGS := [["preset", "Graphics"], ["render_scale", "Resolution"], ["sce
 	["radio_volume", "Radio"], ["rumble", "Controller rumble"], ["shake", "Camera shake"], ["ghost", "Ghost car"], ["touch_controls", "Touch controls"], ["farm_notes", "Notes on the farm"]]
 
 var job_card: Menu  ## the crop duster's job done: the pay (main opens it: open_job_card)
-var duster_title: Menu  ## Crop dusting's start screen: today's job (and its board), free jobs, the hangar
+var duster_title: Menu  ## Crop dusting's start screen: today's job (and its board), free jobs, drone jobs, the hangar
 var hangar_game: HangarMenus  ## the hangar: the crop duster's store (BACKLOG A19)
 var job_leader := ""  ## on the job card, after a daily job: where it placed on the leaderboard (or that it's on its way)
 var _job_pending := {}  ## the daily job on its way to the leaderboard (Leaderboard.sale_body)
@@ -78,8 +79,11 @@ func setup(path: String) -> void:
 	job_card.add_button("next", "Take the next job")
 	job_card.add_button("home", "Back to Kalona")
 	duster_title = new_menu(self, "CROP DUSTING", "Out of the Kalona airpark", "center", 40, 8)
+	duster_title.set_row_size(24)
+	duster_title.set_tight()  # (five lines, with the day's ten best over them)
 	duster_title.add_button("today", "Today's job")
 	duster_title.add_button("free", "Free jobs")
+	duster_title.add_button("drone", "Drone jobs")
 	duster_title.add_button("hangar", "The hangar")
 	duster_title.add_button("back", "Back to Kalona")
 	duster_title.chosen.connect(_on_duster_title)
@@ -269,6 +273,13 @@ func _on_duster_title(id: String) -> void:
 				duster_title.set_subtitle("Crop dusting from the Kalona airpark")
 			else:
 				fly.emit(day)
+		"drone":
+			if records_path != "" and Drones.owned(records_path).is_empty():
+				duster_title.set_subtitle("Drone jobs need a drone: the hangar sells one, once you've passed Part 107")
+			elif fly_drone.get_connections().is_empty():  # (no main: the tests)
+				duster_title.set_subtitle("Drone jobs round the Kalona airpark")
+			else:
+				fly_drone.emit()
 		"hangar":
 			hangar_game.open()
 		"back":
@@ -284,13 +295,13 @@ static func duster_card(day: String, board: Dictionary, best: float, kit := {}) 
 	var lines := [["Today's job, %s: wind %s" % [Challenge.describe_date(day), Wind.describe(Wind.for_day(day))], 22, Look.INK],
 		["The same field and wind for everyone today. Your score is the job's pay: spray it even, keep it on the field, don't crash; up to $%d more for beating the par time, and under the wires pays $%d a span." % [roundi(WorkOrder.TIME_BONUS), roundi(WorkOrder.UNDER_BONUS)], 16, Look.SOFT]]
 	if not kit.is_empty():
-		lines.append(["Free jobs fly with %s from your farm; today's job, the plane as it came, the same as everyone's." % DusterKit.describe(kit), 16, Look.SOFT])
+		lines.append(["Free jobs fly with %s from your farm (today's job, the plane as it came)." % DusterKit.describe(kit), 16, Look.SOFT])
 	if not is_nan(best):
 		lines.append(["Your best today: %s" % DusterRecords.money(best), 20, Look.RED])
 	for line: Array in lines:
 		var label := CarSelect._label(line[0], line[1], line[2])
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		label.custom_minimum_size.x = 640
+		label.custom_minimum_size.x = 780
 		box.add_child(label)
 	if board.get("error", "") == "off":
 		return box
@@ -299,7 +310,7 @@ static func duster_card(day: String, board: Dictionary, best: float, kit := {}) 
 	box.add_child(gap)
 	box.add_child(CarSelect._label("TODAY'S TEN BEST", 18, Look.RED))
 	box.add_child(CarSelect._label("Loading...", 16, Look.SOFT) if board.is_empty()
-		else FarmCards.sales_table(board, "No jobs flown yet today: be the first"))
+		else FarmCards.sales_table(board, "No jobs flown yet today: be the first", 2))
 	return box
 
 

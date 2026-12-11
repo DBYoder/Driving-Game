@@ -252,6 +252,10 @@ game/                  Godot 4.6.3 project (GL Compatibility renderer)
   scripts/hazards/     deer
   scripts/barn/        the Kalona Sales Barn: the cattle market, the sale day, the auction,
                        the regulars, the notebook, the ring in 3D, the chant, the records
+  scripts/plane/       the crop duster: the plane and its flight, work orders, the wind and
+                       drift, the wires and tree crowns, the kit, the Part 107 test
+  scripts/drone/       the spray drones: the DJI Agras T25 and how it flies, its truck, the
+                       drone jobs, the controller's screen and the views
   scripts/ui/          the HUD, results, the garage (car select), the Kalona hub, the title
                        screen and menus
   scripts/autoload/    the controls and the player's settings

@@ -391,22 +391,32 @@ static func sale_card(day: String, board: Dictionary) -> Control:
 
 
 ## A day's ten best daily sales (or daily jobs: `none` says there are none yet): name and score.
-static func sales_table(board: Dictionary, none := "No sales yet today: be the first") -> Control:
+static func sales_table(board: Dictionary, none := "No sales yet today: be the first", halves := 1) -> Control:
 	if not board.get("ok", false):
 		return CarSelect._label("Couldn't reach the leaderboard (%s)" % board.get("error", "?"), 18, Look.SOFT)
 	var entries: Array = board.get("scores", [])
 	if entries.is_empty():
 		return CarSelect._label(none, 16, Look.SOFT)
+	# In `halves` side by side (the first half down the left), for a screen short of room.
 	var grid := GridContainer.new()
-	grid.columns = 3
+	grid.columns = 3 * halves
 	grid.add_theme_constant_override("h_separation", 22)
 	grid.add_theme_constant_override("v_separation", 1)
-	for i in entries.size():
-		var e: Dictionary = entries[i]
-		for text: String in ["%d." % (i + 1), String(e.get("name", "")), SaleRingScreen._signed(float(e.get("score", 0)))]:
-			var label := CarSelect._label(text, 16, Look.INK)
-			label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-			grid.add_child(label)
+	var rows := ceili(entries.size() / float(halves))
+	for row in rows:
+		for half in halves:
+			var i := row + half * rows
+			var texts := ["", "", ""]
+			if i < entries.size():
+				var e: Dictionary = entries[i]
+				texts = ["%d." % (i + 1), String(e.get("name", "")), SaleRingScreen._signed(float(e.get("score", 0)))]
+			for n in 3:
+				var label := CarSelect._label(texts[n], 16, Look.INK)
+				label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+				if n == 0 and half > 0:
+					label.custom_minimum_size.x = 48.0  # (a gap between the halves)
+					label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+				grid.add_child(label)
 	var center := CenterContainer.new()
 	center.add_child(grid)
 	return center

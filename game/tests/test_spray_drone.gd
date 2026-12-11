@@ -231,6 +231,13 @@ func test_sold_in_the_hangar() -> void:
 	fm.farm = Farm.start("2026-12-10", fm.market, 7)
 	fm.farm.cash = 4000.0
 	menus.open_duster(menus.hub)
+	var title := menus.duster_title
+	var flew := []
+	menus.fly_drone.connect(func(): flew.append(true))
+	title.open(Menus._line(title, "drone"))
+	title.accept()
+	check(flew.is_empty() and title._subtitle.text == "Drone jobs need a drone: the hangar sells one, once you've passed Part 107",
+		"Drone jobs, with no drone: %s" % title._subtitle.text)
 	hg.open()
 	var line := func() -> String: return String(hg.hangar.items[Menus._line(hg.hangar, "t25")].text)
 	check(line.call() == "The DJI Agras T25, a 20 L spray drone ready to fly: $18,989 on the farm's line, with Part 107", line.call())
@@ -246,6 +253,11 @@ func test_sold_in_the_hangar() -> void:
 	check(Drones.owned(records) == {"t25": true} and line.call() == "The DJI Agras T25 spray drone: yours", line.call())
 	check(hg.buy_drone("t25") == "The DJI Agras T25's yours already" and fm.farm.cash == 4000.0 - 18989.0, "once")
 	check(hg.hangar.fits(), "the hangar fits 720 high with it (%d)" % hg.hangar._panel.get_combined_minimum_size().y)
+	hg.hangar.back()
+	check(title.visible and title.selected_id() == "hangar", "back to Crop dusting")
+	title.open(Menus._line(title, "drone"))
+	title.accept()
+	check(flew == [true], "Drone jobs: out to fly it")
 	# Not past the line.
 	fm.farm.cash = -fm.farm.bank.line + 10000.0
 	Drones.add(records, "t25")

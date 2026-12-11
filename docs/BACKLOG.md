@@ -635,16 +635,77 @@ Where the work goes: the Kalona work is on the `kalona` branch (pull request #20
   again once passed, and not over the line. The test's screen fits 720 high with the why.
 - **Next:** the first drone (A21) needs the certificate.
 
-### A21. The first drone, the DJI Agras T25 (next)
+### A21. The first drone, the DJI Agras T25 (done)
 - **Why:** the owner's answers to the drone plan: real names, real prices financed, real
   time, and a drone you own works your own farm too.
-- **What:** the T25 in the hangar at its ready-to-fly price ($18,989 with batteries and a
-  charger), financed on the farm's line, once you've passed Part 107. Flown by hand from
-  the truck by the field in real time: Mode 2 sticks, the radar holding it 3 m over the
-  crop, a 20 L tank and a battery that each last a few minutes, the truck to swap and
-  refill, the controller's screen as the gauges. Small jobs the plane can't do: odd
-  corners, by farmyards, the creek and the wires.
-- **Then (A22):** the drone on your own farm: spraying the pastures' weeds, seeding cover.
+- **What's in:**
+  - **In the hangar** at its ready-to-fly price, $18,989 (the drone, spare batteries and a
+    charger), on the farm's line, once you've passed Part 107 (A20). Bought once; kept in
+    the records.
+  - **Drone jobs**, a line on Crop dusting's start screen (it says the hangar sells one
+    until you have it). A strip 70 m by 220 m (3.8 acres) of a corn or bean field the plane
+    does badly: by a farmyard, along the creek, or along the road and its wires, out of the
+    airpark. The strip starts where the crop does (past the grass along the road or a
+    yard's lawn), with no tree or building in it.
+  - **The truck** parked off the crop by the strip: the farm's pickup and a trailer with the
+    nurse tank and its pump, a generator, the batteries charging, a table, the pilot's
+    step stand (eyes over the corn) and the landing pad. Landed on the pad with the motors
+    off, it gets a fresh battery in 15 s and the tank filled in 50 s from empty.
+  - **How it flies** (`SprayDrone`), in real time: Mode 2 sticks (left: up and down, turn;
+    right: forward, back and sideways; W A S D, Shift and Ctrl, Q and E on the keys). M+ holds
+    it 3 m over the crop on its radar and brakes short of a tree, pole or building ahead;
+    Manual holds a height on the barometer and doesn't brake (V or X). 7 m/s in M+, 10 in
+    Manual. A 20 L tank sprays a 7 m swath at 2 gallons an acre (about 2.6 acres a tank),
+    the swath across the way it's going whichever way the nose points; the battery lasts
+    about 8 minutes full, longer as the tank empties, and low it says to come back, then
+    lands where it is. Too much wind carries it.
+  - **The views** (C or Y): from the truck (the pilot on the stand), the drone's camera, and
+    behind it. The gauges are the controller's screen: a map of the strip with what's wet,
+    the truck and the drone, the tank, the battery and the time it has left, the speed, the
+    height, the mode and the spray; and the job's lines as the plane's.
+  - **The pay** is the plane's work order's: $28 an acre, the product wasted, fines for
+    drift onto the yard, the creek or a pasture, up to $100 for beating the par (the drone's
+    own: the passes at 7 m/s, the turns, the trips from the truck). A crash costs $2,500 in
+    parts, and a new drone's on the pad a few seconds later. Past 450 m from the pilot, the
+    gauges say to keep it in sight.
+  - The pause menu's Start over at the truck; Back to Kalona puts it all away.
+  - `--drone` starts a drone job (`--drone-air` a few passes in, `--drone-view=<n>`, for
+    pictures). `--qa-drone` walks a job end to end.
+- **Checked:** unit tests for the flight model (hands off it hovers, the sticks, the height
+  held over the crop, takeoff and landing, the tank and the battery, what it flies into),
+  the jobs (each strip all crop with no tree in it and the truck off the crop beside it, the
+  same job each time, the par), the job itself (by its truck, the radar reading the crop,
+  the truck's battery and tank, paid on the pad once, a crash and back, out of sight, the
+  next job, the swath flown sideways), and the hangar and Drone jobs lines. `--qa-drone`:
+  the bot flies a whole job from the Drone jobs line (100% wet, back to the truck once,
+  paid, in 8:15 against a par of 8:40), the next job, the views, a crash, the pause menu.
+  Pictures from each view checked.
+- **Found on the way:** Crop dusting's start screen ran past 720 high with a full board,
+  the kit and your best (865); its ten best are in two columns now, and it fits.
+- **Not yet:** touch controls for the drone (it's keys and a pad only), and the drone's own
+  sound. A drone job pays about $180, so paying the T25 off takes about a hundred; whole
+  fields come with the route modes and the bigger drone (the plan's steps 4 and 5).
+- **Next (A22):** the drone on your own farm: spraying the pastures' weeds, seeding cover.
+
+### A22. The drone on your own farm (next)
+- **Why:** the owner: "If you have a drone, then you should be able to use it on the farm."
+- **What a cattle farm round Kalona uses one for:** the thistles in its pastures (musk and
+  Canada thistle), sprayed in the spring or the fall, mostly spot by spot; and frost
+  seeding clover into a pasture in late winter (that's the drone's spreader, a part to buy).
+- **The plan, in pieces:**
+  1. **Weeds in the pastures** (the farm's model): a pasture's thistles spread through the
+     growing season, faster where it's overgrazed and thin, and take their share of what it
+     grows (the cattle graze round them). The pasture's line says how bad they are. Getting
+     them sprayed: hire it done (a ground rig, by the acre), or, with a drone, do it
+     yourself for just the product.
+  2. **Spraying your own pasture with the drone:** a drone job at your farm (its lane on
+     Highway 22, where the haul starts), the truck in the yard, the thistle patches marked
+     on the controller's map: fly to each and spray it. Real time, so it's patches, not the
+     whole 40 acres. What you got kills that share of them; the farm pays only the product.
+  3. **Frost seeding clover** with the drone's spreader, if a real price for it can be
+     found: better grass the next summer.
+- **Not decided here:** nothing the owner needs to answer yet; the numbers (how fast
+  thistles spread, what they cost in grass) get a source before they go in.
 
 ---
 
@@ -667,18 +728,24 @@ Where the work goes: the Kalona work is on the `kalona` branch (pull request #20
   turning round at the ends, whether the wet tint and the drift make sense, and the pay.
   Then buy the kit in the hangar (A18, A19) and say whether it's worth its price, and take
   the Part 107 test (A20).
+- **Fly a drone job (A21)** once you've bought the T25: how the sticks feel (Mode 2 on a
+  pad, or the keys), M+ against Manual, the three views, the trips back to the truck, and
+  whether a job's pay against the drone's price feels right.
 - **Decide on a way to try the Kalona games** without building them. For example, a preview
   page beside the web site, with the site itself staying the driving game.
 - **Decide on the farm's pace** (the targets in A3).
 - **Where to start on the drones:** decided (real names, real prices financed, real time,
-  drones on your farm); I've started on the plan's steps 1 to 3 (A19 to A21). Say if you'd
-  rather start somewhere else.
+  drones on your farm); the plan's steps 1 to 3 are built (A19 to A21), and the drone on
+  your own farm (A22) is next. Say if you'd rather go somewhere else.
 - **Say "merge"** for pull request #20 into `kalona`, and later `kalona` into `main`.
 
 ---
 
 ## Done
 (Newest first.)
+- **A21. The first drone, the DJI Agras T25.** Sold in the hangar at its real price on
+  the farm's line, flown by hand in real time on small jobs by yards, the creek and the
+  road, from a truck at the field's edge that swaps its battery and fills its tank.
 - **A20. The Part 107 test.** The FAA's remote pilot test in the hangar: 10 questions, 7 to
   pass, $175 a try on the farm's line; passing's kept.
 - **A19. The hangar.** The crop duster's store off Crop dusting's screen, paid from your

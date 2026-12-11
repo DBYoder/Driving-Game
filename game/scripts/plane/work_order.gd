@@ -75,7 +75,10 @@ var under := {}  ## the spans of wires flown under (PowerLines' pole index → t
 var buzzed := 0  ## head of cattle spooked by low passes (a cow spooked twice is two)
 var elapsed := 0.0  ## s on the job
 var swath := SWATH  ## m across, under the boom it's flown with (DusterKit: the wider one)
-var strip := Vector2.INF  ## where it's flown from: the strip's middle (x/z; INF: next to the field)
+var strip := Vector2.INF  ## where it's flown from: the strip's middle, or the drone's truck (x/z; INF: next to the field)
+var machine := "plane"  ## what flies it: "plane", or "drone" (DroneJob: its own par)
+var fall := FALL  ## m/s the droplets settle (under a drone's rotors, faster: DroneJob.FALL)
+var crash_cost := CRASH_COST  ## $ a crash (a drone's: its parts)
 var changed := false  ## (set by spray(): the field's tint wants redrawing)
 
 
@@ -201,7 +204,7 @@ func spray(pos: Vector3, right: Vector3, height: float, amount: float, t: float)
 
 ## Where the spray from `height` m over the crop lands, downwind (m on x/z).
 func drift(height: float) -> Vector2:
-	return wind * maxf(height, 0.0) / FALL
+	return wind * maxf(height, 0.0) / fall
 
 
 ## The square at `p` (world x/z), or -1 off the field.
@@ -265,6 +268,8 @@ func drifting_onto(t: float) -> String:
 ## of each; the loads it takes (a hopper sprays SWATH × PAR_CRUISE × SPRAY_SECONDS m²), each
 ## out to the field and back with a takeoff and a landing, and the reloads between.
 func par() -> float:
+	if machine == "drone":
+		return DroneJob.par(self)
 	var across := minf(rect.size.x, rect.size.y)
 	var along := maxf(rect.size.x, rect.size.y)
 	var passes := ceilf(across / SWATH)
@@ -295,7 +300,7 @@ func pay() -> Dictionary:
 	var fines := 0.0
 	for c: Array in complaints():
 		fines += c[2]
-	var wrecks := crashes * CRASH_COST
+	var wrecks := crashes * crash_cost
 	var bonus := under.size() * UNDER_BONUS
 	var time := time_pay()
 	return {"fee": fee, "wasted": wasted, "fines": fines, "crashes": wrecks, "bonus": bonus, "time": time,

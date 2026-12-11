@@ -1,0 +1,179 @@
+class_name QaDrone
+extends Node
+## A scripted walk through a drone job (docs/BACKLOG.md A21), the way a player would go:
+##   HighwayOne --headless --fixed-fps 60 -- --qa-drone --route=highway22
+## Crop dusting's Drone jobs line → the DJI Agras T25 on its pad by the truck at a strip of
+## field → the bot (DroneBot) takes off and flies the strip's passes in M+, back to the truck
+## for a fresh battery and the tank filled, and lands on the pad: paid (the job card) → the
+## next job (the truck by another field) → the three views → into the ground in Manual (a
+## crash, back on the pad) → the pause menu's lines for the drone, Start over at the truck,
+## Back to Kalona (the car and the hub put back). Checks each does what it should; prints a
+## report and exits 0/1. In real time: the job's about ten minutes of the game's clock.
+
+const DAY := "2026-07-13"  ## the day's wind (Wind): south-west at 7 mph
+const JOB_LIMIT := 1.6  ## the job should be done in this many of its par
+
+var main: Node
+var _steps: Array[Callable] = []
+var _wait := 0.0
+var _until := Callable()
+var _problems: Array[String] = []
+var _log: Array[String] = []
+var _bot: DroneBot
+var _crash := ""
+var _first := ""  ## the first job's title
+var _views: Array[String] = []
+var _lowest_battery := 1.0
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	var flight: DroneFlight = main.drone_flight
+	flight.crashed.connect(func(why: String): _crash = why)
+	flight.camera.view_changed.connect(func(view: String): _views.append(view))
+	flight.day = DAY
+	_steps = [
+		func():
+			_expect(flight.available(), "this route has the airpark")
+			var hub: Menu = main.menus.hub
+			_expect(hub.visible, "the game's at the hub")
+			hub.open(QaMenus._line(hub, "duster"))
+			hub.accept()
+			var title: Menu = main.menus.duster_title
+			_expect(title.visible and title.items.map(func(it): return it.id) == ["today", "free", "drone", "hangar", "back"],
+				"Crop dusting: today's job, free jobs, drone jobs or the hangar")
+			title.open(QaMenus._line(title, "drone"))
+			title.accept()
+			_hold(1.0),
+		func():
+			var order := flight.order
+			var drone := flight.drone
+			_expect(flight.active and drone.visible and flight.truck.visible and flight.hud.visible and flight.camera.current,
+				"Drone jobs: the drone, the truck, the controller's screen and the pilot's view")
+			_expect(order != null and order.machine == "drone" and order.swath == SprayDrone.SWATH and order.acres() > 3.0
+				and order.acres() < 4.5, "the job: %s, %.1f acres" % [order.title if order != null else "none", order.acres() if order != null else 0.0])
+			_expect(flight.on_pad() and not drone.motors and drone.tank == 1.0 and drone.battery == 1.0, "on the pad by the truck, full")
+			_expect(flight.camera.view_name() == "From the truck" and flight.camera.global_position.distance_to(flight.truck.pilot_eye()) < 0.1,
+				"looking from where the pilot stands")
+			_expect(_texts(flight.hud).contains("Left stick up (Shift) to take off"), "the gauges say how to start")
+			_expect(main.menus.driving.pause.items[_line("restart")].text == "Start over at the truck", "the pause menu's for the drone")
+			_first = order.title
+			_bot = DroneBot.new()
+			_bot.plan(order, flight.truck.pad())
+			flight.pilot = _bot
+			drone.driver = _bot
+			_hold(order.par() * JOB_LIMIT + 60.0, func() -> bool: return flight.paid),
+		func():
+			var order := flight.order
+			var card: Menu = main.menus.job_card
+			_expect(flight.paid and card.visible and get_tree().paused, "the strip done and landed on the pad: paid, the job card's up")
+			_expect(_crash == "" and order.crashes == 0, "no crash on the way (%s)" % _crash)
+			_expect(order.coverage() >= WorkOrder.DONE_AT, "%d%% of it wet" % roundi(order.coverage() * 100.0))
+			_expect(_bot.refills >= 1 and _lowest_battery > SprayDrone.CRITICAL, "back to the truck %d time(s) for a battery and a tank (the battery never under %d%%)" % [
+				_bot.refills, roundi(_lowest_battery * 100.0)])
+			_expect(order.drift_share() < 0.08 and order.complaints().is_empty(), "%d%% drifted off it, and no complaints" % roundi(order.drift_share() * 100.0))
+			_expect(order.elapsed < order.par() * JOB_LIMIT, "flown in %s against a par of %s" % [WorkOrder.clock(order.elapsed), WorkOrder.clock(order.par())])
+			var pay := order.pay()
+			_expect(pay.total > 0.0 and _texts(card).contains(order.title), "the job card: %s (%s flying it, %s of product wasted)" % [
+				DusterRecords.money(pay.total), DusterRecords.money(pay.fee), DusterRecords.money(pay.wasted)])
+			card.open(QaMenus._line(card, "next"))
+			card.accept()
+			_hold(1.0),
+		func():
+			var order := flight.order
+			_expect(flight.active and not get_tree().paused and order != null and order.title != _first and order.wet == 0 and flight.on_pad(),
+				"the next job: %s, the drone on the pad by the truck there" % (order.title if order != null else "none"))
+			flight.pilot = DronePilot.new()
+			flight.drone.driver = null
+			for i in 3:
+				var press := InputEventAction.new()
+				press.action = "camera_next"
+				press.pressed = true
+				flight.camera._unhandled_input(press)
+			_expect(_views == ["The drone's camera", "Behind it", "From the truck"], "C: the drone's camera, behind it, and back to the truck (%s)" % [_views])
+			# Into the ground: Manual, down and forward fast.
+			var drone := flight.drone
+			drone.place_in_air(drone.global_position + Vector3.UP * 6.0, drone.forward())
+			drone.mode = "Manual"
+			drone.forward_in = 1.0
+			drone.climb_in = -1.0
+			_hold(8.0, func() -> bool: return _crash != ""),
+		func():
+			_expect(_crash == "Hit the ground" and flight.order.crashes == 1, "flown into the ground: %s" % _crash)
+			_expect(flight.order.pay().crashes == DroneJob.CRASH_COST, "a crash costs $%d in parts" % roundi(DroneJob.CRASH_COST))
+			_hold(DroneFlight.RESET_AFTER + 1.0),
+		func():
+			_expect(flight.on_pad() and flight.drone.wrecked == "" and flight.drone.mode == "M+", "a few seconds later, a drone on the pad again")
+			main.toggle_pause()
+			var pause: Menu = main.menus.driving.pause
+			_expect(pause.visible and pause.items[_line("restart")].text == "Start over at the truck" and pause._subtitle.text == "Drone jobs",
+				"the pause menu: Drone jobs")
+			main.menus.driving._on_pause("title")
+			_hold(1.0),
+		func():
+			var hub: Menu = main.menus.hub
+			_expect(not flight.active and not flight.drone.visible and not flight.truck.visible and not flight.hud.visible,
+				"Back to Kalona: the drone and its truck put away")
+			_expect(hub.visible and hub.selected_id() == "duster", "at the hub, on Crop dusting")
+			_expect(main.car.visible and main.car.process_mode == Node.PROCESS_MODE_INHERIT, "the car back")
+			_expect(main.menus.driving.pause.items[_line("restart")].text == "Restart the run", "the pause menu's the driving game's again")
+			_finish(),
+	]
+
+
+func _physics_process(_delta: float) -> void:
+	var flight: DroneFlight = main.drone_flight
+	if flight.active and not flight.drone.on_ground:
+		_lowest_battery = minf(_lowest_battery, flight.drone.battery)
+
+
+func _texts(node: Node) -> String:
+	var out := ""
+	for child in node.get_children():
+		if child is Label:
+			out += (child as Label).text + "\n"
+		out += _texts(child)
+	return out
+
+
+func _process(delta: float) -> void:
+	if _wait > 0.0:
+		_wait -= delta
+		if _until.is_valid() and _until.call():
+			_wait = 0.0
+		else:
+			return
+	if _steps.is_empty():
+		return
+	_until = Callable()
+	var step: Callable = _steps.pop_front()
+	step.call()
+	_wait = maxf(_wait, 0.25)
+
+
+func _line(id: String) -> int:
+	return QaMenus._line(main.menus.driving.pause, id)
+
+
+## Wait `seconds`, or till `until` says (checked every frame).
+func _hold(seconds: float, until := Callable()) -> void:
+	_wait = seconds
+	_until = until
+
+
+func _expect(ok: bool, what: String) -> void:
+	_log.append(("  ok    " if ok else "  FAIL  ") + what)
+	if not ok:
+		_problems.append(what)
+
+
+func _finish() -> void:
+	print("QA drone:")
+	for line in _log:
+		print(line)
+	if _problems.is_empty():
+		print("QA OK")
+		get_tree().quit(0)
+	else:
+		print("QA FAIL: %d problems" % _problems.size())
+		get_tree().quit(1)

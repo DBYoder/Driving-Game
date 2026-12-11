@@ -59,6 +59,13 @@ func test_the_start_screen() -> void:
 	text = _texts(title)
 	check(text.contains("TODAY'S TEN BEST") and text.contains("Ace") and text.contains("Bo"), "the day's ten best")
 	check(text.contains("Your best today: $515"), "and your best today")
+	var ten := []
+	for i in 10:
+		ten.append({"name": "Pilot %d" % i, "score": 900 - i * 70})
+	title.set_body(Menus.duster_card(today, {"game": Leaderboard.DUSTER_DAILY, "ok": true, "scores": ten}, 515.0, {"hopper": true, "boom": true}))
+	title.set_subtitle("Drone jobs need a drone: the hangar sells one, once you've passed Part 107")
+	check(title.fits(), "with all five lines, a full board, the kit, your best and a line under the title, it fits 720 high (%d)"
+		% title._panel.get_combined_minimum_size().y)
 	title.set_body(Menus.duster_card(today, {"game": Leaderboard.DUSTER_DAILY, "ok": true, "scores": []}, NAN))
 	check(_texts(title).contains("No jobs flown yet today"), "none yet: be the first")
 	menus._on_jobs_fetched(today, {"game": Leaderboard.BARN_DAILY, "ok": true, "scores": [{"name": "Sale", "score": 9000}]})
