@@ -173,10 +173,12 @@ func setup(menus_: Menus) -> void:
 	pastures_menu.set_footer("▲ ▼ choose     ◀ ▶ change     Enter / A: OK     Esc / B: back")
 	pastures_menu.chosen.connect(_on_pastures)
 	pastures_menu.adjusted.connect(func(_id: String, _step: int):
-		by_drone = not by_drone and _has_drone()
+		by_drone = not by_drone and _can_fly()
 		_refresh_pastures()
 		if not by_drone and not _has_drone():
-			pastures_menu.set_subtitle("A drone of your own: the hangar on Crop dusting's screen sells one, once you've passed Part 107."))
+			pastures_menu.set_subtitle("A drone of your own: the hangar on Crop dusting's screen sells one, once you've passed Part 107.")
+		elif not by_drone and not _can_fly():
+			pastures_menu.set_subtitle("Your drone's spreading system, for seed: the hangar on Crop dusting's screen sells it."))
 	pastures_menu.closed.connect(func(): _on_pastures("done"))
 
 	hay_sale = HaySaleScreen.new()
@@ -617,6 +619,14 @@ func _has_drone() -> bool:
 	return not Drones.owned(menus.records_path).is_empty()
 
 
+## Whether your drone can do the pastures' work this week: spray them (a drone of your own), or
+## at frost seeding time seed them (its spreading system too: Drones.PARTS).
+func _can_fly() -> bool:
+	if not Pasture.frost_seeding(farm.day):
+		return _has_drone()
+	return _has_drone() and Drones.parts(menus.records_path).has("t25_spreader")
+
+
 ## A pasture's thistles sprayed (hired done, or out to fly your drone over it: Menus.fly_pasture),
 ## or Done.
 func _on_pastures(id: String) -> void:
@@ -627,43 +637,79 @@ func _on_pastures(id: String) -> void:
 		return
 	var i := int(id.substr(5))
 	var p := farm.pastures()[i] as Pasture
+	if Pasture.frost_seeding(farm.day):
+		_seed(p, i)
+		return
 	if by_drone and _has_drone() and p.sprayed_on != farm.date and Pasture.kill(farm.day) > 0.0:
 		FarmSave.save(farm, _farm_path())
 		menus.fly_pasture.emit(farm, i)
 		return
 	var cash := farm.cash
 	var before := p.thistles
+	var clover := p.clover_now()
 	var cleared := farm.spray_pasture(p, true)
 	_refresh_pastures()
 	if cleared > 0.0:
-		pastures_menu.set_subtitle("%s sprayed, for %s: about %d%% of it was thistles, about %d%% now." % [p.name,
-			SaleRingScreen._money(cash - farm.cash), roundi(before * 100.0), maxi(roundi(p.thistles * 100.0), 1)])
+		pastures_menu.set_subtitle("%s sprayed, for %s: about %d%% of it was thistles, about %d%% now%s." % [p.name,
+			SaleRingScreen._money(cash - farm.cash), roundi(before * 100.0), maxi(roundi(p.thistles * 100.0), 1),
+			" (and most of its clover)" if clover >= 0.05 else ""])
 	elif p.sprayed_on == farm.date:
 		pastures_menu.set_subtitle("%s's been sprayed this week." % p.name)
 	else:
 		pastures_menu.set_subtitle("The thistles are down for the winter: nothing to spray till the spring.")
 
 
+## Pasture `i` (`p`) frost seeded with clover: out to fly your drone and its spreader over it
+## (Menus.fly_pasture), or hired flown on.
+func _seed(p: Pasture, i: int) -> void:
+	if p.seeded_on == farm.date:
+		pastures_menu.set_subtitle("%s's been seeded this week." % p.name)
+		return
+	if by_drone and _can_fly():
+		FarmSave.save(farm, _farm_path())
+		menus.fly_pasture.emit(farm, i)
+		return
+	var cash := farm.cash
+	var more := farm.seed_pasture(p)
+	_refresh_pastures()
+	pastures_menu.set_subtitle("%s frost seeded with red clover, for %s: %s" % [p.name, SaleRingScreen._money(cash - farm.cash),
+		"it'll come up in April, and be a stand by July." if more > 0.0 else "its stand's as good as it gets already."])
+
+
 func _refresh_pastures() -> void:
-	var when := "rosettes: a spray kills most of them"
-	if not Pasture.growing(farm.day):
-		when = "down for the winter, nothing to spray"
+	var seeding := Pasture.frost_seeding(farm.day)
+	var when := "The thistles are rosettes: a spray kills most of them"
+	if seeding:
+		when = "Frost seeding time: clover broadcast now works in with the freezing and thawing"
+	elif not Pasture.growing(farm.day):
+		when = "The thistles are down for the winter, nothing to spray"
 	elif Pasture.kill(farm.day) < Pasture.KILL_ROSETTE:
-		when = "bolted and in flower: a spray kills about half"
-	pastures_menu.set_subtitle("%s  ·  The thistles are %s" % [Challenge.describe_date(farm.date), when])
-	by_drone = by_drone and _has_drone()
-	pastures_menu.set_value("how", "your drone, patch by patch: just the 2,4-D" if by_drone
-		else "hired, a custom rig" + ("" if _has_drone() else " (or a drone of your own)"))
+		when = "The thistles are bolted and in flower: a spray kills about half"
+	pastures_menu.set_subtitle("%s  ·  %s" % [Challenge.describe_date(farm.date), when])
+	by_drone = by_drone and _can_fly()
+	var how := "your drone, patch by patch: just the 2,4-D" if by_drone else "hired, a custom rig" + ("" if _has_drone() else " (or a drone of your own)")
+	if seeding:
+		how = "your drone and its spreader: just the seed" if by_drone else "hired, flown on" + (
+			"" if _can_fly() else " (or your drone, with its spreader)" if _has_drone() else " (or a drone of your own)")
+	pastures_menu.set_value("how", how)
 	var pastures := farm.pastures()
 	for i in pastures.size():
 		var p := pastures[i] as Pasture
-		var text := "Hire %s sprayed: %s" % [p.name, SaleRingScreen._money(p.spray_cost(true))]
-		if by_drone:
-			text = "Fly your drone over %s: about %s of 2,4-D" % [p.name, SaleRingScreen._money(maxf(ThistleJob.estimate(p), 1.0))]
-		if p.sprayed_on == farm.date:
-			text = "%s: sprayed this week" % p.name
-		elif not Pasture.growing(farm.day):
-			text = "%s: nothing to spray till the spring" % p.name
+		var text: String
+		if seeding:
+			text = "Hire %s frost seeded with clover: %s" % [p.name, SaleRingScreen._money(p.seed_cost(true))]
+			if by_drone:
+				text = "Fly your drone over %s with clover seed: %s of seed" % [p.name, SaleRingScreen._money(p.seed_cost(false))]
+			if p.seeded_on == farm.date:
+				text = "%s: seeded this week" % p.name
+		else:
+			text = "Hire %s sprayed: %s" % [p.name, SaleRingScreen._money(p.spray_cost(true))]
+			if by_drone:
+				text = "Fly your drone over %s: about %s of 2,4-D" % [p.name, SaleRingScreen._money(maxf(ThistleJob.estimate(p), 1.0))]
+			if p.sprayed_on == farm.date:
+				text = "%s: sprayed this week" % p.name
+			elif not Pasture.growing(farm.day):
+				text = "%s: nothing to spray till the spring" % p.name
 		pastures_menu.set_text("spray%d" % i, text)
 	pastures_menu.set_body(FarmCards.pastures_card(farm))
 

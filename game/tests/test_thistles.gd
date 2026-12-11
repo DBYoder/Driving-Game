@@ -139,7 +139,7 @@ func test_the_pastures_screen() -> void:
 	check(screen.items[1].text == "North pasture: nothing to spray till the spring", screen.items[1].text)
 	var texts := QaMenus._texts(screen)
 	check(texts.has("North pasture, 40 acres (rented)") and texts.has("5%") and texts.has("never"), "the card: each pasture, its thistles, never sprayed")
-	check(texts.any(func(t: String): return t.contains("noxious weeds under Iowa's weed law") and t.contains("$8.35 an acre")), "how it's done, and the prices")
+	check(texts.any(func(t: String): return t.contains("noxious weeds under Iowa's weed law") and t.contains("$10.50 an acre")), "how it's done, and the prices")
 	var cash := game.farm.cash
 	screen.accept()
 	check(game.farm.cash == cash and screen._subtitle.text.begins_with("The thistles are down for the winter"), "pressed in December: nothing")

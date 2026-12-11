@@ -18,6 +18,13 @@ extends Pen
 ## in the fall; bolted and in flower, in the summer, it kills about half. What's left, and the
 ## seed in the ground, come back: it wants doing again in a year or two. Hired done, it's a
 ## custom ground rig by the acre and the product; flown with your own drone, just the product.
+##
+## Clover (A22): red clover frost seeded in February or March, broadcast on the frozen ground
+## (the freezing and thawing work the seed in), comes up in the spring and is a stand by the
+## summer. A legume in the grass makes it grow more (CLOVER_GAIN at a full stand). It's short
+## lived: good through the next summer, thin by the one after, gone by the third, so it's
+## frost seeded every other year. Red clover takes 2,4-D badly: a broadcast spray kills most of
+## it, and a spot spray just where it lands (`over`).
 
 ## lb of grass (dry matter) an acre grows a day, by month: Iowa's cool-season pasture
 ## (about 5,500 lb an acre a year).
@@ -38,8 +45,18 @@ const KILL_ROSETTE := 0.9  ## of them a spray kills as rosettes (the spring, the
 const KILL_BOLTED := 0.5  ## ...and bolted, in flower (the summer)
 const BOLT := 152  ## day of the year they bolt (June)...
 const ROSETTES := 244  ## ...and from, they're rosettes again (September)
-const HIRE := 8.35  ## $ an acre, a custom ground rig (Iowa State's 2024 custom rate survey: self-propelled, broadcast)
+const HIRE := 10.50  ## $ an acre, a custom ground rig (Iowa State's 2026 custom rate survey: self-propelled, broadcast)
 const PRODUCT := 3.85  ## $ an acre of 2,4-D amine (2 pints, at about $15 a gallon)
+const FROST_FROM := 32  ## day of the year frost seeding starts (February)...
+const FROST_TO := 80  ## ...and ends (about March 21: past it the ground's thawed for good)
+const SEED_LB := 6.0  ## lb of red clover seed an acre (Iowa State: 4 to 10)
+const SEED_PRICE := 3.55  ## $ a lb, medium red clover, inoculated
+const HIRE_SEED := 13.60  ## $ an acre, flown on (Iowa State's 2025 custom rate survey: aerial seeding a cover crop)
+const TAKE := 0.8  ## of what's seeded that comes up a stand (the freeze and thaw don't work it all in)
+const CLOVER_GAIN := 0.35  ## more grass a full stand grows (about a ton of dry matter an acre a year)
+const CLOVER_HURT := 0.8  ## of the clover 2,4-D kills where it lands
+const CLOVER_UP := [60, 150]  ## days from seeding it's up (April) and a full stand (July)...
+const CLOVER_THIN := [560, 800]  ## ...and it thins from (the next fall), gone by (the summer after)
 
 var acres := 40.0
 var grass := 1500.0  ## lb an acre standing
@@ -50,6 +67,9 @@ var last_grown := 0.0  ## and it grew
 var hurt := false  ## overgrazed, the week just gone
 var thistles := THISTLE_START  ## of it, in thistles (the cattle graze round them)
 var sprayed_on := ""  ## the farm's Thursday it was last sprayed ("" never)
+var clover := 0.0  ## the stand of clover, at its best (0..1: all of it seeded and taken)
+var clover_days := -1  ## days since it was frost seeded (-1: no clover)
+var seeded_on := ""  ## the farm's Thursday it was last frost seeded ("" never)
 
 
 func _init(name_ := "Pasture", acres_ := 40.0) -> void:
@@ -63,9 +83,60 @@ func room() -> int:
 
 
 ## lb an acre it grows a day (`day` of the year): the months' rates, straight between their
-## middles, as healthy as it is, less what's thistles.
+## middles, as healthy as it is, less what's thistles, more with clover in it.
 func growth(day: float) -> float:
-	return rate(day) * condition * (1.0 - thistles)
+	return rate(day) * growing_share()
+
+
+## What it grows, of a healthy pasture's (overgrazed, the thistles, the clover).
+func growing_share() -> float:
+	return condition * (1.0 - thistles) * (1.0 + CLOVER_GAIN * clover_now())
+
+
+## The clover there is now (0..1): coming up the spring it's seeded, a stand from the summer,
+## thinning the year after.
+func clover_now() -> float:
+	if clover_days < 0:
+		return 0.0
+	var up := clampf(inverse_lerp(CLOVER_UP[0], CLOVER_UP[1], clover_days), 0.0, 1.0)
+	var thin := clampf(inverse_lerp(CLOVER_THIN[1], CLOVER_THIN[0], clover_days), 0.0, 1.0)
+	return clover * minf(up, thin)
+
+
+## Whether it's frost seeding time (`day` of the year).
+static func frost_seeding(day: float) -> bool:
+	return day >= FROST_FROM and day < FROST_TO
+
+
+## $ to frost seed it with clover: the seed, and hired, the plane.
+func seed_cost(hired: bool) -> float:
+	return acres * (SEED_LB * SEED_PRICE + (HIRE_SEED if hired else 0.0))
+
+
+## Frost seeded on the Thursday `date_`, `share` of it (1: all of it): the clover that takes
+## joins what's there (seeded and not up yet, all of it), a new stand. Returns the stand it
+## added.
+func frost_seed(date_: String, share := 1.0) -> float:
+	var now := clover if clover_days >= 0 and clover_days < CLOVER_UP[1] else clover_now()
+	var more := clampf(share, 0.0, 1.0) * TAKE * (1.0 - now)
+	if more <= 0.0:
+		return 0.0
+	clover = now + more
+	clover_days = 0
+	seeded_on = date_
+	return more
+
+
+## "none" / "seeded, coming up" / "a good stand" / "thinning"
+static func clover_text(p: Pasture) -> String:
+	var now := p.clover_now()
+	if p.clover_days < 0 or (p.clover_days >= CLOVER_UP[1] and now < 0.05):
+		return "none"
+	if p.clover_days < CLOVER_UP[1]:
+		return "seeded, coming up" if p.clover_days < CLOVER_UP[0] else "coming up"
+	if p.clover_days >= CLOVER_THIN[0]:
+		return "thinning, %d%%" % roundi(now * 100.0)
+	return "a stand, %d%%" % roundi(now * 100.0)
 
 
 ## Of the thistles a spray kills on `day` of the year (0: they're not growing, nothing to spray).
@@ -81,13 +152,15 @@ func spray_cost(hired: bool) -> float:
 
 
 ## Sprayed on `day` of the year (the Thursday `date_`): the share of the thistles it kills
-## gone. Returns the share of the pasture cleared (0: nothing to spray).
-func spray(day: float, date_: String, killed := -1.0) -> float:
+## gone, and of the clover where it lands (`over` of the pasture: all of it broadcast). Returns
+## the share of the pasture cleared (0: nothing to spray).
+func spray(day: float, date_: String, killed := -1.0, over := 1.0) -> float:
 	var k := kill(day) if killed < 0.0 else killed
 	if k <= 0.0:
 		return 0.0
 	var before := thistles
 	thistles = maxf(thistles * (1.0 - k), minf(thistles, THISTLE_SEED))
+	clover *= 1.0 - CLOVER_HURT * clampf(over, 0.0, 1.0)
 	sprayed_on = date_
 	return before - thistles
 
@@ -147,6 +220,11 @@ func graze(from_day: int, w := {}) -> float:
 		grass = clampf(grass - eaten + grown, 0.0, MOST)
 		if growing(day):
 			_spread()
+		if clover_days >= 0:
+			clover_days += 1
+			if clover_days >= CLOVER_THIN[1]:
+				clover = 0.0
+				clover_days = -1
 		if not growing(day):
 			grass *= 1.0 - WEATHER
 		if grass < RESIDUAL and eaten > 0.0:

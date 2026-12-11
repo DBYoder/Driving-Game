@@ -687,7 +687,7 @@ Where the work goes: the Kalona work is on the `kalona` branch (pull request #20
   fields come with the route modes and the bigger drone (the plan's steps 4 and 5).
 - **Next (A22):** the drone on your own farm: spraying the pastures' weeds, seeding cover.
 
-### A22. The drone on your own farm (pieces 1 and 2 done)
+### A22. The drone on your own farm (pieces 1 and 2 done, piece 3 half)
 - **Why:** the owner: "If you have a drone, then you should be able to use it on the farm."
 - **What a cattle farm round Kalona uses one for:** the thistles in its pastures (musk and
   Canada thistle), sprayed in the spring or the fall, mostly spot by spot; and frost
@@ -702,8 +702,8 @@ Where the work goes: the Kalona work is on the `kalona` branch (pull request #20
      Highway 22, where the haul starts), the truck in the yard, the thistle patches marked
      on the controller's map: fly to each and spray it. Real time, so it's patches, not the
      whole 40 acres. What you got kills that share of them; the farm pays only the product.
-  3. **Frost seeding clover** with the drone's spreader, if a real price for it can be
-     found: better grass the next summer.
+  3. **Frost seeding clover**, hired or with the drone's spreader (the T25's spreading
+     system: $999): better grass for two summers.
 - **Piece 1 is in** (the thistles, and hiring them sprayed):
   - **The model** (Pasture): a pasture's thistles are a share of it the cattle graze round,
     so it grows that much less grass. A new farm's are 5%. They spread on each growing day,
@@ -712,10 +712,11 @@ Where the work goes: the Kalona work is on the `kalona` branch (pull request #20
   - **Spraying:** 2,4-D kills 90% of them as rosettes (April to the end of May, and from
     September till they stop growing) and 50% bolted and in flower (June to August); in the
     winter there's nothing to spray. What's left, and 1% at the least (the seed in the
-    ground), comes back. Hired: $8.35 an acre, Iowa State's 2024 custom rate survey for a
-    self-propelled broadcast rig, and the product, 2,4-D amine at 2 pints an acre, about
-    $3.85 an acre (about $15 a gallon; county weed departments' 2024–25 prices run $9 to
-    $23). So $488 a 40-acre pasture hired, $154 of product yourself.
+    ground), comes back. Hired: $10.50 an acre, the median in Iowa State's 2026 custom rate
+    survey for a self-propelled broadcast rig (its range is $6 to $20), and the product,
+    2,4-D amine at 2 pints an acre, about $3.85 an acre (about $15 a gallon; county weed
+    departments' 2024–25 prices run $9 to $23). So $574 a 40-acre pasture hired, and $154
+    of product yourself.
   - **The spray timings** follow the extension advice (Nebraska's and Missouri's musk
     thistle pages: rosettes best, in flower worst); the 90% and 50% kills are round numbers
     from that advice, not one study's.
@@ -770,6 +771,36 @@ Where the work goes: the Kalona work is on the `kalona` branch (pull request #20
   down to the seed in the ground), lands, and the farm's screen is back. Then it flies the
   North pasture and leaves from the pause menu with nothing sprayed or paid. The walk takes
   84 s. Pictures from each view were checked.
+- **Piece 3, first half** (clover, frost seeded, hired):
+  - **The model** (Pasture): red clover frost seeded from February 1 to about March 21.
+    Iowa State puts frost seeding from mid-February into March, on the freeze and thaw.
+    80% of what's seeded takes. It comes up in April and is a stand by July. It holds
+    through the next summer, thins from that fall, and is gone by the summer after: red
+    clover is short lived, and Michigan State's frost seeding bulletin says to frost seed it
+    every other year. A full stand grows 35% more grass, about a ton of dry matter an acre
+    a year on the farm's 5,500 lb. Michigan State's bulletin gives 1.5 to 2 tons on the
+    run-down pastures it was measured on, so the game takes less on pasture that already
+    grows well.
+  - **2,4-D and clover:** red clover takes 2,4-D badly. A University of Kentucky team
+    breeding a tolerant line calls its tolerance poor, and Arkansas's extension guide says
+    2,4-D severely damages most clovers but white. So a broadcast spray kills 80% of the
+    stand, and a spot spray kills only where it lands. That gives the drone's patch
+    spraying a real edge on a seeded pasture.
+  - **Prices:** 6 lb of seed an acre (Iowa State says 4 to 10) at $3.55 a lb (medium red
+    clover, inoculated, from a seed company's 2025 price list) is $21.30 an acre. Hired,
+    it's flown on for $13.60 an acre, the average in Iowa State's 2025 custom rate survey
+    for aerial seeding a cover crop. So $1,396 for a 40-acre pasture.
+  - **Where it shows:** at frost seeding time, the Pastures screen's lines frost seed instead
+    of spray ("Hire North pasture frost seeded with clover: $1,396"). Its card has a Clover
+    column ("none", "seeded, coming up", "a stand, 80%", "thinning"), and Growing counts the
+    clover. Spraying a pasture with clover says it lost most of it. The week frost seeding
+    starts, the news names the pastures with a thin stand or none. The help's Grass page
+    says it too.
+  - **The farm bot** frost seeds a pasture whose stand is under 30%. Its pace over three
+    years on three seeds didn't move: a median of $99.5k at week 156, against $99.8k.
+  - **The spreader** is in the records already (Drones.PARTS: the T25's spreading system,
+    $999 at a US drone dealer, a 35 L hopper that spreads 25 kg a load). The hangar line
+    and seeding with your own drone are the second half.
 - **Not decided here:** nothing the owner needs to answer yet.
 
 ---

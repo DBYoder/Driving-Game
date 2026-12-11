@@ -276,15 +276,15 @@ static func pastures_card(farm_: Farm) -> Control:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 6)
 	var grid := GridContainer.new()
-	grid.columns = 5
-	grid.add_theme_constant_override("h_separation", 26)
+	grid.columns = 6
+	grid.add_theme_constant_override("h_separation", 22)
 	grid.add_theme_constant_override("v_separation", 0)
-	var rows: Array = [["", "Grass", "Growing", "Thistles", "Last sprayed"]]
+	var rows: Array = [["", "Grass", "Growing", "Thistles", "Last sprayed", "Clover"]]
 	for pen: Pen in farm_.pastures():
 		var p := pen as Pasture
 		rows.append([p.describe_land(), "%s lb an acre" % Hud._fmt(int(snappedf(p.grass, 50.0))),
-			"%d%%" % roundi(p.condition * (1.0 - p.thistles) * 100.0), "%d%%" % maxi(roundi(p.thistles * 100.0), 1),
-			Challenge.describe_date(p.sprayed_on).trim_prefix("Thursday, ") if p.sprayed_on != "" else "never"])
+			"%d%%" % roundi(p.growing_share() * 100.0), "%d%%" % maxi(roundi(p.thistles * 100.0), 1),
+			Challenge.describe_date(p.sprayed_on).trim_prefix("Thursday, ") if p.sprayed_on != "" else "never", Pasture.clover_text(p)])
 	for r in rows.size():
 		for text: String in rows[r]:
 			var label := CarSelect._label(text, 14 if r == 0 else 16, Look.RED if r == 0 else Look.INK)
@@ -297,7 +297,10 @@ static func pastures_card(farm_: Farm) -> Control:
 		+ "pasture grows that much less grass (Growing: of a healthy one's), and they spread every summer, faster where it's " \
 		+ "overgrazed. Sprayed with 2,4-D as rosettes, in the spring before they bolt or in the fall, most of them die; bolted and " \
 		+ "in flower, about half. Some always come back from the seed in the ground. A custom rig's $%.2f an acre, the 2,4-D " \
-		+ "$%.2f an acre: with a drone of your own, you'd only buy the 2,4-D.") % [Pasture.HIRE, Pasture.PRODUCT], 15, Look.SOFT)
+		+ "$%.2f an acre: with a drone of your own, you'd only buy the 2,4-D. Red clover frost seeded in February or March " \
+		+ "($%.2f an acre of seed, flown on for $%.2f) comes up in the spring, and a stand grows about a third more grass for " \
+		+ "two summers. 2,4-D kills most of the clover it lands on.") % [Pasture.HIRE, Pasture.PRODUCT,
+		Pasture.SEED_LB * Pasture.SEED_PRICE, Pasture.HIRE_SEED], 15, Look.SOFT)
 	notes.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	notes.custom_minimum_size.x = 760
 	box.add_child(notes)

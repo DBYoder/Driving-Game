@@ -18,7 +18,7 @@ extends Node3D
 ##                        screen, over the farm), barn (the sale ring), barn-daily
 ##                        (the daily sale's card), farm (your farm's week), farm-rations, farm-move,
 ##                        farm-pastures, farm-hay, farm-bank, farm-help (its rations; moving pen 1 out to grass;
-##                        the pastures' thistles, in July; its hay; the bank; how it works), farm-haysale (the
+##                        the pastures' thistles and clover, in July; its hay; the bank; how it works), farm-haysale (the
 ##                        hay sale, on its first lot), farm-sale (its sale), farm-sell
 ##                        (pen 1 to the sale, sorted, at a floor), farm-selling (and in the ring, on its
 ##                        first lot), farm-lunch (stepped out of its sale to the Lunchroom, with pie),
@@ -478,11 +478,13 @@ func _ready() -> void:
 			if args.menu in ["farm-sell", "farm-selling"]:
 				menus.farm_game.farm.pens[0].sell = "sorted"
 				menus.farm_game.farm.floor_share = 0.95
-			if args.menu == "farm-pastures":  # (a July, the thistles in flower: the north pasture bad with them)
+			if args.menu == "farm-pastures":  # (a July, the thistles in flower: the north pasture bad with them, the creek's frost seeded)
 				var farm := menus.farm_game.farm
 				farm.set_date("2027-07-15")
 				(farm.pastures()[0] as Pasture).thistles = 0.35
 				(farm.pastures()[1] as Pasture).thistles = 0.12
+				(farm.pastures()[1] as Pasture).frost_seed("2027-02-11")
+				(farm.pastures()[1] as Pasture).clover_days = 154
 				menus.farm_game._on_farm("move")
 				menus.farm_game._on_move("pastures")
 			if args.menu in ["farm-sell", "farm-rations", "farm-move", "farm-hay", "farm-bank", "farm-help"]:

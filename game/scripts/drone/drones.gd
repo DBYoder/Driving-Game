@@ -14,6 +14,17 @@ const LINE := {
 }
 
 
+## A drone's parts (id → its name, its price, which drone it's for, what it is in short and in
+## full): the T25's spreading system, the hopper and spinner it carries in place of its spray
+## tank to spread seed (A22: frost seeding the pastures' clover). Bought once, for a drone you
+## have; kept in the records as the drones are.
+const PARTS := {
+	"t25_spreader": {"name": "the T25's spreading system", "price": 999.0, "drone": "t25",
+		"short": "a 35 L hopper and spinner, for seed",
+		"what": "a 35 L hopper and spinner disc in place of the spray tank, for seed and granules (25 kg a load)"},
+}
+
+
 ## The drones bought, in the records at `path`: id → true ("": none, as in tests).
 static func owned(path: String) -> Dictionary:
 	var out := {}
@@ -33,4 +44,26 @@ static func add(path: String, id: String) -> void:
 	var cfg := ConfigFile.new()
 	cfg.load(path)  # (none yet: a fresh one)
 	cfg.set_value(DusterRecords.SECTION, "drone_" + id, true)
+	cfg.save(path)
+
+
+## The drones' parts bought (PARTS), in the records at `path`: id → true.
+static func parts(path: String) -> Dictionary:
+	var out := {}
+	var cfg := ConfigFile.new()
+	if path == "" or cfg.load(path) != OK:
+		return out
+	for id: String in PARTS:
+		if bool(cfg.get_value(DusterRecords.SECTION, "drone_part_" + id, false)):
+			out[id] = true
+	return out
+
+
+## Part `id` (PARTS) bought: kept in the records at `path`.
+static func add_part(path: String, id: String) -> void:
+	if path == "" or not PARTS.has(id):
+		return
+	var cfg := ConfigFile.new()
+	cfg.load(path)  # (none yet: a fresh one)
+	cfg.set_value(DusterRecords.SECTION, "drone_part_" + id, true)
 	cfg.save(path)

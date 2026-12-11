@@ -41,6 +41,7 @@ const PENS := 4  ## drylot pens (`pens` has these first, then the pastures)
 const PASTURES := [["North pasture", 40.0], ["Creek pasture", 40.0]]  ## [name, acres], rented
 const THISTLES_SHOWN := 0.1  ## of a pasture in thistles: the farm's screen says so, on its grass line
 const THISTLE_NOTICE := 0.3  ## of a pasture in thistles: the county weed commissioner sends a notice
+const CLOVER_THIN := 0.3  ## of a stand of clover: under it, frost seeding time says so
 const START_GRASS := 1400.0  ## lb an acre standing on them in December (the fall's regrowth, weathering)
 const PLACES := 6  ## pens and pastures
 const BARN := "Your barn"  ## where your hay's from, at the hay sale (Lot.from)
@@ -334,13 +335,24 @@ func spray_pasture(pasture: Pasture, hired := true) -> float:
 
 
 ## `pasture`'s thistles spot-sprayed with your own drone (ThistleJob): `covered` of its patches
-## wet, for `cost` (the 2,4-D, a crash's parts, any fine: paid whatever it got). Returns the
-## share of the pasture cleared.
-func drone_spray(pasture: Pasture, covered: float, cost: float) -> float:
+## wet, the 2,4-D landing on `over` of the pasture (its clover there hurt too), for `cost` (the
+## 2,4-D, a crash's parts, any fine: paid whatever it got). Returns the share of the pasture
+## cleared.
+func drone_spray(pasture: Pasture, covered: float, cost: float, over := 0.0) -> float:
 	cash -= cost
 	if covered <= 0.0:
 		return 0.0
-	return pasture.spray(day, date, Pasture.kill(day) * covered)
+	return pasture.spray(day, date, Pasture.kill(day) * covered, over)
+
+
+## `pasture` frost seeded with clover this week (Pasture.frost_seed), hired done: the seed and
+## the plane paid for. Returns the stand it added (0: it's not frost seeding time, or it's
+## been seeded this week).
+func seed_pasture(pasture: Pasture) -> float:
+	if pasture.seeded_on == date or not Pasture.frost_seeding(day):
+		return 0.0
+	cash -= pasture.seed_cost(true)
+	return pasture.frost_seed(date)
 
 
 ## Hay you bought at the hay sale: `lot` (its `hay`) at `price` a bale, paid for and into the
@@ -724,6 +736,7 @@ func week() -> void:
 	hay_news.append_array(SaleDay.announce(date))  # (item 27: the special sales)
 	for i in hay_news.size():
 		notes.insert(i, hay_news[i])
+	notes.append_array(clover_news())
 	if bill > 0.0:
 		notes.append("The feed, their keep and the rent: %s%s%s." % [SaleRingScreen._money(bill),
 			" (the straw, %s)" % SaleRingScreen._money(straw) if straw > 0.0 else "",
@@ -753,6 +766,20 @@ func thistle_news(pasture: Pasture, was: float) -> Array[String]:
 	if d < 7 and pasture.thistles >= 0.08:
 		out.append("The thistles in %s are rosettes again: the fall's a good time to spray them." % pasture.name)
 	return out
+
+
+## Frost seeding's news, the week it starts: the pastures with little clover in them could be
+## frost seeded with it.
+func clover_news() -> Array[String]:
+	if posmod(day - Pasture.FROST_FROM, 365) >= 7:
+		return []
+	var thin: Array[String] = []
+	for pen: Pen in pastures():
+		if (pen as Pasture).clover_now() < CLOVER_THIN:
+			thin.append(pen.name)
+	if thin.is_empty():
+		return []
+	return ["It's frost seeding time: red clover broadcast on %s now, on the frozen ground, works in with the freezing and thawing and makes more grass this summer (Move cattle: the pastures)." % " and ".join(thin)]
 
 
 ## The bank's week: the yearly review if it's this Thursday, and whether you're over the line
