@@ -275,6 +275,174 @@
       ]
     },
     {
+      "id": "caseys",
+      "name": "Casey's",
+      "where": "601 E Ave (IA 22), on the 6th St corner; 840 m east of the four-way where the runs start",
+      "note": "x, z: the store's middle (the lidar's box: width east-west, depth north-south, its front to E Ave). canopy: [x, z, width, depth], the lidar's box. lot: [x0, z0, x1, z1], the concrete from 6th St's sidewalk to the next lot east and from behind the store to E Ave's sidewalk; drives: across the sidewalks to the streets. sign: the price sign; lights: the lot's light poles.",
+      "x": 5960.5,
+      "z": -1165.0,
+      "width": 27.0,
+      "depth": 14.0,
+      "canopy": [
+        5962.5,
+        -1135.5,
+        21.0,
+        17.0
+      ],
+      "lot": [
+        5944.3,
+        -1178.0,
+        5981.0,
+        -1109.7
+      ],
+      "drives": [
+        [
+          5948.5,
+          -1109.7,
+          5957.5,
+          -1105.7
+        ],
+        [
+          5969.5,
+          -1109.7,
+          5978.5,
+          -1106.0
+        ],
+        [
+          5940.7,
+          -1150.0,
+          5944.3,
+          -1142.0
+        ]
+      ],
+      "sign": [
+        5945.6,
+        -1112.8
+      ],
+      "lights": [
+        [
+          5945.0,
+          -1128.0
+        ],
+        [
+          5945.0,
+          -1174.0
+        ]
+      ],
+      "clear": [
+        [
+          5941.0,
+          -1178.0,
+          5981.0,
+          -1106.5
+        ]
+      ]
+    },
+    {
+      "id": "sale_barn",
+      "name": "Kalona Sales Barn",
+      "where": "121 9th St: the east side of 9th St between A Ave and B Ave, 390 m south of IA 22 and 1.2 km east of the four-way",
+      "note": "Off the 2019 lidar (the sale building's 27 x 21 m and 8.2 m; the pen barn's lean-tos and tall middle; the covered pens east of it), the aerial photo's lots (the yard south of the pens where trucks unload) and the owner's photo of the north side. barn, wing, pens, east_pens: [x0, z0, x1, z1]; docks: each unloading chute's mouth [x, z], west to east (a trailer backs north into it, to the pen barn's south end); sheds: [x0, z0, x1, z1, eave, ridge] (the lidar's); gravel: [x0, z0, x1, z1] each; lights: lot lights [x, z].",
+      "x": 6274.0,
+      "z": -762.0,
+      "barn": [
+        6257.0,
+        -800.0,
+        6284.0,
+        -779.0
+      ],
+      "wing": [
+        6284.0,
+        -800.0,
+        6291.0,
+        -790.0
+      ],
+      "pens": [
+        6260.0,
+        -779.0,
+        6289.0,
+        -723.0
+      ],
+      "east_pens": [
+        6294.0,
+        -766.0,
+        6327.0,
+        -729.0
+      ],
+      "docks": [
+        [
+          6274.5,
+          -716.0
+        ],
+        [
+          6283.0,
+          -716.0
+        ]
+      ],
+      "sheds": [
+        [
+          6312.0,
+          -775.7,
+          6327.0,
+          -768.7,
+          4.7,
+          6.9
+        ],
+        [
+          6294.0,
+          -777.2,
+          6309.0,
+          -773.2,
+          3.8,
+          4.5
+        ]
+      ],
+      "gravel": [
+        [
+          6262.0,
+          -723.0,
+          6294.0,
+          -716.0
+        ],
+        [
+          6251.5,
+          -716.0,
+          6266.0,
+          -706.0
+        ]
+      ],
+      "lights": [
+        [
+          6297.0,
+          -803.0
+        ],
+        [
+          6296.0,
+          -716.0
+        ]
+      ],
+      "clear": [
+        [
+          6256.0,
+          -801.0,
+          6292.0,
+          -778.0
+        ],
+        [
+          6259.0,
+          -779.0,
+          6290.0,
+          -711.0
+        ],
+        [
+          6293.0,
+          -778.0,
+          6328.0,
+          -728.0
+        ]
+      ]
+    },
+    {
       "id": "town_street",
       "name": "IA 22 through Wellman",
       "where": "from 1st Ave SE to the co-op on the west edge of town",
@@ -283,6 +451,45 @@
       "curbs": true,
       "lights": true,
       "clear": []
+    },
+    {
+      "id": "airpark",
+      "name": "Kalona airpark",
+      "where": "Plus code F7R6+MW, Kalona: 650 m south of IA 22 and 2 km west of the four-way (closed; restored in the game as a grass strip for the crop duster)",
+      "note": "Off the 2015 aerial photo (a long run of hay ground just west of a road lined with houses) and the 2019 lidar (flat to within 0.6 m from z -2058 to -1578; rising 4 m to IA 22 north of that). The map ends 400 m north of the strip and runs 2 km south, so the plane starts at the north end and takes off south (into a south wind). strip: its centerline's ends [x, z, x, z], the plane's end first (it starts there, facing down the strip); width: m, mown; hangar: [x0, z0, x1, z1], its door on the west side to the strip; windsock: [x, z].",
+      "x": 3164.0,
+      "z": -1820.0,
+      "strip": [
+        3164.0,
+        -2080.0,
+        3164.0,
+        -1560.0
+      ],
+      "width": 25.0,
+      "hangar": [
+        3214.0,
+        -2064.0,
+        3229.0,
+        -2046.0
+      ],
+      "windsock": [
+        3186.0,
+        -1880.0
+      ],
+      "clear": [
+        [
+          3148.0,
+          -2090.0,
+          3180.0,
+          -1550.0
+        ],
+        [
+          3210.0,
+          -2069.0,
+          3234.0,
+          -2041.0
+        ]
+      ]
     }
   ]
 }

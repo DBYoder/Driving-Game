@@ -45,9 +45,11 @@ jobs:
   game:
     name: Test and export game
     runs-on: ubuntu-latest
-    # The five QA drives alone take 11-14 min depending on the runner, then ~4 min of
-    # screenshots: 20 min was too tight (v0.7.1's run on main was cut off at 20).
-    timeout-minutes: 40
+    # The QA drives take 25-35 min depending on the runner (Highway 22, the ways back and the
+    # stress drive have joined them), then ~6 min of screenshots and the budget: 20 min was
+    # too tight once (v0.7.1's run on main), and 40 was in December (a slow runner was cut off
+    # in the screenshots, everything else passed).
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
 
@@ -128,6 +130,7 @@ jobs:
         run: |
           cp docs/PLAYING.txt build/windows/README.txt
           cp docs/GODOT_LICENSE.txt build/windows/LICENSE-Godot.txt
+          cp game/fonts/LICENSE-*.txt build/windows/
           mkdir -p build/windows/radio
           cp docs/RADIO.txt "build/windows/radio/PUT YOUR MP3 AND OGG FILES HERE.txt"
           cd build/windows && zip -q -9 -r ../HighwayOne-windows.zip .
@@ -192,6 +195,18 @@ jobs:
       - name: QA menus (click through the title, settings, records, a practice run, pause and back)
         run: |
           timeout 300 ./build/linux/HighwayOne.x86_64 --headless --fixed-fps 60 -- --qa-menus
+
+      - name: QA haul (your farm's cattle to the sale barn in the pickup and stock trailer, a wreck, the pause menu)
+        run: |
+          timeout 300 ./build/linux/HighwayOne.x86_64 --headless --fixed-fps 60 -- --qa-haul --route=highway22_east
+
+      - name: QA fly (the crop duster from the hub, the bot's circuit and landing, a crash, off the map, the pause menu)
+        run: |
+          timeout 420 ./build/linux/HighwayOne.x86_64 --headless --fixed-fps 60 -- --qa-fly --route=highway22
+
+      - name: QA drone (a drone job from Crop dusting's screen, flown by the bot in real time and paid, a crash, the pause menu)
+        run: |
+          timeout 300 ./build/linux/HighwayOne.x86_64 --headless --fixed-fps 60 -- --qa-drone --route=highway22
 
       - name: Screenshots (software rendering)
         run: |

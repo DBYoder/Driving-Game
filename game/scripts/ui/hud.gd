@@ -40,6 +40,8 @@ var touch := false
 var _results_buttons: HBoxContainer
 var deer: Deer  ## for the run's title (deer honked off the road)
 var ghost: Ghost  ## how far ahead or behind your best run you are
+var haul: HaulRun  ## your farm's haul to the sale: while it's on, its own readout (_show_haul)
+var _cattle: Label  ## (hauling) how the cattle are riding, top right
 var _trip_head: Label  ## the route, the car and the condition (at the start)
 var _trip: Label  ## the mile and the next crossroad (under the head, or up top once it's gone)
 var _view_name := ""
@@ -81,11 +83,14 @@ func setup(r: RouteData, c: Car, game_run: Run, cam: ChaseCamera) -> void:
 	_trip = _label(20, Control.PRESET_TOP_LEFT, Vector2(24, 18))
 	_clock = _label(34, Control.PRESET_TOP_RIGHT, Vector2(-24, 14))
 	_clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_cattle = _label(30, Control.PRESET_TOP_RIGHT, Vector2(-24, 14))
+	_cattle.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_cattle.visible = false
 	_score = _label(40, Control.PRESET_CENTER_TOP, Vector2(0, 10))
 	_score.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_combo = _label(26, Control.PRESET_CENTER_TOP, Vector2(0, 62))
 	_combo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_combo.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
+	_combo.add_theme_color_override("font_color", Look.GOLD)
 	_chase = _label(24, Control.PRESET_CENTER_TOP, Vector2(0, 98))
 	_chase.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_speed = _label(52, Control.PRESET_BOTTOM_RIGHT, Vector2(-28, -20))
@@ -101,6 +106,7 @@ func setup(r: RouteData, c: Car, game_run: Run, cam: ChaseCamera) -> void:
 		% ("" if OS.has_feature("web") else "N / B: radio    ")
 	_note = _label(20, Control.PRESET_BOTTOM_LEFT, Vector2(24, -66))
 	_popups = VBoxContainer.new()
+	_popups.add_theme_constant_override("separation", 8)
 	add_child(_popups)
 	_popups.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
 	_popups.position += Vector2(-320, -120)
@@ -108,12 +114,19 @@ func setup(r: RouteData, c: Car, game_run: Run, cam: ChaseCamera) -> void:
 	_results = _results_panel()
 
 	run.score.scored.connect(_on_scored)
-	run.score.combo_lost.connect(func(points): if points > 0: _popup("Combo lost  -%s" % _fmt(points), Color(1, 0.45, 0.4)))
-	car.hit.connect(func(damage, _smash): if damage >= Run.HARD_HIT_DAMAGE: _popup("Ouch  -%d%%" % roundi(damage / car.stats.durability * 100.0), Color(1, 0.45, 0.4)))
+	run.score.combo_lost.connect(func(points): if points > 0: _popup("Combo lost  -%s" % _fmt(points), Look.BAD))
+	car.hit.connect(func(damage, _smash): if damage >= Run.HARD_HIT_DAMAGE: _popup("Ouch  -%d%%" % roundi(damage / car.stats.durability * 100.0), Look.BAD))
 
 
 func _process(delta: float) -> void:
 	if car == null:
+		return
+	var hauling := haul != null and haul.active
+	for c: Control in [_clock, _score, _combo, _chase, _boost, _boost_label]:
+		c.visible = not hauling
+	_cattle.visible = hauling
+	if hauling:
+		_show_haul(delta)
 		return
 	var s := car.station
 	var finish_mile := route.mile_at(route.finish_station)
@@ -198,6 +211,26 @@ func _process(delta: float) -> void:
 		_show("", 40)
 
 
+## The haul's readout (HaulRun.status()): where it's going and how far, the ride so far, how
+## the cattle are riding, and what to do at the chutes; the speed and the pickup's health.
+func _show_haul(delta: float) -> void:
+	var status := haul.status()
+	_trip_head.visible = false
+	_trip.text = "%s\n%s" % [status[0], status[1]]
+	_trip.position.y = _trip_head.position.y
+	_cattle.text = status[3]
+	_cattle.add_theme_color_override("font_color", status[4])
+	_speed.text = "%d mph" % roundi(absf(car.forward_speed()) * MPH)
+	_speed.visible = camera.mode_name() != "In car"
+	_health.value = car.health / car.stats.durability * 100.0
+	_results.visible = false
+	_note_time = maxf(_note_time - delta, 0.0)
+	_note.modulate.a = clampf(_note_time, 0.0, 1.0)
+	_hint.modulate.a = 0.0 if touch else intro_alpha()
+	_hint.visible = _hint.modulate.a > 0.0
+	_show("" if get_tree().paused else String(status[2]), 26)
+
+
 ## How much of what's only wanted at the start shows (the key hints, the route and the
 ## car up top left): all of it at the line
 ## and in the pause menu, fading out a few seconds into the run, none once it's over.
@@ -256,23 +289,34 @@ func banner(text: String, seconds := 2.0) -> void:
 
 
 func _on_scored(label: String, points: int) -> void:
-	_popup("+%s  %s" % [_fmt(points), label], Color(1, 1, 1))
+	if haul != null and haul.active:
+		return  # (nothing's scored on a haul)
+	_popup("+%s  %s" % [_fmt(points), label], Look.INK)
 
 
+## A pop-up on the right: a slip of paper with the points on it, gone in two seconds.
 func _popup(text: String, color: Color) -> void:
+	var tag := PanelContainer.new()
+	var paper := Look.on_paper(tag, 0, true)
+	paper.content_margin_left = 14
+	paper.content_margin_right = 16
+	paper.content_margin_top = 3
+	paper.content_margin_bottom = 4
+	paper.shadow_size = 5
+	tag.size_flags_horizontal = Control.SIZE_SHRINK_END
+	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var label := Label.new()
 	label.text = text
-	label.add_theme_font_size_override("font_size", 24)
+	label.add_theme_font_size_override("font_size", 21)
 	label.add_theme_color_override("font_color", color)
-	label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
-	label.add_theme_constant_override("outline_size", 6)
-	_popups.add_child(label)
+	tag.add_child(label)
+	_popups.add_child(tag)
 	while _popups.get_child_count() > 5:
 		_popups.get_child(0).free()
-	var tween := label.create_tween()
+	var tween := tag.create_tween()
 	tween.tween_interval(1.4)
-	tween.tween_property(label, "modulate:a", 0.0, 0.6)
-	tween.tween_callback(label.queue_free)
+	tween.tween_property(tag, "modulate:a", 0.0, 0.6)
+	tween.tween_callback(tag.queue_free)
 
 
 func _fill_results() -> void:
@@ -284,7 +328,7 @@ func _fill_results() -> void:
 		+ (String(route.info.to).to_upper() + "!" if finished else "WRECKED: %s" % tracker.wreck_reason), "", 34)
 	_row(Awards.title_for({"finished": finished, "wreck": "" if finished else tracker.wreck_reason,
 		"car": car.stats.id, "seconds": tracker.elapsed, "score": score.banked, "counts": score.counts,
-		"raw": score.raw, "honked": deer.honked_off if deer else 0}), "", 24, Color(1.0, 0.85, 0.3))
+		"raw": score.raw, "honked": deer.honked_off if deer else 0}), "", 24, Look.RED)
 	var time_note := "  NEW BEST" if tracker.new_best else ""
 	_row("Time", RunTracker.format_time(tracker.elapsed) + time_note)
 	var labels := score.totals.keys()
@@ -302,12 +346,12 @@ func _fill_results() -> void:
 	else:
 		_row("Best score", _fmt(tracker.best_score))
 	if asking_name and asking_in_page:
-		_row("Leaderboard", "Type your name in the box", 22, Menu.GOLD)
+		_row("Leaderboard", "Type your name in the box", 22, Look.RED)
 	elif asking_name:
 		var ask := Label.new()
 		ask.text = "Your name for the leaderboard"
 		ask.add_theme_font_size_override("font_size", 22)
-		ask.add_theme_color_override("font_color", Menu.GOLD)
+		ask.add_theme_color_override("font_color", Look.RED)
 		_results_grid.add_child(ask)
 		_name_edit = LineEdit.new()
 		_name_edit.placeholder_text = "then press Enter"
@@ -320,7 +364,7 @@ func _fill_results() -> void:
 		_results_grid.add_child(_name_edit)
 		_focus_name_box.call_deferred()  # (once the results are up: hidden, it can't take the focus)
 	elif leaderboard_line != "":
-		_row("Leaderboard", leaderboard_line, 22, Menu.GOLD)
+		_row("Leaderboard", leaderboard_line, 22, Look.RED)
 	if not touch:
 		_row("R: run it again", "Enter / LB: change car    Esc: menu", 20)
 	_results_buttons.visible = touch
@@ -397,23 +441,22 @@ func _refresh_results() -> void:
 		_fill_results()
 
 
-func _row(left: String, right: String, size := 22, color := Color(1, 1, 1)) -> void:
+## A line of the results: on paper, in ink unless `color` says otherwise; 30 and up in the wood type.
+func _row(left: String, right: String, size := 22, color := Look.INK) -> void:
 	for text in [left, right]:
 		var label := Label.new()
 		label.text = text
 		label.add_theme_font_size_override("font_size", size)
 		label.add_theme_color_override("font_color", color)
+		if size >= 30:
+			label.add_theme_font_override("font", Look.heading_font())
 		_results_grid.add_child(label)
 	_results_grid.get_child(_results_grid.get_child_count() - 1).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 
 
 func _results_panel() -> PanelContainer:
 	var panel := PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.05, 0.06, 0.08, 0.82)
-	style.set_corner_radius_all(10)
-	style.set_content_margin_all(28)
-	panel.add_theme_stylebox_override("panel", style)
+	Look.on_paper(panel, 28)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 16)
 	panel.add_child(column)
@@ -436,20 +479,13 @@ func _results_panel() -> PanelContainer:
 	return panel
 
 
-## A button big enough for a thumb.
+## A button big enough for a thumb (on paper: Look's buttons).
 static func _big_button(text: String, pressed: Callable) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.focus_mode = Control.FOCUS_NONE
 	b.custom_minimum_size = Vector2(190, 62)
 	b.add_theme_font_size_override("font_size", 24)
-	for state in ["normal", "hover", "pressed"]:
-		var style := StyleBoxFlat.new()
-		style.bg_color = Color(1.0, 0.85, 0.3) if state == "pressed" else Color(1, 1, 1, 0.14 if state == "normal" else 0.22)
-		style.set_corner_radius_all(10)
-		style.set_content_margin_all(12)
-		b.add_theme_stylebox_override(state, style)
-	b.add_theme_color_override("font_pressed_color", Color(0.1, 0.1, 0.1))
 	b.pressed.connect(pressed)
 	return b
 
@@ -510,8 +546,7 @@ func _label(size: int, preset: Control.LayoutPreset, offset: Vector2) -> Label:
 	var label := Label.new()
 	label.add_theme_font_size_override("font_size", size)
 	label.add_theme_color_override("font_color", Color(1, 1, 1))
-	label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
-	label.add_theme_constant_override("outline_size", 6)
+	Look.over_world(label, size)
 	add_child(label)
 	label.set_anchors_and_offsets_preset(preset, Control.PRESET_MODE_MINSIZE)
 	label.grow_horizontal = Control.GROW_DIRECTION_BEGIN if offset.x < 0 else Control.GROW_DIRECTION_END

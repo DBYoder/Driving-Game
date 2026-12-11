@@ -7,6 +7,11 @@ extends Node3D
 ## in the same places every run, and only stretches near the car have them. They're
 ## scenery: nothing to hit (they're out past the fence, PropField.FENCE_OFFSET).
 ## (The birds sitting on the power lines are PowerLines'.)
+##
+## In the crop duster (`flying`: the plane, docs/BACKLOG.md A15) the stretches and the flock
+## follow the plane instead: the flock's put up ahead of it, and a plane low over a herd
+## scares its cattle into a trot away from it (scare); a bird in the plane's way is a bird
+## strike (bird_in_the_way).
 
 const CHUNK_LENGTH := 256.0
 const VISIBLE_RADIUS := 1100.0
@@ -27,14 +32,26 @@ const FLOCK_HEIGHT := Vector2(14.0, 30.0)
 const FLOCK_BEHIND := 250.0  ## once the car's this far past it, it's put up ahead again
 const FLOCK_WHEEL := Vector2(35.0, 0.25)  ## radius (m) and rate (rad/s) of the flock's circling
 const BIRD := Color(0.06, 0.06, 0.07)
+const SCARE_RADIUS := 45.0  ## m: a plane passing this close (seen from above)...
+const SCARE_HEIGHT := 25.0  ## ...and under this high over the ground scares a cow...
+const TROT := 3.5  ## ...into a trot away from it, m/s...
+const RUN_SECONDS := 6.0  ## ...for this long (or till the fence: out of the pasture)
+const FLOCK_AHEAD_FLYING := Vector2(450.0, 900.0)  ## m ahead of the plane the flock's put up...
+const FLOCK_SIDE_FLYING := 250.0  ## ...this far to either side at most...
+const FLOCK_BEHIND_FLYING := 1200.0  ## ...again, once the plane's this far from it
+const BIRD_REACH := 0.4  ## m: a bird's size, for a strike
 
 var route: RouteData
 var fields: Fields
 var car: Car
 var still := false  ## the flock held where it is (Main: --still)
 var flock_size := 18  ## birds in the flock now (0: none)
+var flying: Node3D  ## the crop duster, while it's flying (the stretches and the flock follow it, not the car)
 var _meshes: Array[ArrayMesh] = []  ## angus grazing, angus standing, hereford grazing, hereford standing
 var _chunks := {}  ## chunk -> its MultiMeshInstance3Ds
+var _cattle := {}  ## chunk -> per cow: {node, i (its instance), xf (where it is), run (m/s, away), left (s)}
+var _running: Array = []  ## the cows trotting off (their dictionaries in _cattle)
+var _station := 0.0  ## where along the road the stretches are kept round (the car's, or the plane's nearest)
 var _refresh_timer := 0.0
 var _flock: MultiMeshInstance3D
 var _anchor := Vector3.ZERO
@@ -75,15 +92,27 @@ func apply_condition(c: Condition) -> void:
 	_anchor_station = -INF
 
 
-## Build the stretches near the car and drop far ones.
+## The stretches and the flock following `plane` (the crop duster, flying), or the car again
+## (null).
+func follow(plane: Node3D) -> void:
+	flying = plane
+	_anchor_station = -INF
+	_refresh_timer = 0.0
+
+
+## Build the stretches near the car (or the plane) and drop far ones.
 func refresh() -> void:
-	var first := maxi(0, floori((car.station - VISIBLE_RADIUS) / CHUNK_LENGTH))
-	var last := floori(minf(car.station + VISIBLE_RADIUS, route.length) / CHUNK_LENGTH)
+	_station = car.station if flying == null else route.nearest_station(flying.global_position)
+	var first := maxi(0, floori((_station - VISIBLE_RADIUS) / CHUNK_LENGTH))
+	var last := floori(minf(_station + VISIBLE_RADIUS, route.length) / CHUNK_LENGTH)
 	for c: int in _chunks.keys():
 		if c < first or c > last:
 			for node: Node in _chunks[c]:
 				node.queue_free()
 			_chunks.erase(c)
+			for cow_: Dictionary in _cattle.get(c, []):
+				_running.erase(cow_)
+			_cattle.erase(c)
 	for c in range(first, last + 1):
 		if not _chunks.has(c):
 			_build_chunk(c)
@@ -98,6 +127,7 @@ func _process(delta: float) -> void:
 		refresh()
 	if not still:
 		_t += delta
+	_trot(delta)
 	_move_flock()
 
 
@@ -151,18 +181,21 @@ func _build_chunk(chunk: int) -> void:
 			by_mesh[cow_at[0]] = []
 		by_mesh[cow_at[0]].append(cow_at[1])
 	var nodes := []
+	var cattle := []
 	for m: int in by_mesh:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.mesh = _meshes[m]
 		mm.instance_count = by_mesh[m].size()
-		for i in mm.instance_count:
-			mm.set_instance_transform(i, by_mesh[m][i])
 		var node := MultiMeshInstance3D.new()
 		node.multimesh = mm
+		for i in mm.instance_count:
+			mm.set_instance_transform(i, by_mesh[m][i])
+			cattle.append({"node": node, "i": i, "xf": by_mesh[m][i], "run": Vector3.ZERO, "left": 0.0})
 		add_child(node)
 		nodes.append(node)
 	_chunks[chunk] = nodes
+	_cattle[chunk] = cattle
 
 
 func cattle_count() -> int:
@@ -173,6 +206,69 @@ func cattle_count() -> int:
 	return n
 
 
+## Where the cattle are now: every cow's spot (for the tests).
+func cattle_spots() -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	for cattle: Array in _cattle.values():
+		for cow_: Dictionary in cattle:
+			out.append((cow_.xf as Transform3D).origin)
+	return out
+
+
+## The plane at `p`, `height` m over the ground: the cows close under it (not already off at
+## a trot) turn and trot away from it. Returns how many it scared.
+func scare(p: Vector3, height: float) -> int:
+	if height > SCARE_HEIGHT:
+		return 0
+	var scared := 0
+	for cattle: Array in _cattle.values():
+		for cow_: Dictionary in cattle:
+			if cow_.left > 0.0:
+				continue
+			var at: Vector3 = (cow_.xf as Transform3D).origin
+			var away := Vector3(at.x - p.x, 0.0, at.z - p.z)
+			if away.length() > SCARE_RADIUS:
+				continue
+			if away.length() < 0.5:
+				away = Vector3.FORWARD
+			cow_.run = away.normalized() * TROT
+			cow_.left = RUN_SECONDS
+			_running.append(cow_)
+			scared += 1
+	return scared
+
+
+## The cows trotting off: on away from the plane, facing the way they go, till they've run
+## their time or come to the pasture's edge.
+func _trot(delta: float) -> void:
+	for k in range(_running.size() - 1, -1, -1):
+		var cow_: Dictionary = _running[k]
+		cow_.left = maxf(cow_.left - delta, 0.0)
+		var xf: Transform3D = cow_.xf
+		var next: Vector3 = xf.origin + (cow_.run as Vector3) * delta
+		if cow_.left <= 0.0 or not _pasture(next):
+			cow_.left = 0.0
+			_running.remove_at(k)
+			continue
+		next.y = route.terrain.height_at(next.x, next.z)
+		xf = Transform3D(Basis.looking_at(cow_.run, Vector3.UP), next)
+		cow_.xf = xf
+		var node: MultiMeshInstance3D = cow_.node
+		if is_instance_valid(node):
+			node.multimesh.set_instance_transform(cow_.i, xf)
+
+
+## Is a bird of the flock in the way of something at `p` reaching `reach` m round it (the
+## plane's wing)?
+func bird_in_the_way(p: Vector3, reach: float) -> bool:
+	if flock_size == 0 or not _flock.visible:
+		return false
+	for i in flock_size:
+		if _bird_at(i, _t).distance_to(p) < reach + BIRD_REACH:
+			return true
+	return false
+
+
 # --- The flock ------------------------------------------------------------------------
 
 ## Wheel the flock round over its field, each bird on its own loop through it; put it up
@@ -181,7 +277,11 @@ func _move_flock() -> void:
 	_flock.visible = flock_size > 0
 	if flock_size == 0:
 		return
-	if car.station - _anchor_station > FLOCK_BEHIND or absf(car.station - _anchor_station) > FLOCK_AHEAD.y + 400.0:
+	if flying != null:
+		var off := flying.global_position - _anchor
+		if _anchor_station == -INF or Vector2(off.x, off.z).length() > FLOCK_BEHIND_FLYING:
+			_place_flock_ahead()
+	elif car.station - _anchor_station > FLOCK_BEHIND or absf(car.station - _anchor_station) > FLOCK_AHEAD.y + 400.0:
 		_place_flock()
 	_flock.multimesh.visible_instance_count = flock_size
 	for i in flock_size:
@@ -199,6 +299,19 @@ func _place_flock() -> void:
 	_anchor.y = (_anchor.y if is_nan(ground) else ground) + _rng.randf_range(FLOCK_HEIGHT.x, FLOCK_HEIGHT.y)
 
 
+## The flock put up ahead of the plane, off to one side or the other, over the ground.
+func _place_flock_ahead() -> void:
+	var p := flying.global_position
+	var ahead := -flying.global_basis.z
+	ahead = Vector3(ahead.x, 0.0, ahead.z).normalized() if Vector2(ahead.x, ahead.z).length() > 0.1 else Vector3.FORWARD
+	var side := Vector3(-ahead.z, 0.0, ahead.x)
+	_anchor = p + ahead * _rng.randf_range(FLOCK_AHEAD_FLYING.x, FLOCK_AHEAD_FLYING.y) \
+		+ side * _rng.randf_range(-FLOCK_SIDE_FLYING, FLOCK_SIDE_FLYING)
+	var ground := route.terrain.height_at(_anchor.x, _anchor.z)
+	_anchor.y = (p.y if is_nan(ground) else ground) + _rng.randf_range(FLOCK_HEIGHT.x, FLOCK_HEIGHT.y)
+	_anchor_station = 0.0  # (placed)
+
+
 func _bird_at(i: int, t: float) -> Vector3:
 	var bird: Array = _birds[i]
 	var wheel := t * FLOCK_WHEEL.y
@@ -213,9 +326,13 @@ func _bird_at(i: int, t: float) -> Vector3:
 ## barrel of a body, four legs, a neck, a blocky head with ears, a tail. A Hereford's face,
 ## belly and the switch of its tail are white.
 static func cow(breed: String, grazing: bool) -> ArrayMesh:
+	return cow_colored(COAT[breed], WHITE if breed == "hereford" else COAT[breed], grazing)
+
+
+## A cow of any colors: its `coat`, and its face's, belly's and tail switch's (`light`: the
+## coat's own for a solid-colored one).
+static func cow_colored(coat: Color, light: Color, grazing: bool) -> ArrayMesh:
 	var st := MeshKit.begin()
-	var coat: Color = COAT[breed]
-	var light: Color = WHITE if breed == "hereford" else coat
 	var dark := coat.darkened(0.35)
 	var sections := [
 		[0.95, MeshKit.rounded(0.24, 0.80, 1.27, 0.1)],
@@ -243,7 +360,7 @@ static func cow(breed: String, grazing: bool) -> ArrayMesh:
 		for side: float in [-1.0, 1.0]:
 			MeshKit.box(st, Vector3(0.16, 0.05, 0.08), Vector3(side * 0.19, 1.26, -1.18), coat)
 	MeshKit.box(st, Vector3(0.05, 0.55, 0.05), Vector3(0, 0.98, 0.98), coat)
-	MeshKit.box(st, Vector3(0.08, 0.15, 0.08), Vector3(0, 0.66, 0.99), light if breed == "hereford" else dark)
+	MeshKit.box(st, Vector3(0.08, 0.15, 0.08), Vector3(0, 0.66, 0.99), light if light != coat else dark)
 	return MeshKit.finish(st)
 
 

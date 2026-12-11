@@ -20,10 +20,7 @@ var _time := 0.0
 
 
 func _ready() -> void:
-	var generator := AudioStreamGenerator.new()
-	generator.mix_rate = MIX_RATE
-	generator.buffer_length = 0.1
-	stream = generator
+	stream = Sfx.generator(MIX_RATE, 0.1)
 	bus = "Effects"
 	unit_size = 25.0
 	max_db = 3.0

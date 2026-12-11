@@ -68,22 +68,22 @@ func test_where_a_challenge_run_placed() -> void:
 func test_on_the_title_screen_with_its_card() -> void:
 	var menus := Menus.new()
 	menus.setup("")
-	check(menus.title.items[1].id == "challenge", "Daily challenge, under Drive")
-	menus.challenge_day = "2026-10-31"
-	menus.open_daily(menus.title)
-	check(menus.daily.visible and not menus.title.visible, "it opens its card")
-	var card := Menus.challenge_card(Challenge.for_date("2026-10-31"), {"ok": false, "error": "off"})
+	check(menus.driving.title.items[1].id == "challenge", "Daily challenge, under Drive")
+	menus.driving.challenge_day = "2026-10-31"
+	menus.driving.open_daily(menus.driving.title)
+	check(menus.driving.daily.visible and not menus.driving.title.visible, "it opens its card")
+	var card := DrivingMenus.challenge_card(Challenge.for_date("2026-10-31"), {"ok": false, "error": "off"})
 	var texts := _texts(card)
 	check(texts.has(Routes.headline("highway22_east")) and texts.any(func(t): return String(t).begins_with(CarStats.preset("legend").display_name + "  ·  ")),
 		"the route and the car (%s)" % [texts])
 	check(not texts.has("TODAY'S TOP TEN"), "no top ten without a leaderboard")
 	card.free()
-	card = Menus.challenge_card(Challenge.for_date("2026-10-31"), {"ok": true, "challenge": "2026-10-31",
+	card = DrivingMenus.challenge_card(Challenge.for_date("2026-10-31"), {"ok": true, "challenge": "2026-10-31",
 		"times": [{"name": "Ann", "seconds": 401.2, "points": 9000, "car": "legend"}], "points": []})
 	check(_texts(card).has("TODAY'S TOP TEN") and _texts(card).has("Ann"), "today's top ten with one")
 	card.free()
-	menus.daily.back()
-	check(menus.title.visible and menus.title.selected_id() == "challenge", "Back to the title, on Daily challenge")
+	menus.driving.daily.back()
+	check(menus.driving.title.visible and menus.driving.title.selected_id() == "challenge", "Back to the title, on Daily challenge")
 	menus.free()
 
 

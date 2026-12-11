@@ -20,14 +20,15 @@ const PRESET_NAMES := {"low": "Low (slow PCs)", "medium": "Medium", "high": "Hig
 ## buildings and trees get their detailed models (m), how much rain and snow, the sun's
 ## shadows (whether, how far from the camera, m, and in how many steps of detail), and the
 ## ground's fine detail (crop rows, grain, stones: shaders/ground.gdshaderinc; 0 on Low,
-## only the broad patches).
+## only the broad patches), and the clouds' shadows drifting over (shaders/clouds.gdshaderinc:
+## not on Low, where they were the dearest thing on the ground, docs/GRAPHICS_NEXT.md A2).
 const PRESET_VALUES := {
 	"low": {"render_scale": 0.75, "scenery": 0.5, "msaa": false, "detail": 300.0, "particles": 0.5,
-		"shadows": false, "shadow_distance": 120.0, "shadow_splits": 2, "ground": 0.0},
+		"shadows": false, "shadow_distance": 120.0, "shadow_splits": 2, "ground": 0.0, "clouds": false},
 	"medium": {"render_scale": 1.0, "scenery": 1.0, "msaa": false, "detail": 450.0, "particles": 1.0,
-		"shadows": true, "shadow_distance": 160.0, "shadow_splits": 2, "ground": 1.0},
+		"shadows": true, "shadow_distance": 160.0, "shadow_splits": 2, "ground": 1.0, "clouds": true},
 	"high": {"render_scale": 1.0, "scenery": 1.0, "msaa": true, "detail": 800.0, "particles": 1.0,
-		"shadows": true, "shadow_distance": 280.0, "shadow_splits": 4, "ground": 1.0},
+		"shadows": true, "shadow_distance": 280.0, "shadow_splits": 4, "ground": 1.0, "clouds": true},
 }
 const RENDER_SCALES := [0.5, 0.6, 0.7, 0.75, 0.8, 0.9, 1.0]
 const SCENERY_LEVELS := [1.0, 0.5, 0.0]
@@ -48,6 +49,7 @@ var shake := true  ## the camera shakes (rumble strips, gravel, bridge joints, f
 var ghost := true  ## your best run's ghost car (Ghost)
 var player_name := ""  ## on the shared leaderboard ("": asked after the next run)
 var touch_controls := "auto"  ## see Touch: "auto", "on" or "off"
+var farm_notes := true  ## a neighbor's note on the farm's screen, its first weeks (FarmHelp)
 var save_path := ""  ## "" = don't save (tests)
 
 
@@ -91,6 +93,11 @@ func ground_detail() -> float:
 	return PRESET_VALUES[preset].ground
 
 
+## The clouds' shadows on the ground (Condition.cloud_shadows), or none.
+func cloud_shadows() -> bool:
+	return PRESET_VALUES[preset].clouds
+
+
 func shadow_distance() -> float:
 	return PRESET_VALUES[preset].shadow_distance
 
@@ -116,6 +123,7 @@ func reset() -> void:
 	ghost = true
 	player_name = ""
 	touch_controls = "auto"
+	farm_notes = true
 	_apply_volumes()
 
 
@@ -158,6 +166,7 @@ func load_file(path := SAVE_PATH) -> void:
 	player_name = str(cfg.get_value("leaderboard", "name", ""))
 	var t: String = cfg.get_value("controls", "touch", "auto")
 	touch_controls = t if t in ["auto", "on", "off"] else "auto"
+	farm_notes = bool(cfg.get_value("farm", "notes", true))
 	_apply_volumes()
 
 
@@ -178,6 +187,7 @@ func save() -> void:
 	cfg.set_value("graphics", "ghost", ghost)
 	cfg.set_value("leaderboard", "name", player_name)
 	cfg.set_value("controls", "touch", touch_controls)
+	cfg.set_value("farm", "notes", farm_notes)
 	cfg.save(save_path)
 
 
@@ -224,6 +234,8 @@ func step(setting: String, direction: int) -> void:
 		"touch_controls":
 			var modes := ["auto", "on", "off"]
 			touch_controls = modes[posmod(modes.find(touch_controls) + direction, modes.size())]
+		"farm_notes":
+			farm_notes = not farm_notes
 	_changed()
 
 
@@ -252,6 +264,8 @@ func describe(setting: String) -> String:
 			return player_name + "  (◀ ▶ to change)" if player_name != "" else "Asked after your next run"
 		"touch_controls":
 			return {"auto": "Auto (when the screen's touched)", "on": "On", "off": "Off"}[touch_controls]
+		"farm_notes":
+			return "A neighbor's, the first weeks" if farm_notes else "Off"
 	return ""
 
 

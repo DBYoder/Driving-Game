@@ -194,7 +194,32 @@ const SHAPES := {
 		"mirror": [1.95, 1.00, "trim"],
 		"wheel": "steel",
 	},
+	"pickup": {  # your farm's 1996 Chevrolet K2500: a square nose, a regular cab, the long bed (its walls: "bed")
+		"body": [[0.08, 0.42, "paint"], [0.0, 0.50, "paint"], [0.0, 1.04, "paint"], [0.05, 1.17, "paint"],
+			[0.22, 1.23, "paint"], [1.62, 1.29, "paint"], [2.86, 1.32, "paint"], [2.86, 1.02, "bay"],
+			[5.36, 1.02, "paint"], [5.36, 1.32, "paint"], [5.42, 1.32, "paint"], [5.42, 0.50, "under"],
+			[5.34, 0.44, "under"], [0.40, 0.42, "under"]],
+		"cabin": [[1.62, 1.29, "glass"], [2.30, 1.86, "paint"], [2.78, 1.87, "glass"], [2.86, 1.32, "paint"]],
+		"body_section": [[0.42, 0.93], [0.55, 0.99], [0.80, 1.0], [1.10, 1.0], [1.32, 0.98]],
+		"cabin_section": [[1.29, 0.97], [1.55, 0.94], [1.87, 0.88]],
+		"nose": [0.25, 0.04],
+		"tail": [0.08, 0.02],
+		"crown": [0.02, 0.04],
+		"glass": {"margin": 0.03, "frame": ["trim", 0.02], "pillars": [[2.58, 9.0, "paint"]],
+			"tint_from": 99.0, "windshield": [0.88, "paint"], "backlight": [0.80, "paint"]},
+		"marks": [[2.36, 2.50, 1.16, 1.19, "trim", 0]],
+		"side": [[0.03, 0.18, 0.84, 0.98, "amber", 0], [5.38, 5.42, 0.72, 1.0, "taillight", 0],
+			[0.40, 5.30, 0.80, 0.83, "trim", 0]],  # the body-side molding
+		"front": [[0.0, 0.22, 0.52, 0.64, "plate"], [0.0, 1.0, 0.46, 0.70, "chrome"], [0.0, 0.60, 0.77, 1.02, "grille"],
+			[0.60, 0.90, 0.80, 1.0, "headlight"], [0.90, 1.0, 0.80, 1.0, "amber"], [0.0, 0.92, 0.74, 1.05, "chrome"]],
+		"back": [[0.0, 0.20, 0.54, 0.66, "plate"], [0.0, 1.0, 0.44, 0.64, "chrome"], [0.86, 1.0, 0.72, 0.82, "reverse"],
+			[0.86, 1.0, 0.72, 1.22, "taillight"], [0.0, 0.12, 1.12, 1.18, "trim"]],
+		"mirror": [1.80, 1.36, "trim"],
+		"bed": [2.86, 5.36, 1.02, 1.32],  ## the bed's side walls: from, to (back from the bumper), floor, rail
+		"wheel": "steel",
+	},
 }
+const END := 0.5  ## m: what's drawn on the nose and tail ("front", "back") only goes this far in from the ends
 
 var _stats: CarStats
 var _shape: Dictionary
@@ -968,7 +993,7 @@ func _emit_strips(surfaces: Dictionary, p: Dictionary, only := Callable(), lift 
 		var row_b := _row(p, b, wb, columns, across)
 		var up := Vector3(0, lift, 0)
 		for j in columns.size() - 1:
-			var k := kind if kind != "" else _strip_kind(p, edge_kind, normal, absf(columns[j] + columns[j + 1]) / 2.0, mid.y)
+			var k := kind if kind != "" else _strip_kind(p, edge_kind, normal, absf(columns[j] + columns[j + 1]) / 2.0, mid.y, mid.x)
 			var spec: Array = KINDS[k]
 			var out: Array = surfaces.floor if under_cabin and kind == "" else surfaces[spec[0]]
 			_tri(out, row_a[j] + up, row_a[j + 1] + up, row_b[j + 1] + up, outward, spec[1])
@@ -992,12 +1017,14 @@ func _row(p: Dictionary, q: Vector2, weight: float, columns: PackedFloat32Array,
 
 
 ## What a bit of strip is: glass has pillars at its sides; the nose and tail have their
-## lights, grille and plates drawn on.
-func _strip_kind(p: Dictionary, kind: String, normal: Vector2, s: float, y: float) -> String:
+## lights, grille and plates drawn on (not the walls facing them further in, END: the back of
+## a pickup's cab, its tailgate's inside).
+func _strip_kind(p: Dictionary, kind: String, normal: Vector2, s: float, y: float, z: float) -> String:
 	if kind == "glass":
 		var spec: Array = _shape.glass.windshield if normal.x < 0.0 else _shape.glass.backlight
 		return spec[1] if s > float(spec[0]) else "screen"
-	if kind == "paint" and absf(normal.x) > 0.35:
+	var at_end := z < float(p.z0) + END if normal.x < 0.0 else z > float(p.z1) - END
+	if kind == "paint" and absf(normal.x) > 0.35 and at_end:
 		for d: Array in (p.front if normal.x < 0.0 else p.back):
 			if s >= float(d[0]) and s <= float(d[1]) and y >= float(d[2]) and y <= float(d[3]):
 				return d[4]
@@ -1200,6 +1227,17 @@ func _details(surfaces: Dictionary, _w: float, l: float) -> void:
 	if _stats.style != "compact":
 		for side: float in [-1.0, 1.0]:
 			_mirror(surfaces, side)
+	if _shape.has("bed"):  # a pickup's bed: its side walls up from the floor, flush with the body's sides
+		var bed: Array = _shape.bed
+		var g := ground_y(_stats)
+		var z0 := -l / 2.0 + float(bed[0])
+		var z1 := -l / 2.0 + float(bed[1])
+		var y0 := g + float(bed[2])
+		var y1 := g + float(bed[3])
+		for side: float in [-1.0, 1.0]:
+			var x := minf(_half(_pieces.body, y0 - 0.01, (z0 + z1) / 2.0), _half(_pieces.body, y0 - 0.01, z1)) - 0.035
+			_box(surfaces.body, Vector3(0.06, y1 - y0, z1 - z0), Vector3(side * x, (y0 + y1) / 2.0, (z0 + z1) / 2.0), KINDS.paint[1])
+			_box(surfaces.trim, Vector3(0.09, 0.02, z1 - z0), Vector3(side * (x - 0.01), y1 + 0.01, (z0 + z1) / 2.0), KINDS.trim[1])
 	if _shape.has("rails"):
 		var cabin: Dictionary = _pieces.cabin
 		var c := cabin_points(_stats)

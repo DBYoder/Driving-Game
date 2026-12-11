@@ -3,7 +3,7 @@ extends "res://tests/test_case.gd"
 ## steering, suspension, lean or dents (ModelCheck), and the wheel arches that make room
 ## for them stay below the beltline.
 
-const MODELS := ["windstar", "tercel", "legend", "cruiser_washington", "cruiser_johnson"]
+const MODELS := ["windstar", "tercel", "legend", "cruiser_washington", "cruiser_johnson", "pickup"]
 
 
 func _model(id: String) -> CarModel:

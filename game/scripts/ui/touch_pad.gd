@@ -6,6 +6,9 @@ extends Control
 ## - the pedals on the right, gas and brake (hold the brake to back up, like S), with the
 ##   boost, the handbrake and the horn above them; a thumb can slide from pedal to pedal;
 ## - pause, camera and the tow truck along the top right.
+## Flying the crop duster (`flying`), the same buttons fly it: the wheel banks it, the pedals are the
+## throttle (POWER, IDLE), PULL UP and DIVE are the stick (half of it: full's a stall), SPRAY is the
+## spray (its meter's the hopper) and STRIP puts it back on the strip.
 ## Each button does just what its key does (Touch.press / release), so the car, the menus
 ## and everything else don't know the difference. Drawn, not textured: it's all circles.
 
@@ -29,6 +32,33 @@ var pads := {
 	"camera": {"action": "camera_next", "text": "CAM", "hold": false},
 	"tow": {"action": "recover", "text": "TOW", "hold": false},
 }
+## What the buttons do flying instead (`flying`): id -> [action, text, stick strength].
+const FLYING := {
+	"gas": ["throttle_up", "POWER", 1.0],
+	"brake": ["throttle_down", "IDLE", 1.0],
+	"boost": ["pitch_up", "PULL UP", 0.5],
+	"handbrake": ["handbrake", "SPRAY", 1.0],
+	"horn": ["pitch_down", "DIVE", 0.5],
+	"tow": ["recover", "STRIP", 1.0],
+}
+var _driving_pads := {}  ## (what they do driving, while they're swapped)
+var flying := false:  ## the crop duster's buttons (main says, while a flight's on)
+	set(value):
+		if value == flying:
+			return
+		release_all()
+		flying = value
+		for id: String in FLYING:
+			if value:
+				_driving_pads[id] = [pads[id].action, pads[id].text]
+				pads[id].action = FLYING[id][0]
+				pads[id].text = FLYING[id][1]
+				pads[id].strength = FLYING[id][2]
+			else:
+				pads[id].action = _driving_pads[id][0]
+				pads[id].text = _driving_pads[id][1]
+				pads[id].erase("strength")
+		queue_redraw()
 var driving := false:  ## up while a run's on (main says): let go of everything when not
 	set(value):
 		if value == driving:
@@ -37,7 +67,7 @@ var driving := false:  ## up while a run's on (main says): let go of everything 
 		visible = value
 		if not value:
 			release_all()
-var boost := 0.0  ## the boost meter (0..1), shown round the BOOST button
+var boost := 0.0  ## the boost meter (0..1), shown round the BOOST button (flying: the hopper, round SPRAY)
 var should_drive := Callable()  ## main's say on whether a run's being driven (checked every frame)
 var meter := Callable()  ## the boost meter's level, for `boost`
 var steer := 0.0  ## -1 (full left) .. 1 (full right)
@@ -171,7 +201,7 @@ func _hold(id: String) -> void:
 		return
 	_held[pad.action] = _held.get(pad.action, 0) + 1
 	if _held[pad.action] == 1:
-		Touch.press(pad.action)
+		Touch.press(pad.action, pad.get("strength", 1.0))
 
 
 func _let_go(id: String) -> void:
@@ -228,14 +258,14 @@ func _draw() -> void:
 	_text(font, "◀", left + Vector2(-30, 0), 26, LINE)
 	_text(font, "▶", right + Vector2(30, 0), 26, LINE)
 	if _steer_finger == -1:
-		_text(font, "STEER", origin + Vector2(0, -56), 18, LINE)
+		_text(font, "BANK" if flying else "STEER", origin + Vector2(0, -56), 18, LINE)
 	# The buttons.
 	for id: String in pads:
 		var pad: Dictionary = pads[id]
 		var on := held(id)
 		draw_circle(pad.center, pad.radius, LIT if on else FILL)
 		draw_arc(pad.center, pad.radius, 0.0, TAU, 48, GOLD if on else LINE, 3.0, true)
-		if id == "boost" and boost > 0.0:
+		if id == ("handbrake" if flying else "boost") and boost > 0.0:
 			draw_arc(pad.center, pad.radius + 6.0, -PI / 2.0, -PI / 2.0 + TAU * boost, 48, Color(1.0, 0.62, 0.15), 6.0, true)
 		var size_px := 26 if pad.radius >= 60.0 else (14 if id == "handbrake" else 18)
 		_text(font, pad.text, pad.center, size_px, Color.WHITE)

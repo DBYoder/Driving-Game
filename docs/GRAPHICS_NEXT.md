@@ -157,6 +157,55 @@ lens fixed; bare winter trees added as B13.
   (`g_asphalt`).
 - Done when: Low and Medium have numbers on a real device, and any regression is fixed or
   reported to the owner with the cost.
+- **Measured in software, meanwhile** (`docs/BACKLOG.md` A6, December 2026). Highway 1's
+  27-shot tour, each shot held for 20 frames (`--gallery --time=20`), 1280x720, no traffic,
+  deer or cops, under Mesa's llvmpipe (`--rendering-driver opengl3` in `xvfb-run`, 4 cores).
+  `v0.9.8` got `--time` patched in for this; it has no `--still`, so neither run used it. The
+  average of the 27 shots' frame times held to about 1% run to run, though single shots
+  moved by up to 15 ms, so only the averages below mean anything:
+
+  | preset, condition | v0.9.8 ms | branch ms | slower | draw calls | triangles (k) |
+  |---|---|---|---|---|---|
+  | Low, summer | 57.5 | 66.0 | 15% | 185 → 190 | 135 → 138 |
+  | Low, night | 60.8 | 67.1 | 10% | 192 → 196 | 135 → 138 |
+  | Low, storm | 58.2 | 65.3 | 12% | 186 → 190 | 136 → 139 |
+  | Low, winter | 47.2 | 57.7 | 22% | 160 → 165 | 110 → 123 |
+  | Medium, summer | 100.6 | 114.5 | 14% | 235 → 241 | 233 → 233 |
+  | Medium, night | 76.3 | 92.2 | 21% | 192 → 196 | 160 → 162 |
+  | Medium, storm | 98.6 | 111.1 | 13% | 232 → 237 | 237 → 237 |
+  | Medium, winter | 87.4 | 99.2 | 14% | 211 → 218 | 218 → 235 |
+
+  (Low's summer and night are the average of three runs of the branch: 65.8, 65.9, 66.3 and
+  71.6, 67.3, 67.0 ms. Its other rows are one run each.)
+- **Where it goes** (Low, summer, 66.0 ms on the branch): the draw calls and triangles barely
+  moved, and putting every changed shader back as it was in `v0.9.8` brings it to 56.6 ms,
+  so it's the shaders' work per pixel, not new things to draw. One shader at a time:
+
+  | put back as in v0.9.8 | ms | saved |
+  |---|---|---|
+  | the clouds' shadows (the block in `sun.gdshaderinc`'s `light()`) | 61.3 | 4.7 |
+  | `terrain.gdshader` | 63.6 | 2.4 |
+  | `scenery.gdshader` | 63.8 | 2.2 |
+  | `corn.gdshader` and `corn_canopy.gdshader` | 65.0 | 1.0 |
+  | `sky.gdshader` | 65.5 | 0.5 |
+  | `road.gdshader`, `street.gdshader`, `junction.gdshader` | 66.1 | 0 |
+  | all of them | 56.6 | 9.4 |
+
+  `sun.gdshaderinc` and `ground.gdshaderinc` can't be put back alone (the branch's other
+  shaders need what they added), so the clouds were timed by taking their block out.
+- **What software can't tell you:** llvmpipe runs both sides of a branch, so it charges for
+  code that a frame doesn't use. Switching the clouds' shadows off at run time (their
+  uniform to 0) saved nothing there (66.5 ms), though a GPU skips that branch. So the wet
+  road, the snow and the night's reflective paint are charged here in every condition, and
+  these numbers are the most the branch could cost, not what it costs on a card. A cheaper
+  hash for the clouds' noise saved 0.4 ms and one octave of it 1.1 ms: too little to be worth
+  a different look.
+- **Done about it:** the clouds' shadows were the dearest single thing, and they're the kind
+  of detail Low already leaves out (it has no sun shadows or fine ground detail either). So
+  Low has none now (`Settings.cloud_shadows()`, `WorldBuilder.cloud_shadows()`), and on a
+  GPU Low skips their code. Medium and High are as they were.
+- **Still for the owner:** the run on a real device. If it shows a cost, these are the
+  places to look, in this order.
 
 ### B. Things that look wrong or plain (seen in captures)
 

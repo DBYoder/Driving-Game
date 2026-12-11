@@ -333,3 +333,6 @@ CREDITS
 -------
 Road and elevation data: U.S. Geological Survey, The National Map (public domain).
 Made with the Godot Engine (godotengine.org); see LICENSE-Godot.txt.
+Type: Bitter (The Bitter Project Authors), Alfa Slab One (The Alfa Slab One Project
+Authors) and DejaVu Sans, under the SIL Open Font License; see LICENSE-Bitter.txt,
+LICENSE-AlfaSlabOne.txt and LICENSE-DejaVu.txt.

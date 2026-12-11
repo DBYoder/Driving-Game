@@ -6,16 +6,28 @@ made at build time when the browser takes them, and a small JSON API:
 
   GET  /api/leaderboard?route=highway1   the top ten times and the top ten scores on a route
        &challenge=2026-10-31              ...from that day's daily challenge only
+  GET  /api/leaderboard?game=barn-daily   the sale barn's daily sale: the ten best days
+       &challenge=2026-12-04              ...that day's sale's only
   POST /api/runs                          a run that ended, finished or not: {route, name,
                                           points, seconds (null if it didn't finish), car,
                                           condition, version, challenge (the day, or absent)};
                                           answers with where it placed (and on the day's
                                           challenge, where it placed that day)
+                                          Or a daily sale played to the end: {game:
+                                          "barn-daily", name, score (the day's margin, whole
+                                          dollars, maybe less than nothing), challenge (the
+                                          day), version}; answers with where it placed that day
+                                          and of all the days
+                                          Or a daily crop dusting job flown to the end: the same,
+                                          with game "duster-daily" and score the job's pay
+  GET  /api/leaderboard?game=duster-daily the crop duster's daily job: the ten best days
+       &challenge=2026-12-10              ...that day's job's only
   GET  /api/health
   GET  /manifest.webmanifest              lets a phone keep it on the home screen, full screen
                                           and sideways
 
-Runs are kept in Postgres when DATABASE_URL is set (Railway's Postgres), else in SQLite
+Every run is kept under its game ("drive", the default, so the driving game's posts stay as
+they were; "barn-daily"; "duster-daily"). Runs are kept in Postgres when DATABASE_URL is set (Railway's Postgres), else in SQLite
 (LEADERBOARD_DB, default ./leaderboard.db: fine for trying it out, but on Railway it's
 wiped on every deploy unless it's on a volume).
 
@@ -64,6 +76,15 @@ CHALLENGE_CONDITIONS = ["summer", "harvest", "night", "storm", "winter"]
 CHALLENGE_EARLY = 3600.0
 CHALLENGE_LATE = 2 * 3600.0
 DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+# The other games' boards (docs/COLLECTION_PLAN.md §7): the driving game's is "drive". The
+# sale barn's daily sale (game/scripts/barn/sale_ring_screen.gd) posts a day's margin in
+# dollars: a good day's a few thousand. The crop duster's daily job (game/scripts/plane/
+# flight.gd) posts the job's pay: about $500 flown clean, a few hundred more under the wires,
+# and $1,500 off for each crash. Past these, someone's poking at the API.
+DRIVE = "drive"
+MOST = {"barn-daily": 250_000, "duster-daily": 25_000}  # each game's score, either way
+GAMES = {DRIVE, *MOST}
+WHAT = {"barn-daily": "sale", "duster-daily": "job"}  # what a day's called, for "that day's sale is over"
 POSTS_PER_WINDOW = 20  # runs one address can post...
 WINDOW_SECONDS = 600.0  # ...in this long
 # Cross-origin isolation: what a threaded build would need (SharedArrayBuffer); harmless
@@ -101,11 +122,17 @@ class Store:
                 version TEXT NOT NULL, created DOUBLE PRECISION NOT NULL)""")
             if url:
                 cur.execute("ALTER TABLE runs ADD COLUMN IF NOT EXISTS challenge TEXT")
-            elif "challenge" not in [row[1] for row in cur.execute("PRAGMA table_info(runs)").fetchall()]:
-                cur.execute("ALTER TABLE runs ADD COLUMN challenge TEXT")  # (a board from before the challenge)
+                cur.execute(f"ALTER TABLE runs ADD COLUMN IF NOT EXISTS game TEXT NOT NULL DEFAULT '{DRIVE}'")
+            else:
+                columns = [row[1] for row in cur.execute("PRAGMA table_info(runs)").fetchall()]
+                if "challenge" not in columns:
+                    cur.execute("ALTER TABLE runs ADD COLUMN challenge TEXT")  # (a board from before the challenge)
+                if "game" not in columns:
+                    cur.execute(f"ALTER TABLE runs ADD COLUMN game TEXT NOT NULL DEFAULT '{DRIVE}'")  # (or the games)
             cur.execute("CREATE INDEX IF NOT EXISTS runs_by_time ON runs (route, seconds)")
             cur.execute("CREATE INDEX IF NOT EXISTS runs_by_points ON runs (route, points)")
             cur.execute("CREATE INDEX IF NOT EXISTS runs_by_day ON runs (challenge, seconds)")
+            cur.execute("CREATE INDEX IF NOT EXISTS runs_by_game ON runs (game, challenge, points)")
             db.commit()
 
     @contextlib.contextmanager
@@ -127,9 +154,9 @@ class Store:
         with self._lock, self._connect() as db:
             cur = db.cursor()
             cur.execute(self._sql("""INSERT INTO runs (route, name, points, seconds, car, condition, version, created,
-                challenge) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id"""),
+                challenge, game) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id"""),
                         (run["route"], run["name"], run["points"], run["seconds"], run["car"], run["condition"],
-                         run["version"], time.time(), run.get("challenge")))
+                         run["version"], time.time(), run.get("challenge"), run.get("game", DRIVE)))
             new_id = cur.fetchone()[0]
             db.commit()
             return int(new_id)
@@ -138,6 +165,7 @@ class Store:
         """The route's top tens, or a day's challenge's."""
         cols = "id, name, points, seconds, car, condition, created"
         where, args = ("route = ? AND challenge = ?", (route, challenge)) if challenge else ("route = ?", (route,))
+        where += f" AND game = '{DRIVE}'"
         with self._connect() as db:
             cur = db.cursor()
             cur.execute(self._sql(f"SELECT {cols} FROM runs WHERE {where} AND seconds IS NOT NULL "
@@ -147,6 +175,17 @@ class Store:
                         (*args, TOP))
             points = cur.fetchall()
         return {"times": [_entry(r) for r in times], "points": [_entry(r) for r in points]}
+
+    def scores(self, game: str, challenge: str | None = None) -> list[dict]:
+        """Another game's top ten (best score first): of all its days, or one day's."""
+        where, args = ("game = ? AND challenge = ?", (game, challenge)) if challenge else ("game = ?", (game,))
+        with self._connect() as db:
+            cur = db.cursor()
+            cur.execute(self._sql(f"SELECT id, name, points, challenge, created FROM runs WHERE {where} "
+                                  "ORDER BY points DESC, created ASC LIMIT ?"), (*args, TOP))
+            rows = cur.fetchall()
+        return [{"id": run_id, "name": name, "score": points, "day": day,
+                 "date": time.strftime("%Y-%m-%d", time.gmtime(created))} for run_id, name, points, day, created in rows]
 
 
 def _entry(row) -> dict:
@@ -186,10 +225,40 @@ def challenge_open(day: str, now: float | None = None) -> bool:
     return start - CHALLENGE_EARLY <= now <= start + 86400.0 + CHALLENGE_LATE
 
 
+def _name(body: dict) -> str | None:
+    name = " ".join(str(body.get("name", "")).split())
+    return name if NAME.match(name) else None
+
+
+def check_daily(body: dict) -> tuple[dict | None, str]:
+    """A posted day of another game (the daily sale, "barn-daily"; the daily crop dusting job,
+    "duster-daily"), cleaned up, or None and why not."""
+    game = body["game"]
+    name = _name(body)
+    if name is None:
+        return None, "a name is 1 to 16 letters, numbers, spaces or . ' _ -"
+    score = body.get("score")
+    if isinstance(score, bool) or not isinstance(score, (int, float)) or not math.isfinite(score) \
+            or abs(score) > MOST[game] or score != int(score):
+        return None, "score out of range"
+    day = body.get("challenge")
+    if not isinstance(day, str) or not DAY.match(day):
+        return None, "not a day"
+    if not challenge_open(day):
+        return None, f"that day's {WHAT[game]} is over"
+    return {"game": body["game"], "route": "", "name": name, "points": int(score), "seconds": None, "car": "",
+            "condition": "", "version": str(body.get("version", ""))[:16], "challenge": day}, ""
+
+
 def check_run(body) -> tuple[dict | None, str]:
     """A posted run, cleaned up, or None and why not."""
     if not isinstance(body, dict):
         return None, "expected a JSON object"
+    game = body.get("game", DRIVE)
+    if game not in GAMES:
+        return None, "unknown game"
+    if game != DRIVE:
+        return check_daily(body)
     route, car, condition = body.get("route"), body.get("car"), body.get("condition")
     if route not in ROUTES:
         return None, "unknown route"
@@ -197,8 +266,8 @@ def check_run(body) -> tuple[dict | None, str]:
         return None, "unknown car"
     if condition not in CONDITIONS:
         return None, "unknown condition"
-    name = " ".join(str(body.get("name", "")).split())
-    if not NAME.match(name):
+    name = _name(body)
+    if name is None:
         return None, "a name is 1 to 16 letters, numbers, spaces or . ' _ -"
     points = body.get("points")
     if isinstance(points, bool) or not isinstance(points, (int, float)) or not math.isfinite(points) \
@@ -257,6 +326,12 @@ def create_app(game_dir: str | Path | None = None, store: Store | None = None,
         day = request.query_params.get("challenge") or None
         if day is not None and not DAY.match(day):
             return JSONResponse({"error": "not a day"}, status_code=400)
+        game = request.query_params.get("game") or DRIVE
+        if game not in GAMES:
+            return JSONResponse({"error": "unknown game"}, status_code=400)
+        if game != DRIVE:
+            scores = await run_in_threadpool(store.scores, game, day)
+            return JSONResponse({"game": game, "challenge": day, "scores": scores}, headers={"Cache-Control": "no-store"})
         route = request.query_params.get("route") or (challenge_for(day)["route"] if day else "")
         if route not in ROUTES:
             return JSONResponse({"error": "unknown route"}, status_code=400)
@@ -279,8 +354,13 @@ def create_app(game_dir: str | Path | None = None, store: Store | None = None,
         if run is None:
             return JSONResponse({"error": why}, status_code=400)
         new_id = await run_in_threadpool(store.add, run)
-        board = await run_in_threadpool(store.top, run["route"])
         rank = lambda rows: next((i + 1 for i, r in enumerate(rows) if r["id"] == new_id), None)
+        if run.get("game", DRIVE) != DRIVE:
+            day = await run_in_threadpool(store.scores, run["game"], run["challenge"])
+            ever = await run_in_threadpool(store.scores, run["game"])
+            return JSONResponse({"id": new_id, "game": run["game"], "challenge": run["challenge"], "rank": rank(day),
+                                 "ever_rank": rank(ever), "scores": day})
+        board = await run_in_threadpool(store.top, run["route"])
         out = {"id": new_id, "time_rank": rank(board["times"]), "points_rank": rank(board["points"]),
                "route": run["route"], **board}
         if run["challenge"]:

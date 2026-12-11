@@ -12,6 +12,10 @@ extends Node3D
 ## brick smokestack, steel silos and the big metal plant buildings. Sizes and heights
 ## are off the 2019 lidar; the look is off a photo.
 ##
+## Highway 22's are in wellman.gd (downtown Wellman and its water tower), caseys.gd (the
+## Casey's in Kalona), sale_barn.gd (the Kalona Sales Barn) and airpark.gd (the Kalona airpark's
+## strip), Mid-Prairie High School here.
+##
 ## Drawn with the scenery's shader, so the roofs take the snow and the windows light up
 ## at night. Solid, like the rest of the buildings.
 
@@ -66,6 +70,17 @@ var _body: StaticBody3D
 ## Its lamps (world positions) by kind (NightLamps.KINDS): the main streets' lights, the
 ## parking lots', Wellman's globes. Each kind's halos are one draw call (Glow).
 var lamps := {"street": PackedVector3Array(), "lot": PackedVector3Array(), "globe": PackedVector3Array()}
+## The Casey's, on a route that has it (CaseysLandmark): {floor: its floor's Transform3D (x east,
+## z out its front), width, depth}, for the hub's view from inside (CaseysInside). Empty if not.
+var caseys := {}
+## The sale barn, on a route that has it (SaleBarnLandmark): {docks: each unloading chute's
+## Transform3D at its mouth, at a trailer's floor height, z out of the chute}. Empty if not.
+var sale_barn := {}
+## The airpark, on a route that has it (AirparkLandmark): {a, b: its strip's centerline's ends on
+## the ground (a: where the plane starts, b: the far end), half_width, start: the plane's
+## Transform3D on the ground near a facing down the strip, hangar: its Rect2 (world x/z)}. Empty
+## if not.
+var airpark := {}
 
 
 func setup(r: RouteData) -> void:
@@ -86,6 +101,12 @@ func setup(r: RouteData) -> void:
 				WellmanLandmarks.new(self).downtown(l)
 			"wellman_water_tower":
 				WellmanLandmarks.new(self).water_tower(l)
+			"caseys":
+				CaseysLandmark.new(self).build(l)
+			"sale_barn":
+				SaleBarnLandmark.new(self).build(l)
+			"airpark":
+				AirparkLandmark.new(self).build(l)
 			"town_street":
 				if l.get("lights", false):
 					_street_lights(l)

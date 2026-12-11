@@ -1,7 +1,9 @@
 extends Node
 ## The shared leaderboard (autoload `Leaderboard`; the server is server/app.py): the top
 ## ten times and the top ten scores on each route, from everyone's runs, and each day's
-## daily challenge's (Challenge).
+## daily challenge's (Challenge). And the other games' boards: the sale barn's daily sale
+## (SaleRingScreen) and the crop duster's daily job (Flight), the ten best days that day and
+## of all the days.
 ##
 ## In the browser it's the site the game came from. A desktop build posts there too once
 ## the project setting highway/leaderboard_url is set to the site's address; until then
@@ -9,6 +11,8 @@ extends Node
 
 signal posted(result: Dictionary)  ## {ok, reached, error, time_rank, points_rank, challenge_time_rank, challenge_points_rank} (ranks 1-10, or 0: not in the top ten)
 signal fetched(route_id: String, board: Dictionary)  ## {ok, error, challenge, times: [...], points: [...]}
+signal sale_posted(result: Dictionary)  ## {game, ok, reached, error, rank, ever_rank} (1-10, or 0: not in the top ten)
+signal sales_fetched(day: String, board: Dictionary)  ## {game, ok, error, scores: [{name, score, day, date}...]}
 
 ## Why a request never got an answer from the leaderboard, by HTTPRequest's result.
 const FAILURES := {
@@ -23,6 +27,8 @@ const FAILURES := {
 
 const TIMEOUT := 10.0
 const NAME_LENGTH := 16
+const BARN_DAILY := "barn-daily"  ## the daily sale's game, on the server
+const DUSTER_DAILY := "duster-daily"  ## the daily crop dusting job's
 
 var base_url := ""  ## "" = no leaderboard
 
@@ -61,6 +67,48 @@ func fetch(route_id: String, challenge_day := "") -> void:
 	_send(path, HTTPClient.METHOD_GET, "", func(ok: bool, data: Dictionary, error: String, _reached: bool):
 		fetched.emit(route_id, {"ok": ok, "error": error, "challenge": challenge_day, "times": data.get("times", []),
 			"points": data.get("points", [])}))
+
+
+## Post a daily sale played to the end, or a daily job flown (sale_body): the reply comes as
+## `sale_posted`, with the body's game.
+func post_sale(body: Dictionary) -> void:
+	if not enabled():
+		return
+	_send("/api/runs", HTTPClient.METHOD_POST, JSON.stringify(body), func(ok: bool, data: Dictionary, error: String, reached: bool):
+		var result := {"game": body.get("game", BARN_DAILY), "ok": ok, "reached": reached, "error": error}
+		for key: String in ["rank", "ever_rank"]:
+			result[key] = int(data[key]) if data.get(key) != null else 0
+		sale_posted.emit(result))
+
+
+## Ask for a day's ten best daily sales (or `game`'s: the daily jobs): they come as
+## `sales_fetched`, with the game.
+func fetch_sales(day: String, game := BARN_DAILY) -> void:
+	if not enabled():
+		sales_fetched.emit(day, {"game": game, "ok": false, "error": "no leaderboard here", "scores": []})
+		return
+	var path := "/api/leaderboard?game=%s&challenge=%s" % [game, day.uri_encode()]
+	_send(path, HTTPClient.METHOD_GET, "", func(ok: bool, data: Dictionary, error: String, _reached: bool):
+		sales_fetched.emit(day, {"game": game, "ok": ok, "error": error, "scores": data.get("scores", [])}))
+
+
+## What gets posted for a daily sale (or `game`'s day: a daily job's pay): the day's score,
+## whole dollars (it can be less than nothing).
+static func sale_body(player: String, score: float, day: String, version: String, game := BARN_DAILY) -> Dictionary:
+	return {"game": game, "name": tidy_name(player), "score": int(round(score)), "challenge": day, "version": version}
+
+
+## Where a daily sale placed, or why it isn't there (as placing()).
+static func sale_placing(result: Dictionary) -> String:
+	if not result.get("ok", false):
+		var why := str(result.get("error", ""))
+		if not result.get("reached", false):
+			return "Couldn't reach the leaderboard" + (" (%s)" % why if why != "" else "")
+		return "Not on the leaderboard: " + why
+	var today := int(result.get("rank", 0))
+	var ever := int(result.get("ever_rank", 0))
+	var line := "%s today!" % ordinal(today) if today > 0 else "Not in today's top ten this time"
+	return line + ("  And %s of all the days!" % ordinal(ever) if ever > 0 else "")
 
 
 ## What gets posted for a run: the server checks it all again. `challenge_day`: the day of

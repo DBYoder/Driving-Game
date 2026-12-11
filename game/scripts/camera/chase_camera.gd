@@ -22,6 +22,7 @@ var car: Car
 var mode := 0
 var crash_cam := false  ## slowly circle the car (after a wreck)
 var showroom := false  ## circle close and low, for the car-select screen
+var reach := 0.0  ## m further back (and as far up, to see the pickup over the trailer) in the chase views: a trailer behind (HaulRun)
 var _heading := Vector3.FORWARD
 var _orbit := 0.0
 var _boost_kick := 0.0  ## 0..1, eases in and out with the boost
@@ -103,6 +104,8 @@ func _circle(delta: float, radius: float, height: float, rate: float, view: floa
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if not current:  # (another camera's up: the crop duster's, the Casey's)
+		return
 	if event.is_action_pressed("camera_next"):
 		mode = (mode + 1) % MODES.size()
 		snap()
@@ -122,7 +125,8 @@ func _follow(blend: float) -> void:
 		return
 	# Swing behind the direction of travel with a little lag, ignoring pitch and roll.
 	_heading = _heading.slerp(_flat_forward(xf), blend).normalized()
-	var pos: Vector3 = xf.origin - _heading * m.back * (1.0 + 0.25 * _boost_kick) + Vector3.UP * m.up
+	var extra := reach if m.name != "Drone" else 0.0
+	var pos: Vector3 = xf.origin - _heading * (m.back + extra) * (1.0 + 0.25 * _boost_kick) + Vector3.UP * (m.up + extra)
 	var ground := car.route.terrain.height_at(pos.x, pos.z)
 	if not is_nan(ground):
 		pos.y = maxf(pos.y, ground + 0.8)

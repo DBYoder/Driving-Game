@@ -4,7 +4,7 @@ extends "res://tests/test_case.gd"
 ## the bodywork (between the dash and the hood, under the dash, past the doors), the view
 ## ahead is clear, and the gauges follow the car.
 
-const CARS := ["windstar", "tercel", "legend"]
+const CARS := ["windstar", "tercel", "legend", "pickup"]
 var route := RouteData.load_from("res://data/routes/highway1")
 
 
@@ -71,8 +71,8 @@ func test_the_driver_sees_the_gauges() -> void:
 			var why := _sees(eye, body.transform * cockpit.gauge_point(targets[what]), blockers)
 			check(why == "", "%s: the driver can't see %s: %s" % [id, what, why])
 		# Without hiding the top of the body under the cabin, it would hide the dash (the
-		# minivan's dash stands above its beltline).
-		if stats.style != "minivan":
+		# minivan's and the pickup's dash stands above its beltline).
+		if not stats.style in ["minivan", "pickup"]:
 			model.show_cabin_floor(true)
 			var with_floor := ModelCheck.body_triangles(model)
 			var speedo: Vector2 = targets["the speedometer"]

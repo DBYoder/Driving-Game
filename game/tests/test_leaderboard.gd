@@ -7,7 +7,7 @@ func test_off_without_a_site() -> void:
 	check(not Leaderboard.enabled(), "no leaderboard in a desktop build until it's given the site's address")
 	var menus := Menus.new()
 	menus.setup("")
-	check(menus.title.items.all(func(it): return it.id != "leaderboard"), "so no Leaderboard on the title screen")
+	check(menus.driving.title.items.all(func(it): return it.id != "leaderboard"), "so no Leaderboard on the title screen")
 	menus.free()
 
 
@@ -16,7 +16,7 @@ func test_on_with_a_site() -> void:
 	Leaderboard.base_url = "https://example.test"
 	var menus := Menus.new()
 	menus.setup("")
-	check(menus.title.items.any(func(it): return it.id == "leaderboard"), "Leaderboard on the title screen")
+	check(menus.driving.title.items.any(func(it): return it.id == "leaderboard"), "Leaderboard on the title screen")
 	check(menus.settings.items.any(func(it): return it.id == "player_name"), "and the name to change in the settings")
 	menus.free()
 	Leaderboard.base_url = was
@@ -65,7 +65,7 @@ func test_the_top_tens_table() -> void:
 	var board := {"ok": true, "times": [{"name": "Ann", "seconds": 512.3, "points": 9000, "car": "tercel"}],
 		"points": [{"name": "Bob", "seconds": null, "points": 12000, "car": "windstar"},
 			{"name": "Ann", "seconds": 512.3, "points": 9000, "car": "tercel"}]}
-	var table := Menus.leaderboard_table(board)
+	var table := DrivingMenus.leaderboard_table(board)
 	var texts: Array = []
 	var stack: Array[Node] = [table]
 	while not stack.is_empty():
@@ -76,6 +76,6 @@ func test_the_top_tens_table() -> void:
 	check(texts.has("FASTEST") and texts.has("BEST SCORES"), "both lists")
 	check(texts.has("8:32.3") and texts.has("12,000") and texts.has("Ford Windstar"), "times, points and cars (%s)" % [texts])
 	table.free()
-	var down := Menus.leaderboard_table({"ok": false, "error": "no connection"})
+	var down := DrivingMenus.leaderboard_table({"ok": false, "error": "no connection"})
 	check(down is Label and String(down.text).begins_with("Couldn't reach"), "says so when it can't get them")
 	down.free()
