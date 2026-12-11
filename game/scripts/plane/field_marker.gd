@@ -3,7 +3,8 @@ extends Node3D
 ## A work order's field on the ground (WorkOrder, Flight): draped over its crop, faint yellow
 ## where it's dry and wet-dark where it's been sprayed (field_marker.gdshader), with an orange
 ## line round it and a flag on a tall pole at each corner, so it shows from the air.
-## refresh() redraws the wet squares.
+## refresh() redraws the wet squares. Spot work (WorkOrder.targets: a pasture's thistle
+## patches) shows just its patches.
 
 const LIFT := 0.35  ## m over the crop's top
 const POLE := 7.0  ## m, the flags' poles
@@ -27,6 +28,7 @@ func setup(o: WorkOrder, terrain: TerrainTiles) -> void:
 	_material.shader = preload("res://shaders/field_marker.gdshader")
 	_material.set_shader_parameter("wet", _texture)
 	_material.set_shader_parameter("size", o.rect.size)
+	_material.set_shader_parameter("spots", not o.targets.is_empty())
 	_cover = MeshInstance3D.new()
 	_cover.mesh = drape(o.rect, terrain, o.top + LIFT)
 	_cover.material_override = _material
@@ -42,8 +44,9 @@ func setup(o: WorkOrder, terrain: TerrainTiles) -> void:
 func refresh() -> void:
 	var bytes := PackedByteArray()
 	bytes.resize(order.cols * order.rows)
+	var spots := not order.targets.is_empty()
 	for k in bytes.size():
-		bytes[k] = 255 if order.sprayed[k] >= 0.0 else 0
+		bytes[k] = 255 if order.sprayed[k] >= 0.0 else (128 if spots and order.targets[k] > 0 else 0)
 	_image.set_data(order.cols, order.rows, false, Image.FORMAT_L8, bytes)
 	_texture.update(_image)
 	order.changed = false

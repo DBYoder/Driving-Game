@@ -18,6 +18,10 @@ extends RefCounted
 ##   wires flown under (BACKLOG A13: Airspace).
 ## - **The cattle** (BACKLOG A15): a low pass over a pasture spooks its cattle into a trot
 ##   (Livestock.scare); past BUZZED head spooked on the job, their owners complain (FINES).
+## - **Spot work** (BACKLOG A22: your pasture's thistles, ThistleJob): only the squares in its
+##   patches (`targets`) are to be sprayed; what lands on the rest of the field is wasted
+##   (`beside`), and the coverage is of the patches. Your own (`own`): no fee and no time pay,
+##   and your own cattle don't complain.
 ## - **The time** (BACKLOG A17): a job done in its par() (worked out from the field's size and
 ##   how far it is from the strip: a tidy job) pays TIME_BONUS more, less and less to nothing
 ##   at twice the par, so a careful pilot still earns some.
@@ -79,6 +83,12 @@ var strip := Vector2.INF  ## where it's flown from: the strip's middle, or the d
 var machine := "plane"  ## what flies it: "plane", or "drone" (DroneJob: its own par)
 var fall := FALL  ## m/s the droplets settle (under a drone's rotors, faster: DroneJob.FALL)
 var crash_cost := CRASH_COST  ## $ a crash (a drone's: its parts)
+var own := false  ## your own farm's (ThistleJob): no fee or time pay, and your own cattle don't complain
+var spots := []  ## spot work: its patches, [center (x/z), radius m] each (empty: the whole field)
+var targets := PackedByteArray()  ## spot work: 1 for each square in a patch (empty: all of them)
+var want := 0  ## squares to spray (all of them, or the patches')
+var beside := 0.0  ## of a hopper: onto the field off its patches (spot work: wasted)
+var painted := PackedInt32Array()  ## the squares sprayed, in the order they first were (for the map)
 var changed := false  ## (set by spray(): the field's tint wants redrawing)
 
 
@@ -93,6 +103,20 @@ func _init(field := Rect2(), crop_ := Fields.SOYBEANS, title_ := "") -> void:
 	sprayed.resize(cols * rows)
 	sprayed.fill(-1.0)
 	coats.resize(cols * rows)
+	want = cols * rows
+
+
+## Spot work: just the squares `mask` has 1 for (cols × rows) are to be sprayed.
+func set_targets(mask: PackedByteArray) -> void:
+	targets = mask
+	want = 0
+	for v in mask:
+		want += 1 if v > 0 else 0
+
+
+## Whether square `k` is to be sprayed.
+func is_target(k: int) -> bool:
+	return targets.is_empty() or targets[k] > 0
 
 
 ## The `job`th work order out of the airpark (Landmarks.airpark): a field of corn or soybeans
@@ -190,9 +214,13 @@ func spray(pos: Vector3, right: Vector3, height: float, amount: float, t: float)
 				onto_last = what
 				onto_at = t
 			continue
+		if not targets.is_empty() and targets[k] == 0:
+			beside += share
+			continue
 		if sprayed[k] < 0.0 or t - sprayed[k] > AGAIN_AFTER:  # (a pass over it starts)
 			if sprayed[k] < 0.0:
 				wet += 1
+				painted.append(k)
 				changed = true
 			sprayed[k] = t
 			coats[k] = mini(coats[k] + 1, 255)
@@ -216,9 +244,9 @@ func cell(p: Vector2) -> int:
 	return r * cols + c
 
 
-## How much of the field is wet (0..1).
+## How much of the field (or of its patches) is wet (0..1).
 func coverage() -> float:
-	return float(wet) / float(cols * rows)
+	return float(wet) / float(maxi(want, 1))
 
 
 func done() -> bool:
@@ -227,18 +255,27 @@ func done() -> bool:
 
 ## Of what's been sprayed, how much drifted off the field (0..1).
 func drift_share() -> float:
-	var total := on_field + twice + off_field
-	return off_field / total if total > 0.0 else 0.0
+	return off_field / sprayed_total() if sprayed_total() > 0.0 else 0.0
 
 
 ## Of what's been sprayed, how much went on twice (0..1).
 func twice_share() -> float:
-	var total := on_field + twice + off_field
-	return twice / total if total > 0.0 else 0.0
+	return twice / sprayed_total() if sprayed_total() > 0.0 else 0.0
 
 
+## Of what's been sprayed, how much landed on the field off its patches (spot work; 0..1).
+func beside_share() -> float:
+	return beside / sprayed_total() if sprayed_total() > 0.0 else 0.0
+
+
+## Hoppers sprayed in all.
+func sprayed_total() -> float:
+	return on_field + twice + off_field + beside
+
+
+## The acres to spray: the field's, or its patches'.
 func acres() -> float:
-	return rect.get_area() / ACRE
+	return rect.get_area() / ACRE if targets.is_empty() else want * CELL * CELL / ACRE
 
 
 ## The neighbors' complaints: [what it drifted onto (or "cattle"), what they said, the fine
@@ -251,7 +288,7 @@ func complaints() -> Array:
 				"yard": "The %ss' yard got some" % neighbor,
 				"pasture": "The %ss' pasture got some, cattle and all" % neighbor}[what]
 			out.append([what, said, FINES[what]])
-	if buzzed >= BUZZED:
+	if buzzed >= BUZZED and not own:
 		out.append(["cattle", "The %ss' cattle got spooked" % neighbor, FINES["cattle"]])
 	return out
 
@@ -295,14 +332,14 @@ static func clock(seconds: float) -> String:
 
 ## The pay: {fee, wasted, fines, crashes, bonus, time, total} in $.
 func pay() -> Dictionary:
-	var fee := acres() * RATE * (1.0 if done() else coverage())
-	var wasted := (twice + off_field) * LOAD_COST
+	var fee := 0.0 if own else acres() * RATE * (1.0 if done() else coverage())
+	var wasted := (twice + off_field + beside) * LOAD_COST
 	var fines := 0.0
 	for c: Array in complaints():
 		fines += c[2]
 	var wrecks := crashes * crash_cost
 	var bonus := under.size() * UNDER_BONUS
-	var time := time_pay()
+	var time := 0.0 if own else time_pay()
 	return {"fee": fee, "wasted": wasted, "fines": fines, "crashes": wrecks, "bonus": bonus, "time": time,
 		"total": fee - wasted - fines - wrecks + bonus + time}
 

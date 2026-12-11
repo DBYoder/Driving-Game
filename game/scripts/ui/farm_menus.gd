@@ -18,6 +18,7 @@ var move_menu: Menu  ## cattle from a pen out to grass, and back
 var hay_menu: Menu  ## the hay in your barn, the hay ground, and off to the hay sale
 var hay_sale: HaySaleScreen  ## Thursday's 11 AM hay sale
 var pastures_menu: Menu  ## the pastures' thistles, and getting them sprayed (BACKLOG A22)
+var by_drone := false  ## the pastures' screen: spraying them with your own drone (else hired done)
 var sell_menu: Menu  ## what your pens and pastures send to the sale, and your floor
 var report_menu: Menu  ## the weekly market report
 var help_menu: Menu  ## how the farm works, a page a thing (FarmHelp)
@@ -165,11 +166,17 @@ func setup(menus_: Menus) -> void:
 	pastures_menu = Menus.new_menu(self, "PASTURES", "", "left", 34, 6)
 	pastures_menu.set_row_size(22)
 	pastures_menu.set_tight()
+	pastures_menu.add_option("how", "How", "")
 	for i in Farm.PASTURES.size():
-		pastures_menu.add_button("hire%d" % i, "")
+		pastures_menu.add_button("spray%d" % i, "")
 	pastures_menu.add_button("done", "Done")
-	pastures_menu.set_footer("▲ ▼ choose     Enter / A: OK     Esc / B: back")
+	pastures_menu.set_footer("▲ ▼ choose     ◀ ▶ change     Enter / A: OK     Esc / B: back")
 	pastures_menu.chosen.connect(_on_pastures)
+	pastures_menu.adjusted.connect(func(_id: String, _step: int):
+		by_drone = not by_drone and _has_drone()
+		_refresh_pastures()
+		if not by_drone and not _has_drone():
+			pastures_menu.set_subtitle("A drone of your own: the hangar on Crop dusting's screen sells one, once you've passed Part 107."))
 	pastures_menu.closed.connect(func(): _on_pastures("done"))
 
 	hay_sale = HaySaleScreen.new()
@@ -605,14 +612,25 @@ func open_pastures(at := 0) -> void:
 	pastures_menu.open(at)
 
 
-## Hire a pasture's thistles sprayed, or Done.
+## Whether there's a drone of your own (bought in the hangar: Drones).
+func _has_drone() -> bool:
+	return not Drones.owned(menus.records_path).is_empty()
+
+
+## A pasture's thistles sprayed (hired done, or out to fly your drone over it: Menus.fly_pasture),
+## or Done.
 func _on_pastures(id: String) -> void:
 	if id == "done":
 		pastures_menu.close()
 		_refresh_move()
 		move_menu.open(Menus._line(move_menu, "pastures"))
 		return
-	var p := farm.pastures()[int(id.substr(4))] as Pasture
+	var i := int(id.substr(5))
+	var p := farm.pastures()[i] as Pasture
+	if by_drone and _has_drone() and p.sprayed_on != farm.date and Pasture.kill(farm.day) > 0.0:
+		FarmSave.save(farm, _farm_path())
+		menus.fly_pasture.emit(farm, i)
+		return
 	var cash := farm.cash
 	var before := p.thistles
 	var cleared := farm.spray_pasture(p, true)
@@ -633,16 +651,43 @@ func _refresh_pastures() -> void:
 	elif Pasture.kill(farm.day) < Pasture.KILL_ROSETTE:
 		when = "bolted and in flower: a spray kills about half"
 	pastures_menu.set_subtitle("%s  ·  The thistles are %s" % [Challenge.describe_date(farm.date), when])
+	by_drone = by_drone and _has_drone()
+	pastures_menu.set_value("how", "your drone, patch by patch: just the 2,4-D" if by_drone
+		else "hired, a custom rig" + ("" if _has_drone() else " (or a drone of your own)"))
 	var pastures := farm.pastures()
 	for i in pastures.size():
 		var p := pastures[i] as Pasture
 		var text := "Hire %s sprayed: %s" % [p.name, SaleRingScreen._money(p.spray_cost(true))]
+		if by_drone:
+			text = "Fly your drone over %s: about %s of 2,4-D" % [p.name, SaleRingScreen._money(maxf(ThistleJob.estimate(p), 1.0))]
 		if p.sprayed_on == farm.date:
 			text = "%s: sprayed this week" % p.name
 		elif not Pasture.growing(farm.day):
 			text = "%s: nothing to spray till the spring" % p.name
-		pastures_menu.set_text("hire%d" % i, text)
+		pastures_menu.set_text("spray%d" % i, text)
 	pastures_menu.set_body(FarmCards.pastures_card(farm))
+
+
+## Your drone's back from pasture `i`'s thistles (main: ThistleJob's `order`, flown): what it
+## sprayed kills its share of them, the farm pays for the 2,4-D (and any crash or fine), saved;
+## and the Pastures screen again, saying how it went.
+func pasture_sprayed(farm_: Farm, i: int, order: WorkOrder) -> void:
+	farm = farm_
+	var p := farm.pastures()[i] as Pasture
+	var before := p.thistles
+	var cost := ThistleJob.cost(order)
+	var cleared := farm.drone_spray(p, order.coverage(), cost)
+	FarmSave.save(farm, _farm_path())
+	_move = _first_move()
+	open_farm()
+	farm_menu.close()
+	by_drone = true
+	open_pastures(Menus._line(pastures_menu, "spray%d" % i))
+	var how := "%s, with your drone: %d%% of the patches, for %s" % [p.name, floori(order.coverage() * 100.0), SaleRingScreen._money(cost)]
+	if order.crashes > 0:
+		how += " (a crash's parts among it)" if order.crashes == 1 else " (%d crashes' parts among it)" % order.crashes
+	pastures_menu.set_subtitle(how + (": about %d%% of it was thistles, about %d%% now." % [roundi(before * 100.0), maxi(roundi(p.thistles * 100.0), 1)]
+		if cleared > 0.0 else ": nothing sprayed."))
 
 
 ## Why there's no hay sale to go to.

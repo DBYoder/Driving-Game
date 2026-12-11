@@ -71,9 +71,13 @@ extends Node3D
 ##   --drone              a drone job: the DJI Agras T25 on its pad by the truck at a field's edge
 ##                        (--drone-air: a few passes in, flying one, spraying; --drone-view=<n>:
 ##                        0 from the truck, 1 the drone's camera, 2 behind it; for pictures)
+##   --pasture=<i>        your drone over your farm's pasture i (0 north, 1 the creek's): a farm of its
+##                        own in July, a sixth of it in thistles in flower (with --drone-air and
+##                        --drone-view as --drone's; for pictures)
 ##   --qa-drone           the drone: from Crop dusting's Drone jobs line, the bot takes off and flies the
 ##                        strip's passes (back to the truck for a fresh battery and the tank filled),
-##                        lands and is paid; the views, a crash, the pause menu; exit 0/1 (on Highway 22)
+##                        lands and is paid; the views, a crash, the pause menu; then your own farm's
+##                        pastures' thistles, and back to its screen; exit 0/1 (on Highway 22)
 ##   --smoke-test         load everything, drop the car on the road, check it, exit 0/1
 ##   --benchmark          autopilot at 70 mph for 40 s, print fps, draw calls, triangles
 ##                        (--budget-draw-calls=<n> --budget-triangles=<k>: exit 1 if over;
@@ -142,6 +146,8 @@ var _seed := 0  ## where the speed traps and deer are this run (fixed in tests, 
 var challenge: Challenge  ## the daily challenge being driven, or null
 var haul_run: HaulRun  ## your farm's cattle to the sale in the pickup and stock trailer (start_haul)
 var _haul_farm: Farm  ## the farm whose cattle are on the trailer
+var _pasture_farm: Farm  ## your farm, while your drone sprays one of its pastures (start_pasture_drone)
+var _pasture_index := -1  ## which (Farm.PASTURES)
 var _cops_were := true  ## (the haul turns the speed traps off, and back as they were)
 var flight: Flight  ## the crop duster, on a job from the airpark (start_flight)
 var drone_flight: DroneFlight  ## the spray drone, on a job by its truck (start_drone)
@@ -152,6 +158,7 @@ var _flight_was := {}  ## (the flight turns the speed traps and the deer off: as
 ## the driving game's title screen; "haul": your farm's haul to the sale (start_haul); "fly": the
 ## crop duster (start_flight); "drone": a drone job (start_drone).
 static var _reopen := ""
+static var _pasture_job := -1  ## (reloading for it: the pasture your drone's to spray, _reopen "pasture")
 static var _challenge_day := ""
 static var _fly_day := ""  ## (reopening "fly": the day of the daily job, or "" free jobs)
 
@@ -361,6 +368,7 @@ func _ready() -> void:
 	menus.haul.connect(start_haul)
 	menus.fly.connect(start_flight)
 	menus.fly_drone.connect(start_drone)
+	menus.fly_pasture.connect(start_pasture_drone)
 	menus.job_card.chosen.connect(func(id: String):
 		if id == "home":
 			_flight_home()
@@ -411,6 +419,9 @@ func _ready() -> void:
 	elif _reopen == "drone":
 		_reopen = ""
 		start_drone()
+	elif _reopen == "pasture":
+		_reopen = ""
+		start_pasture_drone(menus.farm_game.the_farm(), _pasture_job)
 	elif not _reopen.is_empty():
 		var practice_run := _reopen == "practice"
 		_reopen = ""
@@ -495,8 +506,16 @@ func _ready() -> void:
 			toggle_pause()
 	if args.has("fly"):
 		start_flight(Challenge.today() if args.has("daily") else "")
-	if args.has("drone"):
-		start_drone()
+	if args.has("drone") or args.has("pasture"):
+		if args.has("pasture"):
+			menus.farm_game.farm_save = ""
+			var farm := Farm.start("2027-07-15", menus.farm_game.market, 7)
+			menus.farm_game.farm = farm
+			var i := clampi(int(args.pasture), 0, Farm.PASTURES.size() - 1)
+			(farm.pastures()[i] as Pasture).thistles = 0.16
+			start_pasture_drone(farm, i)
+		else:
+			start_drone()
 		if drone_flight.active and args.has("drone-air"):
 			_drone_mid_job()
 		if drone_flight.active and args.has("drone-view"):
@@ -1087,6 +1106,60 @@ func start_drone() -> void:
 	_flight_labels(true, true)
 
 
+## Your farm's Pastures screen, a pasture's thistles with your own drone (Menus.fly_pasture,
+## BACKLOG A22): the truck in the pasture on Highway 22 (ThistleJob), in the farm's season with
+## its thistle patches to spray, flown as a drone job is; back to the Pastures screen after
+## (_pasture_done). On a route without the farm, Highway 22 loaded first (in tests, which can't,
+## the screen says where they are).
+func start_pasture_drone(farm: Farm, i: int) -> void:
+	var screen := menus.farm_game.pastures_menu
+	if not ThistleJob.available(drone_flight.route, drone_flight.fields):
+		if _testing or menus.records_path == "":
+			screen.set_subtitle("Your pastures are on Highway 22, west of Kalona")
+			return
+		screen.set_subtitle("Loading Kalona...")
+		_pasture_job = i
+		_reload_for(hub_route(Routes.current), "pasture")
+		return
+	var pick := ThistleJob.make(drone_flight.route, drone_flight.fields, farm.pastures()[i] as Pasture, i)
+	if pick.is_empty():
+		screen.set_subtitle("There's nowhere in %s to park the truck" % farm.pastures()[i].name)
+		return
+	if flight.active or drone_flight.active:
+		_end_flight()
+	_pasture_farm = farm
+	_pasture_index = i
+	_into_the_air(haul_condition(farm.day))
+	drone_flight.day = farm.date
+	drone_flight.season_day = farm.day
+	drone_flight.farm_job(pick)
+	world.warm_up(drone_flight.start_spot().origin)
+	props.refresh()
+	livestock.refresh()
+	corn.warm_up()
+	drone_flight.begin()
+	weather.camera = drone_flight.camera
+	world.night_lamps.camera = drone_flight.camera
+	_flight_labels(true, true, farm.pastures()[i].name)
+
+
+## Your drone's done with your pasture (landed with it sprayed, or the pause menu's Back to
+## your farm): what it got goes to the farm (FarmMenus.pasture_sprayed), and its Pastures
+## screen again.
+func _pasture_done() -> void:
+	var order := drone_flight.order
+	var farm := _pasture_farm
+	_pasture_farm = null
+	_end_flight()
+	if farm and order:
+		menus.farm_game.pasture_sprayed(farm, _pasture_index, order)
+
+
+## Flying your own pasture (start_pasture_drone).
+func _on_pasture() -> bool:
+	return drone_flight.active and drone_flight.order != null and drone_flight.order.own
+
+
 ## (Pictures, --drone-air) The drone job's first passes sprayed, and the drone on the bot
 ## (DroneBot) a third of the way down the next, spraying.
 func _drone_mid_job() -> void:
@@ -1122,9 +1195,9 @@ func _drone_mid_job() -> void:
 	drone_flight.camera.snap()
 
 
-## Out of the car and the menus, into a summer's day for flying (the plane or the drone):
-## nothing saved or posted, no speed traps or deer.
-func _into_the_air() -> void:
+## Out of the car and the menus, into a day for flying (the plane or the drone: summer, or a
+## `season` of Condition's): nothing saved or posted, no speed traps or deer.
+func _into_the_air(season := "summer") -> void:
 	get_tree().paused = false
 	menus.close_all()
 	_leave_store()
@@ -1143,8 +1216,8 @@ func _into_the_air() -> void:
 	car.driver = null
 	car.visible = false
 	car.process_mode = Node.PROCESS_MODE_DISABLED  # (out of the physics too: parked out of the way)
-	if condition == null or condition.id != "summer":  # (spraying season)
-		apply_condition(Condition.preset("summer"))
+	if condition == null or condition.id != season:  # (spraying season)
+		apply_condition(Condition.preset(season))
 	camera.crash_cam = false
 	camera.showroom = false
 	hud.visible = false
@@ -1153,6 +1226,9 @@ func _into_the_air() -> void:
 ## A job done (Flight.job_done, DroneFlight.job_done): kept in the records, and its pay on the
 ## job card.
 func _on_job_done(order: WorkOrder) -> void:
+	if order.own:
+		_pasture_done()
+		return
 	var daily := flight.daily if flight.active else ""
 	var best := DusterRecords.add_job(menus.records_path, order, daily)
 	var where := menus.farm_game.deposit("dusting", order.pay().total, order.title)
@@ -1175,6 +1251,9 @@ func _next_job() -> void:
 
 ## The pause menu's Back to Kalona: the hub again, on its Crop dusting line.
 func _flight_home() -> void:
+	if _on_pasture():
+		_pasture_done()
+		return
 	_end_flight()
 	open_title(true)
 	if menus.hub.visible:
@@ -1202,14 +1281,14 @@ func _end_flight() -> void:
 	deer.enabled = bool(_flight_was.get("deer", deer.enabled))
 
 
-## The pause menu's lines for a flight (`on`: the plane's, or the drone's), or the driving
-## game's.
-func _flight_labels(on: bool, drone := false) -> void:
+## The pause menu's lines for a flight (`on`: the plane's, or the drone's; on your own
+## `pasture`, its name), or the driving game's.
+func _flight_labels(on: bool, drone := false, pasture := "") -> void:
 	var pause := menus.driving.pause
 	pause.set_text("restart", ("Start over at the truck" if drone else "Start over on the strip") if on else "Restart the run")
 	pause.set_text("garage", "Drive a car instead" if on else "Change car")
-	pause.set_text("title", "Back to Kalona" if on else "Quit to the title screen")
-	pause.set_subtitle(("Drone jobs" if drone else "Crop dusting") if on else "")
+	pause.set_text("title", ("Back to your farm" if pasture != "" else "Back to Kalona") if on else "Quit to the title screen")
+	pause.set_subtitle((("Your %s's thistles" % pasture.to_lower() if pasture != "" else "Drone jobs") if drone else "Crop dusting") if on else "")
 
 
 ## The garage picked another route: build the world again for it. The whole game reloads

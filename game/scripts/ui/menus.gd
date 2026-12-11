@@ -17,6 +17,7 @@ signal to_hub  ## the driving title's Back to Kalona: main opens the hub (in the
 signal haul(farm: Farm)  ## your farm's Go to the sale, hauling your own: main drives the haul (then FarmMenus.hauled)
 signal fly(day: String)  ## Crop dusting's Today's job (`day`) or Free jobs (""): main starts the flight (Main.start_flight)
 signal fly_drone  ## Crop dusting's Drone jobs: main starts one (Main.start_drone)
+signal fly_pasture(farm: Farm, pasture: int)  ## the farm's Pastures, with your drone: main flies it (Main.start_pasture_drone)
 signal quit
 
 const VERSION := "v0.9.15"

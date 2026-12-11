@@ -7,7 +7,7 @@ something couldn't be confirmed it says so.
 
 **Decided (the owner, 2026-12-11):** real names, real prices financed on the farm's line,
 real time (no speeding up), and a drone you own works your own farm too. Steps 1 to 3 are
-built (BACKLOG A19 to A21); the drone on your own farm is next (A22).
+built (BACKLOG A19 to A21), and the drone sprays your own pastures' thistles (A22).
 
 ## What's real, in short
 

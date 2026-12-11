@@ -134,8 +134,9 @@ func test_the_pastures_screen() -> void:
 	game.move_menu.open(Menus._line(game.move_menu, "pastures"))
 	game.move_menu.accept()
 	var screen := game.pastures_menu
+	screen.open(Menus._line(screen, "spray0"))
 	check(screen.visible and screen._subtitle.text.ends_with("The thistles are down for the winter, nothing to spray"), screen._subtitle.text)
-	check(screen.items[0].text == "North pasture: nothing to spray till the spring", screen.items[0].text)
+	check(screen.items[1].text == "North pasture: nothing to spray till the spring", screen.items[1].text)
 	var texts := QaMenus._texts(screen)
 	check(texts.has("North pasture, 40 acres (rented)") and texts.has("5%") and texts.has("never"), "the card: each pasture, its thistles, never sprayed")
 	check(texts.any(func(t: String): return t.contains("noxious weeds under Iowa's weed law") and t.contains("$8.35 an acre")), "how it's done, and the prices")
@@ -146,19 +147,19 @@ func test_the_pastures_screen() -> void:
 	farm.set_date("2027-04-22")
 	var north := farm.pastures()[0] as Pasture
 	north.thistles = 0.2
-	game.open_pastures()
+	game.open_pastures(Menus._line(screen, "spray0"))
 	check(screen._subtitle.text.ends_with("The thistles are rosettes: a spray kills most of them"), screen._subtitle.text)
-	check(screen.items[0].text == "Hire North pasture sprayed: %s" % SaleRingScreen._money(north.spray_cost(true)), screen.items[0].text)
+	check(screen.items[1].text == "Hire North pasture sprayed: %s" % SaleRingScreen._money(north.spray_cost(true)), screen.items[1].text)
 	screen.accept()
 	check(screen._subtitle.text == "North pasture sprayed, for %s: about 20%% of it was thistles, about 2%% now." % SaleRingScreen._money(north.spray_cost(true)),
 		screen._subtitle.text)
-	check(screen.items[0].text == "North pasture: sprayed this week" and QaMenus._texts(screen).has("April 22"),
+	check(screen.items[1].text == "North pasture: sprayed this week" and QaMenus._texts(screen).has("April 22"),
 		"sprayed this week, and when")
 	cash = farm.cash
 	screen.accept()
 	check(farm.cash == cash and screen._subtitle.text == "North pasture's been sprayed this week.", "not again")
 	farm.set_date("2027-07-15")
-	game.open_pastures()
+	game.open_pastures(Menus._line(screen, "spray0"))
 	check(screen._subtitle.text.ends_with("bolted and in flower: a spray kills about half"), screen._subtitle.text)
 	var tall := screen._panel.get_combined_minimum_size().y
 	check(tall <= 720.0, "fits 720 high (%d)" % tall)

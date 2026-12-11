@@ -22,13 +22,16 @@ var nose := 0.0  ## the heading it holds (SprayDrone.heading): along the passes
 
 
 ## The passes for `order`, flown from `pad_` (DroneTruck.pad): along the strip, a swath apart,
-## the one nearest the truck first, each back the other way.
+## the one nearest the truck first, each back the other way (spot work: _plan_spots()).
 func plan(order: WorkOrder, pad_: Vector3) -> void:
 	pad = Vector2(pad_.x, pad_.z)
 	passes.clear()
 	at_pass = 0
 	resume = Vector2.INF
 	state = "up"
+	if not order.spots.is_empty():
+		_plan_spots(order)
+		return
 	var r := order.rect
 	var long_x := r.size.x >= r.size.y
 	var across := r.size.y if long_x else r.size.x
@@ -53,6 +56,26 @@ func plan(order: WorkOrder, pad_: Vector3) -> void:
 			passes[i] = [passes[i][1], passes[i][0]]
 	var along: Vector2 = passes[0][1] - passes[0][0]
 	nose = atan2(-along.x, -along.y)
+
+
+## Spot work (ThistleJob): each patch in the tour's order, its passes across it east and west,
+## a swath apart, each a chord of it.
+func _plan_spots(order: WorkOrder) -> void:
+	var lines := []
+	for s: Array in ThistleJob.tour(order.spots, pad):
+		var c: Vector2 = s[0]
+		var rr: float = s[1]
+		var n := ceili(2.0 * rr / order.swath)
+		for k in n:
+			var off := -rr + (k + 0.5) * 2.0 * rr / n
+			var half := sqrt(maxf(rr * rr - off * off, 1.0))
+			lines.append([Vector2(c.x - half, c.y + off), Vector2(c.x + half, c.y + off)])
+	passes = lines
+	for i in passes.size():
+		var prev: Vector2 = pad if i == 0 else passes[i - 1][1]
+		if (passes[i][1] as Vector2).distance_to(prev) < (passes[i][0] as Vector2).distance_to(prev):
+			passes[i] = [passes[i][1], passes[i][0]]
+	nose = atan2(-1.0, 0.0)  # (along x)
 
 
 func update(drone: SprayDrone, _delta: float) -> void:

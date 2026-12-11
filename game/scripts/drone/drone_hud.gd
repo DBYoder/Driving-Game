@@ -14,6 +14,7 @@ const SCREEN := Vector2(270, 262)
 const FIELD := Color(0.24, 0.36, 0.2)
 const WET := Color(0.3, 0.62, 0.95)
 const TWICE := Color(0.55, 0.85, 1.0)
+const PATCH := Color(0.62, 0.3, 0.6)  ## spot work: a thistle patch to spray
 
 var drone: SprayDrone
 var order: WorkOrder  ## the job (DroneFlight's)
@@ -148,16 +149,23 @@ func _show_job() -> void:
 	elif loading:
 		lines.append("At the truck: a fresh battery, and the tank filling: %d%%" % roundi(drone.tank * 100.0))
 	elif order.done():
-		lines.append("Done: land on the pad by the truck to be paid")
+		lines.append("Done: land on the pad by the truck" + ("" if order.own else " to be paid"))
 	elif drone.tank <= 0.0:
 		lines.append("The tank's empty: land on the pad by the truck to fill it")
 	elif drone.battery < SprayDrone.LOW:
 		lines.append("The battery's low: land on the pad by the truck for a fresh one")
 	elif drone.on_ground and order.coverage() == 0.0:
-		lines.append("Left stick up (Shift) to take off, then spray it 3 m over the crop, a swath (7 m) apart")
+		lines.append("Left stick up (Shift) to take off, then " + _how())
 	elif order.coverage() == 0.0:
-		lines.append("Spray it 3 m over the crop, a swath (7 m) apart")
+		lines.append(_how().left(1).to_upper() + _how().substr(1))
 	_job.text = "\n".join(lines)
+
+
+## How it's sprayed: "spray it 3 m over the crop, a swath (7 m) apart", or the patches.
+func _how() -> String:
+	if not order.spots.is_empty():
+		return "spray the purple patches on the map, 3 m over them, a swath (7 m) apart"
+	return "spray it 3 m over the crop, a swath (7 m) apart"
 
 
 ## The map: the field, what's wet, the truck and the drone, north up.
@@ -170,10 +178,10 @@ func _draw_map() -> void:
 	var off := (MAP - bounds.size * scale) / 2.0
 	var to_map := func(p: Vector2) -> Vector2: return off + (p - bounds.position) * scale
 	_map.draw_rect(Rect2(to_map.call(order.rect.position), order.rect.size * scale), FIELD)
+	for spot: Array in order.spots:
+		_map.draw_circle(to_map.call(spot[0]), float(spot[1]) * scale, PATCH)
 	var cell := Vector2.ONE * WorkOrder.CELL * scale
-	for k in order.cols * order.rows:
-		if order.coats[k] == 0:
-			continue
+	for k: int in order.painted:
 		var at := order.rect.position + Vector2(k % order.cols, k / order.cols) * WorkOrder.CELL
 		_map.draw_rect(Rect2(to_map.call(at), cell), WET if order.coats[k] == 1 else TWICE)
 	_map.draw_rect(Rect2(to_map.call(order.rect.position), order.rect.size * scale), Color(1.0, 0.6, 0.15), false, 1.5)

@@ -7,11 +7,17 @@ extends Node
 ## for a fresh battery and the tank filled, and lands on the pad: paid (the job card) → the
 ## next job (the truck by another field) → the three views → into the ground in Manual (a
 ## crash, back on the pad) → the pause menu's lines for the drone, Start over at the truck,
-## Back to Kalona (the car and the hub put back). Checks each does what it should; prints a
-## report and exits 0/1. In real time: the job's about ten minutes of the game's clock.
+## Back to Kalona (the car and the hub put back) → your own farm's Creek pasture (BACKLOG A22),
+## from its Pastures screen: the truck in the pasture, the bot sprays its thistle patches and
+## lands, and the farm's screen is back with them cleared and the 2,4-D paid for → the North
+## pasture, left from the pause menu's Back to your farm, nothing sprayed. Checks each does what
+## it should; prints a report and exits 0/1. In real time: the jobs are about twenty minutes of
+## the game's clock.
 
 const DAY := "2026-07-13"  ## the day's wind (Wind): south-west at 7 mph
 const JOB_LIMIT := 1.6  ## the job should be done in this many of its par
+const FARM_DAY := "2027-05-10"  ## your farm's day: the thistles rosettes, the time to spray them
+const THISTLES := 0.03  ## the Creek pasture's share in thistles: a short job
 
 var main: Node
 var _steps: Array[Callable] = []
@@ -24,6 +30,8 @@ var _crash := ""
 var _first := ""  ## the first job's title
 var _views: Array[String] = []
 var _lowest_battery := 1.0
+var _farm: Farm  ## your own (not saved)
+var _money := 0.0  ## the farm's, before the drone
 
 
 func _ready() -> void:
@@ -117,6 +125,55 @@ func _ready() -> void:
 			_expect(hub.visible and hub.selected_id() == "duster", "at the hub, on Crop dusting")
 			_expect(main.car.visible and main.car.process_mode == Node.PROCESS_MODE_INHERIT, "the car back")
 			_expect(main.menus.driving.pause.items[_line("restart")].text == "Restart the run", "the pause menu's the driving game's again")
+			# Your own farm's Pastures screen: the Creek pasture's thistles with your drone.
+			var game: FarmMenus = main.menus.farm_game
+			game.farm_save = ""
+			_farm = Farm.start(FARM_DAY, game.market, 7)
+			game.farm = _farm
+			(_farm.pastures()[1] as Pasture).thistles = THISTLES
+			_money = _farm.cash
+			main.menus.fly_pasture.emit(_farm, 1)
+			_hold(1.0),
+		func():
+			var order := flight.order
+			_expect(flight.active and order != null and order.own and order.title == "Creek pasture's thistles" and not order.spots.is_empty(),
+				"your own Creek pasture: %s, %d patches of thistles" % [order.title if order != null else "none", order.spots.size() if order != null else 0])
+			_expect(flight.thistles != null and flight.thistles.plants > 0 and flight.on_pad() and flight.drone.battery == 1.0,
+				"the thistles in it, the drone on the pad by the truck")
+			_expect(_texts(flight.hud).contains("spray the purple patches"), "the gauges say to spray the patches")
+			_expect(main.menus.driving.pause.items[_line("title")].text == "Back to your farm", "the pause menu goes back to your farm")
+			_crash = ""
+			_bot = DroneBot.new()
+			_bot.plan(order, flight.truck.pad())
+			flight.pilot = _bot
+			flight.drone.driver = _bot
+			_hold(order.par() * JOB_LIMIT + 60.0, func() -> bool: return not flight.active),
+		func():
+			var game: FarmMenus = main.menus.farm_game
+			var p := _farm.pastures()[1] as Pasture
+			_expect(not flight.active and game.pastures_menu.visible and not main.menus.job_card.visible,
+				"landed with it sprayed: the farm's Pastures screen again, no job card")
+			_expect(_crash == "", "no crash on the way (%s)" % _crash)
+			_expect(p.sprayed_on == _farm.date and p.thistles <= maxf(THISTLES * (1.0 - Pasture.KILL_ROSETTE), Pasture.THISTLE_SEED) + 0.001,
+				"the thistles cleared, all but the seed in the ground: about %d%% of it was, %.1f%% now" % [
+				roundi(THISTLES * 100.0), p.thistles * 100.0])
+			var paid := _money - _farm.cash
+			_expect(paid > 0.0 and paid < Pasture.PRODUCT * p.acres * THISTLES * 2.0, "the 2,4-D paid for: %s" % DusterRecords.money(paid))
+			_expect(game.pastures_menu._subtitle.text.contains("with your drone"), "the screen says so: %s" % game.pastures_menu._subtitle.text)
+			# The North pasture: up, and back to the farm from the pause menu.
+			_money = _farm.cash
+			main.menus.fly_pasture.emit(_farm, 0)
+			_hold(1.0),
+		func():
+			_expect(flight.active and flight.order.own and flight.order.title == "North pasture's thistles", "your North pasture's")
+			main.toggle_pause()
+			main.menus.driving._on_pause("title")
+			_hold(1.0),
+		func():
+			var game: FarmMenus = main.menus.farm_game
+			_expect(not flight.active and game.pastures_menu.visible and game.pastures_menu._subtitle.text.ends_with("nothing sprayed."),
+				"Back to your farm: its Pastures screen, nothing sprayed (%s)" % game.pastures_menu._subtitle.text)
+			_expect(_farm.cash == _money and (_farm.pastures()[0] as Pasture).sprayed_on == "", "and nothing paid")
 			_finish(),
 	]
 

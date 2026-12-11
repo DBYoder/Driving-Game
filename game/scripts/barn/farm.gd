@@ -333,6 +333,16 @@ func spray_pasture(pasture: Pasture, hired := true) -> float:
 	return pasture.spray(day, date)
 
 
+## `pasture`'s thistles spot-sprayed with your own drone (ThistleJob): `covered` of its patches
+## wet, for `cost` (the 2,4-D, a crash's parts, any fine: paid whatever it got). Returns the
+## share of the pasture cleared.
+func drone_spray(pasture: Pasture, covered: float, cost: float) -> float:
+	cash -= cost
+	if covered <= 0.0:
+		return 0.0
+	return pasture.spray(day, date, Pasture.kill(day) * covered)
+
+
 ## Hay you bought at the hay sale: `lot` (its `hay`) at `price` a bale, paid for and into the
 ## barn.
 func buy_hay(lot: Lot, price: float) -> void:

@@ -8,6 +8,9 @@ extends Node3D
 ##
 ## The pilot has to keep it in sight (Part 107): past SIGHT from the truck the gauges say so.
 ## A crash puts a new one on the pad a few seconds later, and costs its parts on the job.
+##
+## Your own pasture's thistles (BACKLOG A22: ThistleJob, farm_job()) fly the same way: the
+## truck in the pasture, the patches growing there (ThistlePatches) and marked to spray.
 
 signal crashed(reason: String)
 signal job_done(order: WorkOrder)
@@ -32,6 +35,8 @@ var job := 0  ## which job it is (DroneJob.pick)
 var daily := ""  ## (a drone job's never the daily job: main's job card asks)
 var paid := false
 var marker: FieldMarker
+var thistles: ThistlePatches  ## your pasture's, on its job (farm_job)
+var season_day := 196  ## the day of the year it's flown on (the thistles: rosettes or in flower)
 var day := ""  ## the day the wind's for ("" today)
 var active := false
 var pilot: Object = DronePilot.new()  ## who flies it (anything with update(drone, delta))
@@ -110,7 +115,22 @@ func finish() -> void:
 func new_job(n: int) -> void:
 	_drop_job()
 	job = n
-	var pick := DroneJob.pick(route, fields, airpark, n)
+	_take(DroneJob.pick(route, fields, airpark, n))
+
+
+## Your own pasture's job (ThistleJob.make's `pick`): the truck in the pasture, its thistle
+## patches growing there and marked.
+func farm_job(pick: Dictionary) -> void:
+	_drop_job()
+	_take(pick)
+	if order != null:
+		thistles = ThistlePatches.new()
+		add_child(thistles)
+		thistles.setup(order.spots, route.terrain, season_day)
+
+
+## The job `pick` ({order, truck}) taken: the field marked, the truck parked by it.
+func _take(pick: Dictionary) -> void:
 	if pick.is_empty():
 		return
 	order = pick.order
@@ -140,6 +160,9 @@ func _drop_job() -> void:
 	if marker != null:
 		marker.queue_free()
 		marker = null
+	if thistles != null:
+		thistles.queue_free()
+		thistles = null
 	order = null
 	hud.order = null
 	hud.loading = false

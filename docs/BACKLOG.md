@@ -687,7 +687,7 @@ Where the work goes: the Kalona work is on the `kalona` branch (pull request #20
   fields come with the route modes and the bigger drone (the plan's steps 4 and 5).
 - **Next (A22):** the drone on your own farm: spraying the pastures' weeds, seeding cover.
 
-### A22. The drone on your own farm (next)
+### A22. The drone on your own farm (pieces 1 and 2 done)
 - **Why:** the owner: "If you have a drone, then you should be able to use it on the farm."
 - **What a cattle farm round Kalona uses one for:** the thistles in its pastures (musk and
   Canada thistle), sprayed in the spring or the fall, mostly spot by spot; and frost
@@ -733,6 +733,43 @@ Where the work goes: the Kalona work is on the `kalona` branch (pull request #20
   - **The farm bot** (the balance runs) has them sprayed as rosettes past 8%. Its pace over
     three years on three seeds barely moved: the median at week 156 is $99.8k against
     $103.9k before.
+- **Piece 2 is in** (your drone over your own pasture):
+  - **The pastures on the map:** the farm's two are real 40-acre pastures on Highway 22's
+    map: the North pasture, a mile and a quarter north-east of the farm, and the Creek
+    pasture, with the creek through it, half a mile south-east.
+  - **The Pastures screen** has a How line (◀ ▶): hired, or your drone, patch by patch, just
+    the 2,4-D. With a drone, a pasture's line reads "Fly your drone over the North pasture:
+    about $25 of 2,4-D" (a sixth of it in thistles). Without one, it says the hangar sells one once you've passed
+    Part 107. From any other route, Highway 22 loads first.
+  - **The job:** the truck parked in the pasture 20 m in from the edge nearest the road, on
+    level ground off the creek. The thistles are in patches, 6 to 22 m across and at least
+    6 m apart, never on the creek's bank. There are as many patches as the pasture's share
+    in thistles fills, each about 900 m², 2 to 24 of them. They're in the same spots every
+    time, with more as the thistles spread, and none within 40 m of the truck. In 3D they're
+    the thistles themselves: rosettes in the spring and fall, purple heads from June to
+    August. The controller's map shows them as purple circles, and the field's tint marks
+    only the patches. Spray off a patch is product wasted. Spray onto the creek still brings
+    its fine. Your own grass is no neighbor's, and your own cattle make no complaints.
+  - **What it costs and gets:** you pay the 2,4-D you sprayed ($3.85 an acre's worth), any
+    crash's parts and any fine. There's no fee and no time bonus: it's your own work. The
+    share of the patches wet kills that share of what the season kills: 90% of them as
+    rosettes, 50% in flower. It's real time: the par is about 20 minutes at a tenth of the
+    pasture in thistles, and half an hour at a sixth, so it pays to spray before they
+    spread. Past a quarter of the pasture, the job only marks a quarter's worth of patches,
+    and hiring is the way to do the rest.
+  - **Back to the farm:** after the drone lands with the job done, or after the pause menu's
+    Back to your farm, the Pastures screen comes back with what it got. For example, "Creek
+    pasture, with your drone: 100% of the patches, for $4: about 3% of it was thistles,
+    about 1% now."
+  - `--pasture=<i>` puts your drone over pasture i in July (with `--drone-air` and
+    `--drone-view`, for pictures).
+- **Checked:** unit tests (the pastures on the map, each patch clear of the truck, the creek
+  and trees, the order's targets, the bot's plan and the bot flying a job to done, the
+  Pastures screen with and without a drone). `--qa-drone` now goes on to your farm. The bot
+  sprays the Creek pasture from the Pastures screen (5 patches, $4 of 2,4-D, the thistles
+  down to the seed in the ground), lands, and the farm's screen is back. Then it flies the
+  North pasture and leaves from the pause menu with nothing sprayed or paid. The walk takes
+  84 s. Pictures from each view were checked.
 - **Not decided here:** nothing the owner needs to answer yet.
 
 ---
@@ -758,13 +795,16 @@ Where the work goes: the Kalona work is on the `kalona` branch (pull request #20
   the Part 107 test (A20).
 - **Fly a drone job (A21)** once you've bought the T25: how the sticks feel (Mode 2 on a
   pad, or the keys), M+ against Manual, the three views, the trips back to the truck, and
-  whether a job's pay against the drone's price feels right.
+  whether a job's pay against the drone's price feels right. Then spray your own pastures'
+  thistles with it (A22: the farm's Move cattle, The pastures' thistles, How: your drone) and
+  say whether the patches are worth the time against hiring it done.
 - **Decide on a way to try the Kalona games** without building them. For example, a preview
   page beside the web site, with the site itself staying the driving game.
 - **Decide on the farm's pace** (the targets in A3).
 - **Where to start on the drones:** decided (real names, real prices financed, real time,
   drones on your farm); the plan's steps 1 to 3 are built (A19 to A21), and the drone on
-  your own farm (A22) is next. Say if you'd rather go somewhere else.
+  your own farm (A22) has its first two pieces: the pastures' thistles, and your drone
+  spraying them. Say if you'd rather go somewhere else.
 - **Say "merge"** for pull request #20 into `kalona`, and later `kalona` into `main`.
 
 ---
