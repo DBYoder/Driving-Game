@@ -17,8 +17,8 @@ extends Node3D
 ##   --menu=<id>          and open settings, records, hub (the Kalona games), farm-title (your farm's start
 ##                        screen, over the farm), barn (the sale ring), barn-daily
 ##                        (the daily sale's card), farm (your farm's week), farm-rations, farm-move,
-##                        farm-hay, farm-bank, farm-help (its rations; moving pen 1 out to grass; its hay; the bank;
-##                        how it works), farm-haysale (the
+##                        farm-pastures, farm-hay, farm-bank, farm-help (its rations; moving pen 1 out to grass;
+##                        the pastures' thistles, in July; its hay; the bank; how it works), farm-haysale (the
 ##                        hay sale, on its first lot), farm-sale (its sale), farm-sell
 ##                        (pen 1 to the sale, sorted, at a floor), farm-selling (and in the ring, on its
 ##                        first lot), farm-lunch (stepped out of its sale to the Lunchroom, with pie),
@@ -460,13 +460,20 @@ func _ready() -> void:
 			open_title(true)
 			menus.close_all()
 			menus.farm_game.open_report()
-		"farm", "farm-rations", "farm-bqa", "farm-move", "farm-hay", "farm-bank", "farm-help", "farm-haysale", "farm-sale", "farm-feeders", "farm-sell", "farm-selling", "farm-lunch":
+		"farm", "farm-rations", "farm-bqa", "farm-move", "farm-pastures", "farm-hay", "farm-bank", "farm-help", "farm-haysale", "farm-sale", "farm-feeders", "farm-sell", "farm-selling", "farm-lunch":
 			open_title(true)  # (the hub's view behind it)
 			menus.close_all()
 			menus.farm_game.open_farm()
 			if args.menu in ["farm-sell", "farm-selling"]:
 				menus.farm_game.farm.pens[0].sell = "sorted"
 				menus.farm_game.farm.floor_share = 0.95
+			if args.menu == "farm-pastures":  # (a July, the thistles in flower: the north pasture bad with them)
+				var farm := menus.farm_game.farm
+				farm.set_date("2027-07-15")
+				(farm.pastures()[0] as Pasture).thistles = 0.35
+				(farm.pastures()[1] as Pasture).thistles = 0.12
+				menus.farm_game._on_farm("move")
+				menus.farm_game._on_move("pastures")
 			if args.menu in ["farm-sell", "farm-rations", "farm-move", "farm-hay", "farm-bank", "farm-help"]:
 				menus.farm_game._on_farm(args.menu.trim_prefix("farm-"))
 			elif args.menu == "farm-bqa":

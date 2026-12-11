@@ -17,6 +17,7 @@ var rations_menu: Menu  ## what each pen's fed
 var move_menu: Menu  ## cattle from a pen out to grass, and back
 var hay_menu: Menu  ## the hay in your barn, the hay ground, and off to the hay sale
 var hay_sale: HaySaleScreen  ## Thursday's 11 AM hay sale
+var pastures_menu: Menu  ## the pastures' thistles, and getting them sprayed (BACKLOG A22)
 var sell_menu: Menu  ## what your pens and pastures send to the sale, and your floor
 var report_menu: Menu  ## the weekly market report
 var help_menu: Menu  ## how the farm works, a page a thing (FarmHelp)
@@ -141,6 +142,7 @@ func setup(menus_: Menus) -> void:
 	move_menu.add_option("from", "From", "")
 	move_menu.add_option("to", "To", "")
 	move_menu.add_button("go", "Move them")
+	move_menu.add_button("pastures", "The pastures' thistles")
 	move_menu.add_button("done", "Done")
 	move_menu.set_footer("▲ ▼ choose     ◀ ▶ change     Enter / A: OK     Esc / B: back")
 	move_menu.adjusted.connect(_on_move_pick)
@@ -159,6 +161,16 @@ func setup(menus_: Menus) -> void:
 	hay_menu.chosen.connect(_on_hay)
 	hay_menu.adjusted.connect(_on_hay_sell)
 	hay_menu.closed.connect(func(): _back_to_farm(hay_menu, "hay"))
+
+	pastures_menu = Menus.new_menu(self, "PASTURES", "", "left", 34, 6)
+	pastures_menu.set_row_size(22)
+	pastures_menu.set_tight()
+	for i in Farm.PASTURES.size():
+		pastures_menu.add_button("hire%d" % i, "")
+	pastures_menu.add_button("done", "Done")
+	pastures_menu.set_footer("▲ ▼ choose     Enter / A: OK     Esc / B: back")
+	pastures_menu.chosen.connect(_on_pastures)
+	pastures_menu.closed.connect(func(): _on_pastures("done"))
 
 	hay_sale = HaySaleScreen.new()
 	add_child(hay_sale)
@@ -204,14 +216,14 @@ func setup(menus_: Menus) -> void:
 	sell_menu.chosen.connect(func(_id): _close_sell())
 	sell_menu.closed.connect(_close_sell)
 
-	for layer: CanvasLayer in [farm_title, farm_menu, rations_menu, bqa_menu, move_menu, hay_menu, hay_sale, sell_menu, bank_menu,
+	for layer: CanvasLayer in [farm_title, farm_menu, rations_menu, bqa_menu, move_menu, hay_menu, hay_sale, pastures_menu, sell_menu, bank_menu,
 			help_menu, report_menu, barn_daily, lunch_menu, menus.settings, menus.records, barn]:
 		layer.visibility_changed.connect(_sync_yard)
 
 
 ## The farm game's screens (Menus: is one up; close them all).
 func screens() -> Array[CanvasLayer]:
-	return [farm_title, barn_daily, barn, lunch_menu, farm_menu, rations_menu, bqa_menu, move_menu, hay_menu, hay_sale, sell_menu,
+	return [farm_title, barn_daily, barn, lunch_menu, farm_menu, rations_menu, bqa_menu, move_menu, hay_menu, hay_sale, pastures_menu, sell_menu,
 		report_menu, help_menu, bank_menu]
 
 
@@ -300,7 +312,7 @@ func _yard_line() -> String:
 	if farm_menu.visible:
 		return farm_menu.selected_id()
 	for screen: Array in [[rations_menu, "rations"], [bqa_menu, "rations"], [move_menu, "move"], [hay_menu, "hay"], [hay_sale, "hay"],
-			[sell_menu, "sell"], [bank_menu, "bank"], [help_menu, "help"], [report_menu, "report"], [barn_daily, "daily"], [lunch_menu, "sale"]]:
+			[pastures_menu, "move"], [sell_menu, "sell"], [bank_menu, "bank"], [help_menu, "help"], [report_menu, "report"], [barn_daily, "daily"], [lunch_menu, "sale"]]:
 		if (screen[0] as CanvasLayer).visible:
 			return screen[1]
 	return ""
@@ -311,7 +323,7 @@ func _process(_delta: float) -> void:
 		return
 	farm_view.yard.dress(_yard_farm())  # (a week fed on, cattle moved: it's kept up)
 	var share := 0.0
-	for m: Menu in [farm_title, farm_menu, rations_menu, bqa_menu, move_menu, hay_menu, sell_menu, bank_menu, help_menu]:
+	for m: Menu in [farm_title, farm_menu, rations_menu, bqa_menu, move_menu, hay_menu, pastures_menu, sell_menu, bank_menu, help_menu]:
 		share = maxf(share, m.panel_share())
 	farm_view.yard.panel = share
 
@@ -587,6 +599,52 @@ func _refresh_hay() -> void:
 	hay_menu.set_body(FarmCards.hay_card(farm))
 
 
+## The pastures' screen: how bad the thistles are in each, and getting them sprayed.
+func open_pastures(at := 0) -> void:
+	_refresh_pastures()
+	pastures_menu.open(at)
+
+
+## Hire a pasture's thistles sprayed, or Done.
+func _on_pastures(id: String) -> void:
+	if id == "done":
+		pastures_menu.close()
+		_refresh_move()
+		move_menu.open(Menus._line(move_menu, "pastures"))
+		return
+	var p := farm.pastures()[int(id.substr(4))] as Pasture
+	var cash := farm.cash
+	var before := p.thistles
+	var cleared := farm.spray_pasture(p, true)
+	_refresh_pastures()
+	if cleared > 0.0:
+		pastures_menu.set_subtitle("%s sprayed, for %s: about %d%% of it was thistles, about %d%% now." % [p.name,
+			SaleRingScreen._money(cash - farm.cash), roundi(before * 100.0), maxi(roundi(p.thistles * 100.0), 1)])
+	elif p.sprayed_on == farm.date:
+		pastures_menu.set_subtitle("%s's been sprayed this week." % p.name)
+	else:
+		pastures_menu.set_subtitle("The thistles are down for the winter: nothing to spray till the spring.")
+
+
+func _refresh_pastures() -> void:
+	var when := "rosettes: a spray kills most of them"
+	if not Pasture.growing(farm.day):
+		when = "down for the winter, nothing to spray"
+	elif Pasture.kill(farm.day) < Pasture.KILL_ROSETTE:
+		when = "bolted and in flower: a spray kills about half"
+	pastures_menu.set_subtitle("%s  ·  The thistles are %s" % [Challenge.describe_date(farm.date), when])
+	var pastures := farm.pastures()
+	for i in pastures.size():
+		var p := pastures[i] as Pasture
+		var text := "Hire %s sprayed: %s" % [p.name, SaleRingScreen._money(p.spray_cost(true))]
+		if p.sprayed_on == farm.date:
+			text = "%s: sprayed this week" % p.name
+		elif not Pasture.growing(farm.day):
+			text = "%s: nothing to spray till the spring" % p.name
+		pastures_menu.set_text("hire%d" % i, text)
+	pastures_menu.set_body(FarmCards.pastures_card(farm))
+
+
 ## Why there's no hay sale to go to.
 func _no_hay_sale() -> String:
 	return "No hay sale: it's Thanksgiving week" if SaleDay.special_on(farm.date) == SaleDay.THANKSGIVING else "Hay sale's over till next Thursday"
@@ -784,6 +842,9 @@ func _on_move(id: String) -> void:
 			_move = _first_move() if from.cattle.is_empty() else Vector2i(_move.x, _next_to(_move.x, _move.y, 1))
 			_refresh_move()
 			move_menu.set_subtitle("%d head from %s to %s." % [n, from.name, to.name])
+		"pastures":
+			move_menu.close()
+			open_pastures()
 		"done":
 			_back_to_farm(move_menu, "move")
 

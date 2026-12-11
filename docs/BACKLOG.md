@@ -704,8 +704,36 @@ Where the work goes: the Kalona work is on the `kalona` branch (pull request #20
      whole 40 acres. What you got kills that share of them; the farm pays only the product.
   3. **Frost seeding clover** with the drone's spreader, if a real price for it can be
      found: better grass the next summer.
-- **Not decided here:** nothing the owner needs to answer yet; the numbers (how fast
-  thistles spread, what they cost in grass) get a source before they go in.
+- **Piece 1 is in** (the thistles, and hiring them sprayed):
+  - **The model** (Pasture): a pasture's thistles are a share of it the cattle graze round,
+    so it grows that much less grass. A new farm's are 5%. They spread on each growing day,
+    logistically, 0.8% a day on healthy grass and up to twice that overgrazed, to 60% at the
+    worst: let be, about 19% after one summer, 41% after two, 55% after three.
+  - **Spraying:** 2,4-D kills 90% of them as rosettes (April to the end of May, and from
+    September till they stop growing) and 50% bolted and in flower (June to August); in the
+    winter there's nothing to spray. What's left, and 1% at the least (the seed in the
+    ground), comes back. Hired: $8.35 an acre, Iowa State's 2024 custom rate survey for a
+    self-propelled broadcast rig, and the product, 2,4-D amine at 2 pints an acre, about
+    $3.85 an acre (about $15 a gallon; county weed departments' 2024–25 prices run $9 to
+    $23). So $488 a 40-acre pasture hired, $154 of product yourself.
+  - **The spray timings** follow the extension advice (Nebraska's and Missouri's musk
+    thistle pages: rosettes best, in flower worst); the 90% and 50% kills are round numbers
+    from that advice, not one study's.
+  - **The week's news:** past each tenth of a pasture, "The thistles are spreading in ...";
+    past 30%, a notice from the county weed commissioner (Iowa Code chapter 317: Canada
+    thistle and the other thistles are primary noxious weeds); and in September's first
+    week, "rosettes again: the fall's a good time to spray them".
+  - **Where it shows:** Move cattle's table has a Thistles column and a new line, "The
+    pastures' thistles", opening the Pastures screen: each pasture's grass, how much of a
+    healthy one's it grows, its thistles and when it was last sprayed, and a Hire ... sprayed
+    line for each. (Not on the farm's week: one more line there leaves a full farm no room
+    for its news.) The farm's screen says a pasture's thistles on its grass line past 10%.
+    Your farmyard shows them in its pastures: rosettes in the spring and fall, purple heads
+    in the summer, as many as there are.
+  - **The farm bot** (the balance runs) has them sprayed as rosettes past 8%. Its pace over
+    three years on three seeds barely moved: the median at week 156 is $99.8k against
+    $103.9k before.
+- **Not decided here:** nothing the owner needs to answer yet.
 
 ---
 

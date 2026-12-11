@@ -39,6 +39,8 @@ extends RefCounted
 
 const PENS := 4  ## drylot pens (`pens` has these first, then the pastures)
 const PASTURES := [["North pasture", 40.0], ["Creek pasture", 40.0]]  ## [name, acres], rented
+const THISTLES_SHOWN := 0.1  ## of a pasture in thistles: the farm's screen says so, on its grass line
+const THISTLE_NOTICE := 0.3  ## of a pasture in thistles: the county weed commissioner sends a notice
 const START_GRASS := 1400.0  ## lb an acre standing on them in December (the fall's regrowth, weathering)
 const PLACES := 6  ## pens and pastures
 const BARN := "Your barn"  ## where your hay's from, at the hay sale (Lot.from)
@@ -319,6 +321,16 @@ func cut_hay() -> Hay:
 	cash -= h.cost * h.bales
 	hay.append(h)
 	return h
+
+
+## The thistles in `pasture` sprayed this week (Pasture.spray): `hired`, a custom rig and the
+## product paid for; else flown with your own drone, the product. Returns the share of the
+## pasture cleared (0: nothing to spray, in the winter, or it's been sprayed this week).
+func spray_pasture(pasture: Pasture, hired := true) -> float:
+	if pasture.sprayed_on == date or Pasture.kill(day) <= 0.0:
+		return 0.0
+	cash -= pasture.spray_cost(hired)
+	return pasture.spray(day, date)
 
 
 ## Hay you bought at the hay sale: `lot` (its `hay`) at `price` a bale, paid for and into the
@@ -638,6 +650,9 @@ func week() -> void:
 	var had := bales()
 	var w := weather.week(date)
 	var straw := 0.0
+	var was := {}  # (each pasture's thistles, before the week)
+	for p: Pen in pastures():
+		was[p] = (p as Pasture).thistles
 	for pen: Pen in pens:
 		var health := Health.week(pen, day, rng, w)
 		bill += health.vet
@@ -653,6 +668,7 @@ func week() -> void:
 					"less than a week" if left < 1.0 else "about a week"])
 			if p.hurt:
 				notes.append("%s's overgrazed: it'll grow less next year, till it's rested." % p.name)
+			notes.append_array(thistle_news(p, was[p]))
 		if pen.cattle.is_empty():
 			fat_news(pen)  # (none: it starts over)
 			continue
@@ -711,6 +727,22 @@ func week() -> void:
 			" Next, %s." % SaleRingScreen._money(GOALS[goal]) if goal < GOALS.size() else ""])
 	for i in bank_notes.size():
 		notes.insert(i, bank_notes[i])
+
+
+## The thistles' news from `pasture`'s week (from `was` of it in them): past each tenth of it,
+## how bad they are; and the first week they're rosettes again in the fall, if there's
+## enough to spray.
+func thistle_news(pasture: Pasture, was: float) -> Array[String]:
+	var out: Array[String] = []
+	if floori(pasture.thistles * 10.0) > floori(was * 10.0):
+		out.append("The thistles are spreading in %s: about %d%% of it now. Spray them as rosettes, in the spring or the fall (Move cattle: the pastures' thistles)."
+			% [pasture.name, roundi(pasture.thistles * 100.0)])
+		if was < THISTLE_NOTICE and pasture.thistles >= THISTLE_NOTICE:
+			out.append("The county weed commissioner's sent a notice: the thistles in %s are noxious weeds, to be sprayed or cut before they go to seed." % pasture.name)
+	var d := posmod(day - Pasture.ROSETTES, 365)
+	if d < 7 and pasture.thistles >= 0.08:
+		out.append("The thistles in %s are rosettes again: the fall's a good time to spray them." % pasture.name)
+	return out
 
 
 ## The bank's week: the yearly review if it's this Thursday, and whether you're over the line

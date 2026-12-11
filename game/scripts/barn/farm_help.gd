@@ -101,7 +101,8 @@ static func page(id: String) -> String:
 			return ("Your two pastures grow from April to October, most in May. Cattle on grass gain slower than in the pens, "
 				+ "but for next to nothing: just their keep, $%.2f a head a day. A pasture carries about a head an acre; with too "
 				+ "many on it the grass runs short, and grazed too far down it grows less next year. In the winter, what's left "
-				+ "standing is poor feed.") % Growth.GRASS_KEEP
+				+ "standing is poor feed. Thistles take their share of a pasture and spread every summer: get them sprayed (on "
+				+ "Move cattle), as rosettes in the spring or the fall.") % Growth.GRASS_KEEP
 		"bank":
 			return ("%s lends up to %d times what you're worth (up to %s), at %d%% a year on what you owe, and %d%% more on "
 				+ "anything over your line. Over it, nothing more's bought till you're back under; %d weeks running, and he "

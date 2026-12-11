@@ -16,8 +16,9 @@ extends RefCounted
 ## and sell about when and at about the weight it does (JOIN_SLACK, JOIN_WEIGHT), of the same
 ## sex, to fill it as a feeder would: mixed off more farms, they sell for a little less, but
 ## a pen's keep doesn't care how full it is. A pen whose weights have spread is sold sorted,
-## the tops apart from the bottoms. The bot cuts the hay ground too (_cut_hay()), and sells
-## a load of hay at the hay sale when it's got that much it won't feed (_sell_hay()).
+## the tops apart from the bottoms. The bot cuts the hay ground too (_cut_hay()), sells a
+## load of hay at the hay sale when it's got that much it won't feed (_sell_hay()), and has the
+## pastures' thistles sprayed as rosettes (_spray_thistles()).
 
 const PLANS := ["idle", "start", "feeders", "choosy"]
 const CHOOSY := 100.0  ## $ a head more than the notebook's top leaves, for "choosy"
@@ -26,6 +27,7 @@ const FLOOR := 0.9  ## the floor on what you sell (a share of what they're worth
 const SELL_EARLY := 7  ## days: a plan due to sell within this goes to this Thursday's sale
 const JOIN_DAYS := 14  ## a pen takes more lots for this long after it's filled...
 const JOIN_SLACK := 21  ## ...if their plan's to sell within this many days of its...
+const SPRAY_FROM := 0.08  ## of a pasture in thistles: the bot has it sprayed (as rosettes)
 const HAY_FULL := 0.75  ## of the pens' room: full enough to judge the hay they'll eat by (_sell_hay())
 const JOIN_WEIGHT := 0.06  ## ...at a weight within this share of its (an uneven lot's docked)
 
@@ -140,6 +142,7 @@ func play(weeks: int) -> void:
 		farm.hay_to_sale = false
 		if plan_name != "idle":
 			_cut_hay()
+			_spray_thistles()
 		farm.week()
 		for pen: Pen in on_feed:
 			on_feed[pen] += 7
@@ -190,6 +193,16 @@ func _sell_hay() -> void:
 	hay_screen.visible = false
 	hay_sold += roundi(bales - farm.bales())
 	trace.append("%s HAY %s" % [farm.date, hay_screen.result])
+
+
+## Hires a pasture's thistles sprayed as rosettes, once there's enough of them to be worth
+## it (SPRAY_FROM of it).
+func _spray_thistles() -> void:
+	if Pasture.kill(farm.day) < Pasture.KILL_ROSETTE:
+		return
+	for p: Pen in farm.pastures():
+		if (p as Pasture).thistles >= SPRAY_FROM:
+			farm.spray_pasture(p as Pasture, true)
 
 
 ## Cuts the hay ground at its best (early bloom), on a week rain's not likely to catch it down,

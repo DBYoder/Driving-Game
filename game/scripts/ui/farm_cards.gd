@@ -38,7 +38,9 @@ static func farm_card(farm_: Farm, market_: CattleMarket, news := FARM_NEWS) -> 
 		box.add_child(center)
 	var grass: Array[String] = []
 	for p: Pen in farm_.pastures():
-		grass.append("%s: %s" % [p.name, (p as Pasture).describe_grass(farm_.day)])
+		var thistles := (p as Pasture).thistles
+		grass.append("%s: %s%s" % [p.name, (p as Pasture).describe_grass(farm_.day),
+			", thistles %d%%" % roundi(thistles * 100.0) if thistles >= Farm.THISTLES_SHOWN else ""])
 	var line := CarSelect._label("Grass:  " + "     ".join(grass), 15, Look.INK)
 	line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(line)
@@ -167,16 +169,16 @@ static func move_card(farm_: Farm, from: Pen, to: Pen) -> Control:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 6)
 	var grid := GridContainer.new()
-	grid.columns = 5
+	grid.columns = 6
 	grid.add_theme_constant_override("h_separation", 26)
 	grid.add_theme_constant_override("v_separation", 0)
-	var rows: Array = [["", "Grass an acre", "Growing a day", "On it", "It lasts them"]]
+	var rows: Array = [["", "Grass an acre", "Growing a day", "Thistles", "On it", "It lasts them"]]
 	for pen: Pen in farm_.pastures():
 		var p := pen as Pasture
 		var left := p.weeks_left(farm_.day)
 		rows.append([p.describe_land(), "%s lb" % Hud._fmt(int(snappedf(p.grass, 50.0))),
 			"%d lb" % roundi(p.growth(farm_.day)) if Pasture.growing(farm_.day) else "not growing",
-			p.describe() if not p.cattle.is_empty() else "resting",
+			"%d%%" % maxi(roundi(p.thistles * 100.0), 1), p.describe() if not p.cattle.is_empty() else "resting",
 			Pasture.weeks_text(left) if not p.cattle.is_empty() else "—"])
 	for r in rows.size():
 		for text: String in rows[r]:
@@ -262,6 +264,40 @@ static func hay_card(farm_: Farm) -> Control:
 		+ "delivered. What you sell goes through the hay sale on the end, at your floor: the barn takes %d%%, the hauling's $%d a bale.") % [
 		Hud._fmt(int(HayField.PRIME)), roundi(HayField.MOW), roundi(HayField.BALING), roundi(HaySale.COMMISSION * 100.0), roundi(Farm.HAY_HAUL)],
 		15, Look.SOFT)
+	notes.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	notes.custom_minimum_size.x = 760
+	box.add_child(notes)
+	return box
+
+
+## The pastures (BACKLOG A22): each one's grass, how it's doing, its thistles and when it was
+## last sprayed; and when and how thistles are sprayed, and what it costs.
+static func pastures_card(farm_: Farm) -> Control:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 6)
+	var grid := GridContainer.new()
+	grid.columns = 5
+	grid.add_theme_constant_override("h_separation", 26)
+	grid.add_theme_constant_override("v_separation", 0)
+	var rows: Array = [["", "Grass", "Growing", "Thistles", "Last sprayed"]]
+	for pen: Pen in farm_.pastures():
+		var p := pen as Pasture
+		rows.append([p.describe_land(), "%s lb an acre" % Hud._fmt(int(snappedf(p.grass, 50.0))),
+			"%d%%" % roundi(p.condition * (1.0 - p.thistles) * 100.0), "%d%%" % maxi(roundi(p.thistles * 100.0), 1),
+			Challenge.describe_date(p.sprayed_on).trim_prefix("Thursday, ") if p.sprayed_on != "" else "never"])
+	for r in rows.size():
+		for text: String in rows[r]:
+			var label := CarSelect._label(text, 14 if r == 0 else 16, Look.RED if r == 0 else Look.INK)
+			label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			grid.add_child(label)
+	var center := CenterContainer.new()
+	center.add_child(grid)
+	box.add_child(center)
+	var notes := CarSelect._label(("Musk and Canada thistle: noxious weeds under Iowa's weed law. The cattle graze round them, so a " \
+		+ "pasture grows that much less grass (Growing: of a healthy one's), and they spread every summer, faster where it's " \
+		+ "overgrazed. Sprayed with 2,4-D as rosettes, in the spring before they bolt or in the fall, most of them die; bolted and " \
+		+ "in flower, about half. Some always come back from the seed in the ground. A custom rig's $%.2f an acre, the 2,4-D " \
+		+ "$%.2f an acre: with a drone of your own, you'd only buy the 2,4-D.") % [Pasture.HIRE, Pasture.PRODUCT], 15, Look.SOFT)
 	notes.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	notes.custom_minimum_size.x = 760
 	box.add_child(notes)

@@ -66,6 +66,10 @@ const SHINGLES := Color(0.24, 0.23, 0.23)
 const SPRUCE := Color(0.11, 0.22, 0.14)
 const BARK := Color(0.26, 0.21, 0.17)
 const WATER := Color(0.2, 0.27, 0.3)
+const THISTLE_LEAF := Color(0.26, 0.34, 0.22)  ## (grey-green, spiny)
+const THISTLE_HEAD := Color(0.58, 0.2, 0.52)  ## a musk thistle's nodding purple head
+const THISTLE_CLUMPS := 320  ## clumps on a pasture all thistles (a share of them, for a share)
+const THISTLE_CLUMP := 6  ## plants a clump
 
 var camera: Camera3D
 var panel := 0.0  ## the share of the screen's width the menu's panel covers, from the left: what's framed is right of it
@@ -78,7 +82,9 @@ var shadows := true  ## the sun's (Settings.shadows); drawn with them the sun's 
 var env: Environment
 var _land: MeshInstance3D
 var _hay: MeshInstance3D
+var _thistles: MeshInstance3D  ## the pastures' thistles (BACKLOG A22), as many as they're in
 var _cattle_key := ""
+var _thistle_key := ""
 var _meshes := {}  ## [breed, grazing]: the cow's
 var _rng := RandomNumberGenerator.new()
 var _eye := Vector3.ZERO
@@ -99,6 +105,8 @@ func _init() -> void:
 	add_child(_land)
 	_hay = MeshInstance3D.new()
 	add_child(_hay)
+	_thistles = MeshInstance3D.new()
+	add_child(_thistles)
 	_build_lights()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 2  # (a dark red pickup)
@@ -122,6 +130,13 @@ func dress(farm: Farm) -> void:
 		month = m
 		_land.mesh = _build_land()
 		_set_sky()
+	var shares: Array[float] = []
+	for i in PASTURES.size():
+		shares.append((farm.pens[Farm.PENS + i] as Pasture).thistles if farm and farm.pens.size() > Farm.PENS + i else Pasture.THISTLE_START)
+	var thistle_key := "%d %s" % [month, shares.map(func(t: float): return roundi(t * 100.0))]
+	if thistle_key != _thistle_key:
+		_thistle_key = thistle_key
+		_thistles.mesh = _build_thistles(shares)
 	var key := date
 	if farm:
 		for pen: Pen in farm.pens:
@@ -739,6 +754,52 @@ func _tree(st: SurfaceTool, at: Vector3, tall: float, rng: RandomNumberGenerator
 
 
 ## The hay stack: round bales on their sides in rows, a second tier nested on top.
+## The pastures' thistles: `shares` of each in them, as clumps of THISTLE_CLUMP plants
+## scattered over it (the same spots each time, so more come as they spread). Rosettes, flat
+## on the ground, in the spring and the fall; bolted, the summer: stalks with purple heads;
+## the winter's under the snow.
+func _build_thistles(shares: Array[float]) -> ArrayMesh:
+	var season := season_of(month)
+	if season == "winter":
+		return null
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rng := RandomNumberGenerator.new()
+	var any := false
+	for i in PASTURES.size():
+		var r := PASTURES[i].grow(-3.0)
+		rng.seed = 41 + i
+		var clumps := roundi(shares[i] * THISTLE_CLUMPS)
+		for c in clumps:
+			var at := Vector3(r.position.x + rng.randf() * r.size.x, 0.0, r.position.y + rng.randf() * r.size.y)
+			if i == 1 and absf(at.z - _creek_z(at.x)) < 4.0:
+				continue
+			for k in THISTLE_CLUMP:
+				var p := at + Vector3(rng.randf_range(-1.6, 1.6), 0.0, rng.randf_range(-1.6, 1.6))
+				var yaw := rng.randf() * TAU
+				var size := rng.randf_range(0.7, 1.2)
+				any = true
+				if season == "summer" and month >= 6:
+					var tall := 1.1 * size
+					MeshKit.box(st, Vector3(0.05, tall, 0.05), p + Vector3(0, tall / 2.0, 0), THISTLE_LEAF, yaw)
+					for leaf in 3:
+						MeshKit.box(st, Vector3(0.5 * size, 0.03, 0.09), p + Vector3(0, 0.25 + leaf * 0.25 * size, 0), THISTLE_LEAF, yaw + leaf * 1.1)
+					MeshKit.box(st, Vector3(0.12, 0.08, 0.12) * size, p + Vector3(0, tall - 0.02, 0), THISTLE_LEAF, yaw)
+					MeshKit.box(st, Vector3(0.2, 0.14, 0.2) * size, p + Vector3(0, tall + 0.08 * size, 0), THISTLE_HEAD, yaw)
+				else:
+					for leaf in 4:
+						MeshKit.box(st, Vector3(0.7 * size, 0.04, 0.16 * size), p + Vector3(0, 0.03, 0), THISTLE_LEAF, yaw + leaf * PI / 4.0)
+	return _srgb(MeshKit.finish(st)) if any else null
+
+
+## The creek's middle (z) at `x`, through the south pasture (as _pastures() draws it).
+static func _creek_z(x: float) -> float:
+	var p: Rect2 = PASTURES[1]
+	var k := (x - (p.position.x - 40.0)) / 18.0
+	var a := floori(k)
+	return p.position.y + 50.0 + lerpf(sin(a * 0.8), sin((a + 1) * 0.8), k - a) * 14.0
+
+
 func _build_hay(count: int) -> ArrayMesh:
 	var st := MeshKit.begin()
 	var r := 0.85
