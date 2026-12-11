@@ -1,0 +1,481 @@
+class_name SprayDrone
+extends Node3D
+## The DJI Agras T25 (docs/DRONE_PLAN.md, docs/BACKLOG.md A21): four rotors on folding arms,
+## a 20 L spray tank in the middle, the battery slotted in behind it, radar domes front and
+## back, two spinning atomizers under the back rotors.
+##
+## It flies the way a spray drone does, the opposite of the plane. In position mode the right
+## stick asks for a speed over the ground, and let go, it brakes and hovers where it is,
+## holding its place in the wind (up to WIND_LIMIT: past that it's carried along). In M+, the
+## hand-flown mode, its radar holds it `hold` over the crop (HOLD to start) and the left
+## stick nudges that up and down; in Manual the left stick climbs and sinks it and it holds
+## its height over sea level (its barometer), not over the ground. The left stick turns it.
+## Its radar also sees trees, poles and buildings ahead and stops it short of them; it
+## doesn't see the wires.
+##
+## The tank sprays RATE gallons an acre, SWATH across, the flow following its speed (so it
+## puts out nothing hovering): a tank does TANK_AREA, about 2.6 acres. The battery lasts
+## HOVER_FULL hovering with a full tank, longer as the tank empties (a rotor's power goes as
+## the weight to the 1.5). Under LOW it warns; under CRITICAL it comes down where it is;
+## flat, it falls.
+##
+## DJI's T25 figures where they're published (the weights, the tank, the speeds, the wind it
+## holds in); the acceleration and the battery's time are estimates (DRONE_PLAN.md).
+
+signal crashed(reason: String)
+
+const G := 9.8
+const EMPTY_KG := 32.0  ## kg, with its battery (25.4 kg without)
+const TANK_KG := 20.0  ## kg: a full tank (20 L)
+const TANK_L := 20.0
+const SWATH := 7.0  ## m across, from HOLD over the crop
+const RATE := 2.0  ## gallons an acre (DJI's corn case)
+const GALLON := 3.785  ## L
+const TANK_AREA := TANK_L / (RATE * GALLON) * WorkOrder.ACRE  ## m² a tank sprays (2.6 acres)
+## m² the plane's stock hopper sprays: a work order counts product in these (WorkOrder.spray),
+## so an acre sprayed by the drone is the same product, and the same money, as the plane's.
+const HOPPER_AREA := WorkOrder.SWATH * WorkOrder.PAR_CRUISE * CropDuster.SPRAY_SECONDS
+const MAX_SPEED := 10.0  ## m/s (22 mph): Manual
+const MPLUS_SPEED := 7.0  ## m/s (16 mph): M+
+const CLIMB := 4.0  ## m/s up or down, at most
+const YAW_RATE := deg_to_rad(90.0)  ## a second, full stick
+const ACCEL := 3.0  ## m/s² with a full tank (more as it empties): an estimate
+const HOLD := 3.0  ## m over the crop: where the radar holds it to spray
+const HOLD_MAX := 30.0
+const HOVER_FULL := 480.0  ## s on a battery hovering with a full tank (estimated from the T40's 7 minutes)
+const WIND_LIMIT := 6.0  ## m/s: the most wind it holds its place in
+const LOW := 0.3  ## of the battery: time to bring it back
+const CRITICAL := 0.1  ## of the battery: it comes down where it is
+const LAND_SPEED := 1.5  ## m/s down, coming down by itself
+const MAX_TILT := deg_to_rad(25.0)
+const SPAN := 2.3  ## m across the rotors' tips
+const LENGTH := 2.5  ## m front to back, the rotors' tips
+const ROTOR := 0.5  ## m: a rotor's radius
+const LEGS := 0.5  ## m: its middle over the skids' bottoms
+const TOP := 0.35  ## m: its top over its middle
+const LAND_SINK := 2.5  ## m/s down at touchdown: more is a crash
+const SCRAPE := 2.5  ## m/s along the ground at touchdown: more is a crash
+const LOOK := 4.0  ## m past where it'd stop: how far ahead the radar stops it short of something
+const DARK := Color(0.19, 0.2, 0.21)
+const GRAY := Color(0.45, 0.46, 0.47)
+const TANK_WHITE := Color(0.86, 0.87, 0.84)
+
+var velocity := Vector3.ZERO  ## m/s over the ground
+var heading := 0.0  ## rad: which way its nose is (0: -z, north), counterclockwise from above
+var forward_in := 0.0  ## -1..1: the right stick, back to forward
+var side_in := 0.0  ## -1..1: the right stick, left to right
+var climb_in := 0.0  ## -1..1: the left stick, down to up
+var yaw_in := 0.0  ## -1..1: the left stick, left to right
+var spray := false  ## the spray switch
+var mode := "M+"  ## "M+" (the height held over the crop) or "Manual"
+var tank := 1.0  ## how full, 0..1
+var battery := 1.0  ## 0..1
+var hold := HOLD  ## m over the crop, in M+
+var altitude := 0.0  ## m: the height Manual holds its middle at
+var on_ground := true
+var motors := false  ## spinning
+var wrecked := ""  ## why it crashed ("" while it hasn't)
+var braking := false  ## the radar's seen something ahead and stopped it short
+var sprayed := 0.0  ## m² sprayed in the last tick
+var driver: Object  ## anything with update(drone, delta), or null: hands off
+var ground_height: Callable  ## (Vector3) -> float: the ground (NaN off the map)
+var canopy: Callable  ## (x, z) -> float: the crop's top over the ground there (none: bare ground)
+var wind := Vector3.ZERO  ## the air's movement over the ground, m/s (the day's wind)
+var collide := true  ## hit the world's solid things (buildings, trunks, poles, the ground)
+var airspace: Airspace  ## and the wires and the trees' crowns (null: none)
+var _tilt := Vector2.ZERO  ## (pitch, roll), rad: how it leans
+var _rotors: Array[Node3D] = []
+var _discs: Array[MeshInstance3D] = []
+var _mist: Array[MeshInstance3D] = []
+var _lights: Array[MeshInstance3D] = []
+var _clock := 0.0
+
+
+func _ready() -> void:
+	_build()
+
+
+func mass() -> float:
+	return EMPTY_KG + TANK_KG * tank
+
+
+## m/s over the ground, flat.
+func speed() -> float:
+	return Vector2(velocity.x, velocity.z).length()
+
+
+func airspeed() -> float:
+	return (velocity - wind).length()
+
+
+## Which way its nose points (flat).
+func forward() -> Vector3:
+	return Vector3(-sin(heading), 0.0, -cos(heading))
+
+
+## Its right (flat).
+func right() -> Vector3:
+	return Vector3(cos(heading), 0.0, -sin(heading))
+
+
+## Where the radar reads down to at `p`: the ground, or the crop's top on it.
+func surface(p: Vector3) -> float:
+	return _ground(p) + (float(canopy.call(p.x, p.z)) if canopy.is_valid() else 0.0)
+
+
+## The skids' height over the crop (what the radar holds in M+), m.
+func height() -> float:
+	var p := global_position
+	return p.y - LEGS - surface(p)
+
+
+func spraying() -> bool:
+	return spray and tank > 0.0 and motors and not on_ground and wrecked == ""
+
+
+## A second's share of the battery, flying now: hovering at its weight, a little more going
+## fast through the air.
+func drain() -> float:
+	var hover := pow(mass() / (EMPTY_KG + TANK_KG), 1.5) / HOVER_FULL
+	return hover * (1.0 + 0.1 * pow(minf(airspeed() / MAX_SPEED, 1.5), 2.0))
+
+
+## s of battery left before it has to come down (CRITICAL), at this.
+func seconds_left() -> float:
+	return maxf(battery - CRITICAL, 0.0) / drain()
+
+
+## On the ground at `pos` facing `facing`: the motors off, a full tank and a fresh battery.
+func place_on_ground(pos: Vector3, facing: Vector3) -> void:
+	heading = atan2(-facing.x, -facing.z)
+	velocity = Vector3.ZERO
+	on_ground = true
+	motors = false
+	wrecked = ""
+	braking = false
+	tank = 1.0
+	battery = 1.0
+	hold = HOLD
+	_tilt = Vector2.ZERO
+	global_position = Vector3(pos.x, _ground(pos) + LEGS, pos.z)
+	altitude = global_position.y + HOLD
+	_orient()
+	reset_physics_interpolation()
+
+
+## Hovering at `pos` facing `facing` (tests): what it's over held in M+, the height in Manual.
+func place_in_air(pos: Vector3, facing: Vector3) -> void:
+	heading = atan2(-facing.x, -facing.z)
+	velocity = Vector3.ZERO
+	on_ground = false
+	motors = true
+	wrecked = ""
+	braking = false
+	_tilt = Vector2.ZERO
+	global_position = pos
+	hold = maxf(height(), 0.0)
+	altitude = pos.y
+	_orient()
+	reset_physics_interpolation()
+
+
+func _physics_process(delta: float) -> void:
+	step(delta)
+
+
+## One tick: sitting, or flying.
+func step(delta: float) -> void:
+	sprayed = 0.0
+	if wrecked != "":
+		return
+	if driver:
+		driver.update(self, delta)
+	_clock += delta
+	if on_ground:
+		_sit()
+	else:
+		_fly(delta)
+	_animate(delta)
+
+
+## On the ground: the left stick up spins it up and takes off (to HOLD over the crop in M+);
+## let go, the motors stop.
+func _sit() -> void:
+	velocity = Vector3.ZERO
+	motors = climb_in > 0.3 and battery > CRITICAL
+	if motors and climb_in > 0.6:
+		on_ground = false
+		hold = HOLD
+		altitude = global_position.y + HOLD
+		velocity.y = 1.0
+
+
+func _fly(delta: float) -> void:
+	battery = maxf(battery - drain() * delta, 0.0)
+	if battery <= 0.0:
+		crash("The battery went flat")
+		return
+	var critical := battery < CRITICAL
+	var accel := ACCEL * (EMPTY_KG + TANK_KG) / mass()
+	heading = wrapf(heading - yaw_in * YAW_RATE * delta, -PI, PI)
+	# Across the ground: the stick's speed, braked short of what the radar sees ahead.
+	var stick := Vector2(side_in, forward_in).limit_length(1.0)
+	var want := (right() * stick.x + forward() * stick.y) * (MPLUS_SPEED if mode == "M+" else MAX_SPEED)
+	if critical:
+		want = Vector3.ZERO
+	braking = _blocked(want, accel)
+	if braking:
+		want = Vector3.ZERO
+	var flat_wind := Vector3(wind.x, 0.0, wind.z)
+	var excess := flat_wind.length() - WIND_LIMIT
+	if excess > 0.0:
+		want += flat_wind.normalized() * excess  # (more wind than it can hold against: carried)
+	var flat := Vector3(velocity.x, 0.0, velocity.z)
+	var change := (want - flat).limit_length(accel * delta)
+	flat += change
+	# Up and down: the radar's height over the crop (M+) or the barometer's (Manual).
+	var p := global_position
+	var vy := 0.0
+	if critical:
+		vy = -LAND_SPEED
+	elif mode == "M+":
+		hold = clampf(hold + climb_in * CLIMB * delta, 0.0, HOLD_MAX)
+		vy = clampf((surface(p) + LEGS + hold - p.y) * 1.5, -CLIMB, CLIMB)
+		if hold <= 0.0 and climb_in < -0.3:
+			vy = minf(vy, -LAND_SPEED)  # (down onto it: landing)
+	else:
+		altitude += climb_in * CLIMB * delta
+		vy = clampf((altitude - p.y) * 1.5, -CLIMB, CLIMB)
+	var vy_now := move_toward(velocity.y, vy, accel * 2.0 * delta)
+	velocity = Vector3(flat.x, vy_now, flat.z)
+	# It leans into where it's speeding up, and into the air going by.
+	var push := change / maxf(delta, 0.0001) + (velocity - wind) * 0.25
+	var lean := Vector2(-push.dot(forward()) / G, push.dot(right()) / G)
+	lean = Vector2(clampf(lean.x, -MAX_TILT, MAX_TILT), clampf(lean.y, -MAX_TILT, MAX_TILT))
+	_tilt = _tilt.lerp(lean, minf(delta * 6.0, 1.0))
+	var next := p + velocity * delta
+	if _hits_something(p, next):
+		return
+	if collide and airspace != null:
+		var into := airspace.check(p, next, right(), true, SPAN, LEGS, TOP)
+		if into != "":
+			crash(into)
+			return
+	global_position = next
+	_orient()
+	_touch_ground()
+	if spraying():
+		sprayed = minf(SWATH * speed() * delta, tank * TANK_AREA)
+		tank = maxf(tank - sprayed / TANK_AREA, 0.0)
+
+
+## Is something solid in the way of `want` (m/s), within where it'd stop and LOOK past it?
+## The radar's: trees, poles, buildings, a bank. (Not the wires.)
+func _blocked(want: Vector3, accel: float) -> bool:
+	if want.length() < 0.1 or not is_inside_tree():
+		return false
+	var dir := want.normalized()
+	var v := maxf(Vector3(velocity.x, 0.0, velocity.z).dot(dir), 0.0)
+	var reach := v * v / (2.0 * accel) + LOOK
+	var p := global_position
+	if airspace != null:
+		var ahead := []
+		for i in 4:
+			ahead.append(p + dir * (reach * (i + 1) / 4.0))
+		if airspace.in_a_crown(ahead):
+			return true
+	if collide:
+		var q := PhysicsRayQueryParameters3D.create(p, p + dir * reach, 1 << (Car.WORLD_LAYER - 1))
+		var hit := get_world_3d().direct_space_state.intersect_ray(q)
+		if not hit.is_empty() and Vector3(hit.normal).y < 0.6:
+			return true
+	return false
+
+
+## Into anything solid that isn't the ground under it (a trunk, a pole, a building): wrecked.
+func _hits_something(from: Vector3, to: Vector3) -> bool:
+	if not collide or not is_inside_tree():
+		return false
+	var space := get_world_3d().direct_space_state
+	for tip: Vector3 in [Vector3.ZERO, forward() * LENGTH / 2.0, right() * SPAN / 2.0, -right() * SPAN / 2.0]:
+		var q := PhysicsRayQueryParameters3D.create(from + tip, to + tip + (to - from) * 0.5, 1 << (Car.WORLD_LAYER - 1))
+		var hit := space.intersect_ray(q)
+		if not hit.is_empty() and Vector3(hit.normal).y < 0.6:
+			crash("Flew into " + CropDuster.what_hit(hit))
+			return true
+	return false
+
+
+## On the ground (or into it): down gently and slowly, it's landed; else it's crashed.
+func _touch_ground() -> void:
+	var p := global_position
+	var ground := _ground(p)
+	if p.y - LEGS > ground or velocity.y > 0.0:
+		return
+	if -velocity.y > LAND_SINK or speed() > SCRAPE:
+		crash("Hit the ground" if speed() > SCRAPE else "Came down too hard")
+		return
+	on_ground = true
+	velocity = Vector3.ZERO
+	global_position.y = ground + LEGS
+	_tilt = Vector2.ZERO
+	_orient()
+
+
+## Wrecked, for `reason` (it stops where it is).
+func crash(reason: String) -> void:
+	wrecked = reason
+	velocity = Vector3.ZERO
+	motors = false
+	crashed.emit(reason)
+
+
+func _orient() -> void:
+	global_basis = Basis(Vector3.UP, heading) * Basis(Vector3.RIGHT, _tilt.x) * Basis(Vector3.BACK, -_tilt.y)
+
+
+## The ground's height under `p`: what's solid straight down (collide), else ground_height's;
+## -INF where there's neither.
+func _ground(p: Vector3) -> float:
+	if collide and is_inside_tree():
+		var q := PhysicsRayQueryParameters3D.create(Vector3(p.x, p.y + 2.0, p.z), Vector3(p.x, p.y - 400.0, p.z),
+			1 << (Car.WORLD_LAYER - 1))
+		var hit := get_world_3d().direct_space_state.intersect_ray(q)
+		if not hit.is_empty():
+			return float(hit.position.y)
+	if ground_height.is_valid():
+		var h := float(ground_height.call(p))
+		return -INF if is_nan(h) else h
+	return -INF
+
+
+## The rotors turning, the spray's mist, the lights flashing.
+func _animate(delta: float) -> void:
+	for i in _rotors.size():
+		(_rotors[i] as Node3D).rotate_y((1.0 if i % 2 == 0 else -1.0) * (60.0 if motors else 0.0) * delta)
+		_discs[i].visible = motors
+		(_rotors[i] as Node3D).visible = not motors  # (spinning, the blades are a blur)
+	for m: MeshInstance3D in _mist:
+		m.visible = spraying()
+	for i in _lights.size():
+		_lights[i].visible = motors and fmod(_clock + i * 0.25, 1.0) < 0.5
+
+
+## The T25: the body and its tank and battery, four arms out to the motors with a rotor on
+## each, skids, the radar domes and the camera, the atomizers under the back rotors.
+func _build() -> void:
+	var st := MeshKit.begin(true)
+	MeshKit.box(st, Vector3(0.55, 0.28, 0.85), Vector3(0.0, 0.0, 0.0), DARK)  # the body
+	MeshKit.box(st, Vector3(0.5, 0.4, 0.46), Vector3(0.0, 0.32, -0.05), TANK_WHITE)  # the tank
+	MeshKit.box(st, Vector3(0.12, 0.05, 0.12), Vector3(0.0, 0.545, -0.05), DARK)  # its cap
+	MeshKit.box(st, Vector3(0.36, 0.26, 0.3), Vector3(0.0, 0.25, 0.38), GRAY)  # the battery
+	MeshKit.box(st, Vector3(0.3, 0.04, 0.06), Vector3(0.0, 0.4, 0.5), DARK)  # its handle
+	var motors_at := _motor_spots()
+	for m: Vector3 in motors_at:
+		var root := Vector3(signf(m.x) * 0.22, 0.05, signf(m.z) * 0.3)
+		MeshKit.cylinder(st, 0.035, root.distance_to(m), (root + m) / 2.0, DARK, DARK, 6, m - root)  # the arm
+		MeshKit.cylinder(st, 0.075, 0.14, m + Vector3(0.0, 0.03, 0.0), DARK, GRAY, 10, Vector3.UP)  # the motor
+		if m.z > 0.0:  # the atomizers, under the back rotors
+			MeshKit.cylinder(st, 0.02, 0.22, m + Vector3(0.0, -0.13, 0.0), GRAY, GRAY, 5, Vector3.UP)
+			MeshKit.cylinder(st, 0.08, 0.03, m + Vector3(0.0, -0.25, 0.0), GRAY, Color(0.6, 0.6, 0.6), 12, Vector3.UP)
+	for side: float in [-1.0, 1.0]:  # the skids
+		for z: float in [-0.28, 0.28]:
+			var a := Vector3(side * 0.22, -0.12, z)
+			var b := Vector3(side * 0.36, -LEGS + 0.02, z)
+			MeshKit.cylinder(st, 0.022, a.distance_to(b), (a + b) / 2.0, DARK, DARK, 5, b - a)
+		MeshKit.cylinder(st, 0.025, 0.85, Vector3(side * 0.36, -LEGS + 0.025, 0.0), DARK, DARK, 6, Vector3.BACK)
+	for z: float in [-0.46, 0.46]:  # the radar domes
+		MeshKit.cylinder(st, 0.09, 0.08, Vector3(0.0, -0.04, z), Color(0.75, 0.76, 0.75), DARK, 10, Vector3(0.0, 0.0, signf(z)))
+	MeshKit.box(st, Vector3(0.12, 0.08, 0.06), Vector3(0.0, 0.1, -0.44), Color(0.08, 0.08, 0.1))  # the camera
+	var body := MeshInstance3D.new()
+	body.mesh = MeshKit.finish(st)
+	(body.mesh.surface_get_material(0) as StandardMaterial3D).roughness = 0.5
+	add_child(body)
+	# The rotors: two blades at rest; turning, a faint disc.
+	var blur := StandardMaterial3D.new()
+	blur.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	blur.albedo_color = Color(0.12, 0.12, 0.13, 0.28)
+	blur.cull_mode = BaseMaterial3D.CULL_DISABLED
+	blur.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	for m: Vector3 in motors_at:
+		var rotor := Node3D.new()
+		rotor.position = m + Vector3(0.0, 0.11, 0.0)
+		var bt := MeshKit.begin(true)
+		MeshKit.box(bt, Vector3(ROTOR * 2.0, 0.015, 0.07), Vector3.ZERO, DARK)
+		var blades := MeshInstance3D.new()
+		blades.mesh = MeshKit.finish(bt)
+		rotor.add_child(blades)
+		add_child(rotor)
+		_rotors.append(rotor)
+		var disc := MeshInstance3D.new()
+		var cyl := CylinderMesh.new()
+		cyl.top_radius = ROTOR
+		cyl.bottom_radius = ROTOR
+		cyl.height = 0.01
+		cyl.radial_segments = 24
+		cyl.rings = 1
+		disc.mesh = cyl
+		disc.material_override = blur
+		disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		disc.position = rotor.position
+		disc.visible = false
+		add_child(disc)
+		_discs.append(disc)
+		# Its light at the arm's end: green ahead, red behind.
+		var light := MeshInstance3D.new()
+		var bulb := BoxMesh.new()
+		bulb.size = Vector3(0.05, 0.04, 0.05)
+		light.mesh = bulb
+		var glow := StandardMaterial3D.new()
+		glow.albedo_color = Color(0.2, 1.0, 0.3) if m.z < 0.0 else Color(1.0, 0.15, 0.1)
+		glow.emission_enabled = true
+		glow.emission = glow.albedo_color
+		glow.emission_energy_multiplier = 3.0
+		light.material_override = glow
+		light.position = m + Vector3(0.0, -0.07, 0.0)
+		light.visible = false
+		add_child(light)
+		_lights.append(light)
+	# The spray: a column of mist off each atomizer, pushed down by the rotors and spreading
+	# to the swath on the crop (crop_spray.gdshader).
+	var mist := ShaderMaterial.new()
+	mist.shader = preload("res://shaders/crop_spray.gdshader")
+	for m: Vector3 in motors_at:
+		if m.z < 0.0:
+			continue
+		var column := MeshInstance3D.new()
+		column.mesh = _mist_column(m + Vector3(0.0, -0.27, 0.0))
+		column.material_override = mist
+		column.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		column.visible = false
+		add_child(column)
+		_mist.append(column)
+
+
+## Where the four motors are, on the arms' ends.
+static func _motor_spots() -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	for z: float in [-1.0, 1.0]:
+		for x: float in [-1.0, 1.0]:
+			out.append(Vector3(x * (SPAN / 2.0 - ROTOR), 0.08, z * (LENGTH / 2.0 - ROTOR)))
+	return out
+
+
+## Mist from `from` down HOLD + LEGS, spreading to half the swath: two sheets crossed. UV.x
+## across, UV.y down (the shader thins it out to the bottom).
+static func _mist_column(from: Vector3) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	const ROWS := 5
+	var drop := HOLD + LEGS + 0.5
+	for across: Vector3 in [Vector3.RIGHT, Vector3.BACK]:
+		var at := func(f: float, u: float) -> Vector3:
+			var half := lerpf(0.1, SWATH / 4.0 + 0.3, pow(f, 0.7))
+			return from + across * lerpf(-half, half, u) + Vector3.DOWN * drop * f
+		for i in ROWS:
+			var f0 := float(i) / ROWS
+			var f1 := float(i + 1) / ROWS
+			for v: Vector2 in [Vector2(0, f0), Vector2(1, f0), Vector2(1, f1), Vector2(0, f0), Vector2(1, f1), Vector2(0, f1)]:
+				st.set_uv(v)
+				st.add_vertex(at.call(v.y, v.x))
+	return st.commit()

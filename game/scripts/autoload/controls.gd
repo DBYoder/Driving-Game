@@ -26,6 +26,17 @@ var bindings := {
 	"pitch_up": [KEY_S, KEY_DOWN, {"axis": JOY_AXIS_LEFT_Y, "value": 1.0}],
 	"throttle_up": [KEY_SHIFT, KEY_E, {"axis": JOY_AXIS_TRIGGER_RIGHT, "value": 1.0}],
 	"throttle_down": [KEY_CTRL, KEY_Q, {"axis": JOY_AXIS_TRIGGER_LEFT, "value": 1.0}],
+	# The spray drone (Mode 2, as the real controller): the right stick moves it, the left stick
+	# climbs and turns it; handbrake sprays.
+	"drone_forward": [KEY_W, {"axis": JOY_AXIS_RIGHT_Y, "value": -1.0}],
+	"drone_back": [KEY_S, {"axis": JOY_AXIS_RIGHT_Y, "value": 1.0}],
+	"drone_left": [KEY_A, {"axis": JOY_AXIS_RIGHT_X, "value": -1.0}],
+	"drone_right": [KEY_D, {"axis": JOY_AXIS_RIGHT_X, "value": 1.0}],
+	"drone_up": [KEY_SHIFT, KEY_UP, {"axis": JOY_AXIS_LEFT_Y, "value": -1.0}],
+	"drone_down": [KEY_CTRL, KEY_DOWN, {"axis": JOY_AXIS_LEFT_Y, "value": 1.0}],
+	"drone_turn_left": [KEY_Q, KEY_LEFT, {"axis": JOY_AXIS_LEFT_X, "value": -1.0}],
+	"drone_turn_right": [KEY_E, KEY_RIGHT, {"axis": JOY_AXIS_LEFT_X, "value": 1.0}],
+	"drone_mode": [KEY_V, {"button": JOY_BUTTON_X}],
 	# The car-select screen.
 	"menu_left": [KEY_A, KEY_LEFT, {"button": JOY_BUTTON_DPAD_LEFT}, {"axis": JOY_AXIS_LEFT_X, "value": -1.0}],
 	"menu_right": [KEY_D, KEY_RIGHT, {"button": JOY_BUTTON_DPAD_RIGHT}, {"axis": JOY_AXIS_LEFT_X, "value": 1.0}],

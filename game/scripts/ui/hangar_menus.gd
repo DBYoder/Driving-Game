@@ -3,9 +3,10 @@ extends Node
 ## The hangar at the Kalona airpark (docs/BACKLOG.md A19, docs/DRONE_PLAN.md): the crop
 ## duster's store, off Crop dusting's start screen. The plane's kit (DusterKit.PARTS: a bigger
 ## hopper, a wider boom), paid with the money in your farm's bank; and the FAA's Part 107 test
-## (Part107), a remote pilot's certificate, $175 a try, that a drone's pilot needs. Whatever
-## the hangar sells, your farm pays for (FarmMenus.farm_if_any): it comes off the year's crop
-## dusting pay on the bank's card, and with no farm, nothing's bought.
+## (Part107), a remote pilot's certificate, $175 a try, that a drone's pilot needs; and the
+## drones (Drones.LINE, A21: the DJI Agras T25), once you've passed it, financed on the farm's
+## line. Whatever the hangar sells, your farm pays for (FarmMenus.farm_if_any): it comes off
+## the year's crop dusting pay on the bank's card, and with no farm, nothing's bought.
 
 var menus: Menus
 var hangar: Menu  ## what's for sale, and what's yours
@@ -20,6 +21,8 @@ func setup(menus_: Menus) -> void:
 	for id: String in DusterKit.PARTS:
 		hangar.add_button(id, "")
 	hangar.add_button("part107", "")
+	for id: String in Drones.LINE:
+		hangar.add_button(id, "")
 	hangar.add_button("done", "Done")
 	hangar.set_footer("▲ ▼ choose     Enter / A: OK     Esc / B: back")
 	hangar.chosen.connect(_on_hangar)
@@ -63,6 +66,8 @@ func _on_hangar(id: String) -> void:
 		buy_part(id)
 	elif id == "part107":
 		take_test()
+	elif Drones.LINE.has(id):
+		buy_drone(id)
 	else:
 		close()
 
@@ -71,6 +76,8 @@ func _on_hangar(id: String) -> void:
 func _has(id: String) -> bool:
 	if id == "part107":
 		return Part107.passed_on(menus.records_path) != ""
+	if Drones.LINE.has(id):
+		return Drones.owned(menus.records_path).get(id, false)
 	return DusterKit.owned(menus.records_path).get(id, false)
 
 
@@ -108,6 +115,24 @@ func buy_part(id: String) -> String:
 		_pay(part.price, "%s for the crop duster" % part.name)
 		DusterKit.add(menus.records_path, id)
 		said = "Bought the crop duster %s: it flies with it on free jobs" % part.name
+	_refresh()
+	hangar.set_subtitle(said)
+	return said
+
+
+## Buy drone `id` (Drones.LINE): with the Part 107 certificate, on the farm's line (not past
+## it), once; kept in the records. Returns what the hangar says.
+func buy_drone(id: String) -> String:
+	var drone: Dictionary = Drones.LINE[id]
+	var said := _cant_pay(drone.price, true)
+	if _has(id):
+		said = "%s's yours already" % _capital(drone.name)
+	elif not _has("part107"):
+		said = "A drone's pilot needs the Part 107 certificate first: take the test"
+	elif said == "":
+		_pay(drone.price, "a %s spray drone" % drone.name.trim_prefix("the "))
+		Drones.add(menus.records_path, id)
+		said = "Bought %s on the farm's line: fly it from Crop dusting's screen" % drone.name
 	_refresh()
 	hangar.set_subtitle(said)
 	return said
@@ -174,9 +199,14 @@ func _refresh() -> void:
 	var passed := Part107.passed_on(menus.records_path)
 	hangar.set_text("part107", "Your remote pilot certificate (Part 107): passed %s" % Challenge.describe_date(passed) if passed != ""
 		else "The FAA's Part 107 test, for a drone pilot's certificate: %s a try" % DusterRecords.money(Part107.FEE))
+	for id: String in Drones.LINE:
+		var drone: Dictionary = Drones.LINE[id]
+		hangar.set_text(id, "%s spray drone: yours" % _capital(drone.name) if _has(id)
+			else "%s, %s: %s on the farm's line%s" % [_capital(drone.name), drone.short, DusterRecords.money(drone.price),
+				"" if passed != "" else ", with Part 107"])
 	var said := CarSelect._label(("The plane's kit is paid for with the money in your farm's bank, and free jobs fly with it "
 		+ "(today's job's flown in the plane as it came, the same as everyone's). A drone's pilot needs the FAA's Part 107 "
-		+ "certificate; the test can go on the farm's line."), 16, Look.SOFT)
+		+ "certificate. The test and the drones go on the farm's line, as a farm buys its machines."), 16, Look.SOFT)
 	said.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	said.custom_minimum_size.x = 640
 	hangar.set_body(said)
