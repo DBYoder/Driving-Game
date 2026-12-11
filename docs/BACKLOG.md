@@ -916,7 +916,7 @@ Where the work goes: the Kalona work is on the `kalona` branch (pull request #20
     off the trailer's generator. The charger fills one at a time, flat to full in 10 minutes
     (DJI's 9 to 12), the fullest first. Landed on the pad, the drone gets the fullest battery
     after 15 s, and while it waits there, a spare that's charged full; a crash or Start over
-    keeps its battery's charge. The controller's screen shows the spares ("SPARES 100%  62%
+    keeps its battery's charge. The controller's screen shows the spares ("SPARES 100% 62%
     (charging)"), and with none charged, "At the truck: the batteries charging (the best's
     85%)". The T25's batteries work the same way (its kit's spares taken as two).
   - **The tank fills by its size:** the T25's 20 L in 50 s and the T50's 40 L in 100 s, the
@@ -940,6 +940,49 @@ Where the work goes: the Kalona work is on the `kalona` branch (pull request #20
 - **Not yet:** the US-made big drone (the plan's step 6), touch controls and the drone's own
   sound. Route flies at M+'s 7 m/s, not the 10 m/s a real route can.
 - **Next (A25):** the drone plan's step 6, the US-made big drone (Hylio's AG-272 class).
+
+### A25. The US-made big drone (done)
+- **Why:** the drone plan's step 6: the store's US-made line, and the drone that does a whole
+  field in two tanks.
+- **The real thing:** the Hylio AG-272, built in Texas. Hylio's spec sheet: 53 kg without its
+  batteries, flown on two 14S 42 Ah packs together (13.5 kg each); an 18 gal (68 L) tank and
+  181 kg at most at takeoff; about 8 minutes on a full tank; up to 40 ft (12.2 m) of swath
+  (Hylio's "up to 50 acres an hour" at 2 gallons an acre); 120 in (3.05 m) across with its
+  arms out; eight rotors; TeeJet nozzles. Hylio's manual: a charger does a pair of batteries
+  in about 30 minutes. A dealer's listing: $56,000 for the drone, $72,000 with its kit, and a
+  listing for one had eight batteries (four pairs) and four 3000 W chargers with it.
+- **What's in:**
+  - **In the hangar** at $72,000 on the farm's line, with Part 107: "The Hylio AG-272, an 18
+    gal drone built in Texas, for whole fields". The hangar's eight lines still fit.
+  - **The drone** (`SprayDrone.MODELS`): it flies by its own figures: 148 kg with a full tank,
+    9 acres a tank, a 12.2 m swath, 8 minutes a battery full (20 empty), the tank filled at the
+    truck in 170 s (the same 6 gallons a minute). It looks it: eight arms round it with a rotor
+    on each (not stacked, as the T50's), a body half again the T25's, its two batteries side
+    by side, a nozzle under each rotor (blue tips) with the spray coming off all eight.
+  - **Its kit on the truck:** four pairs (one flying, three on the truck) and four chargers,
+    all three charging at once, a pair flat to full in 30 minutes. The DJI drones' stay as they
+    were, one charger at a time. The controller's screen shows the three ("SPARES 100% 100%
+    100%"; single spaces now, so three charging still fit).
+  - **Whole fields go to it** if you have one: the same half fields, its par about 21 minutes
+    against the T50's 31 (two tanks, two stops). A crash costs $9,500 in parts (the T25's
+    $2,500 scaled by price, an estimate). Crop dusting's Whole fields line needs the T50 or
+    the AG-272 now.
+  - **Which drone flies what:** the strips the smallest you've got; whole fields the
+    AG-272, else the T50; your pastures' thistles the biggest; frost seeding the T50 or the
+    T25 with its spreader (the AG-272 has no spreader here).
+  - `--drone-model=ag272` (with `--drone=field` for a whole field) is for pictures.
+- **Checked:** unit tests (its weights, tank, swath and battery against Hylio's sheet; its
+  eight rotors at 3.05 m, clear of each other, at one height; its kit's batteries charging
+  three at once, the DJI ones still one; a whole field flown all the way by Route, 23:24
+  against its 20:35 par with two stops at the truck; the hangar's line and its fit; buying it
+  on the farm's line; which drone flies what; the thistles). Pictures of it flying, on its pad,
+  and the hangar checked.
+- **Not yet:** its own sprayer's look past the nozzles (Hylio's boom and color weren't in what
+  I found: the body's dark gray as the DJI drones'), bigger fields for it (both halves of a 40),
+  and selling more batteries or chargers. Route still flies it at M+'s 7 m/s (Hylio's up to 30
+  mph).
+- **Next (A26):** the drone plan's step 7, the swarm: the FAA's 44807 exemption, three drones
+  on one field, and night jobs.
 
 ---
 
@@ -972,12 +1015,13 @@ Where the work goes: the Kalona work is on the `kalona` branch (pull request #20
   and A-B (A23: V or X for the mode, T or B to go and stop) and say whether watching it fly
   is fun, and whether stopping it with a stick and flying a corner by hand works. Then buy
   the T50 ($28,693, A24) and fly a whole field off Crop dusting's Whole fields line: it's
-  about half an hour in real time. Say if that's too long for a job.
+  about half an hour in real time. Say if that's too long for a job. The AG-272 ($72,000,
+  A25) does the same field in about 20 minutes.
 - **Decide on a way to try the Kalona games** without building them. For example, a preview
   page beside the web site, with the site itself staying the driving game.
 - **Decide on the farm's pace** (the targets in A3).
 - **Where to start on the drones:** decided (real names, real prices financed, real time,
-  drones on your farm); the plan's steps 1 to 5 are built (A19 to A21, A23, A24), and the drone
+  drones on your farm); the plan's steps 1 to 6 are built (A19 to A21, A23 to A25), and the drone
   on your own farm (A22): the pastures' thistles, sprayed by your drone, and clover frost
   seeded with its spreader. Say if you'd rather go somewhere else.
 - **Say "merge"** for pull request #20 into `kalona`, and later `kalona` into `main`.
@@ -986,6 +1030,9 @@ Where the work goes: the Kalona work is on the `kalona` branch (pull request #20
 
 ## Done
 (Newest first.)
+- **A25. The US-made big drone.** The Hylio AG-272 in the hangar at $72,000 with its kit,
+  eight rotors and an 18 gal tank, flying whole fields in two tanks, its four pairs of
+  batteries charging three at once on the truck.
 - **A24. The 40 L drone, whole fields and the batteries.** The DJI Agras T50 in the hangar
   at a dealer's real price ($28,693), whole 18-acre fields for it off Crop dusting's screen,
   and the truck's three batteries charging, one at a time, on the trailer's generator.

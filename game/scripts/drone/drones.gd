@@ -9,12 +9,16 @@ extends RefCounted
 ## id → its name, its price ($, ready to fly: the drone, its batteries and a charger), and
 ## what it is, in short (the hangar's line) and in full. The T50's (A24) is a US dealer's
 ## complete bundle: the drone, three DB1560 batteries, the C10000 fast charger (run off the
-## trailer's generator), the RC Plus controller and its spreading system.
+## trailer's generator), the RC Plus controller and its spreading system. The Hylio AG-272's
+## (A25), the US-made big drone, built in Texas: a dealer's listing, $56,000 for the drone and
+## $72,000 with its kit (eight batteries, flown in pairs, and four 3000 W chargers).
 const LINE := {
 	"t25": {"name": "the DJI Agras T25", "price": 18989.0, "short": "a 20 L spray drone ready to fly",
 		"what": "a 20 L spray drone, ready to fly with spare batteries and a charger"},
 	"t50": {"name": "the DJI Agras T50", "price": 28693.0, "short": "a 40 L drone for whole fields, its spreader too",
 		"what": "a 40 L spray drone, ready to fly with three batteries, the fast charger and its spreading system (50 kg of seed)"},
+	"ag272": {"name": "the Hylio AG-272", "price": 72000.0, "short": "an 18 gal drone built in Texas, for whole fields",
+		"what": "an 18 gal (68 L) spray drone with eight rotors, built in Texas, ready to fly with its kit: eight batteries and four chargers"},
 }
 
 
@@ -30,18 +34,29 @@ const PARTS := {
 
 
 ## Which of the drones `have` (owned()) flies a job of `kind`: "strip" (Drone jobs, the small
-## ones: the T25 if you've one), "field" (Whole fields: the T50's), or "farm" (your pastures: the
-## bigger if you've both). With none (tests), the one the job's made for.
+## ones: the smallest you've got), "field" (Whole fields: the AG-272 if you've one, else the
+## T50), "farm" (spraying your pastures: the biggest you've got) or "seed" (frost seeding them:
+## a drone with a spreading system, the T50 or the T25). With none (tests), the one the job's
+## made for.
 static func flies(have: Dictionary, kind: String) -> String:
-	if kind == "field":
-		return "t50"
-	if kind == "farm":
-		return "t50" if have.has("t50") else "t25"
-	return "t25" if have.has("t25") or not have.has("t50") else "t50"
+	match kind:
+		"field":
+			return "ag272" if have.has("ag272") else "t50"
+		"farm":
+			for id: String in ["ag272", "t50"]:
+				if have.has(id):
+					return id
+			return "t25"
+		"seed":
+			return "t50" if have.has("t50") else "t25"
+	for id: String in ["t25", "t50", "ag272"]:
+		if have.has(id):
+			return id
+	return "t25"
 
 
 ## Whether a drone `have` (owned()) and `parts_` (parts()) spreads seed: the T25 with its
-## spreading system, or the T50 (it comes with its own).
+## spreading system, or the T50 (it comes with its own). The AG-272 doesn't (none's sold for it here).
 static func spreads(have: Dictionary, parts_: Dictionary) -> bool:
 	return have.has("t50") or (have.has("t25") and parts_.has("t25_spreader"))
 

@@ -26,8 +26,10 @@ extends Node3D
 ## holds in); the acceleration and the battery's time are estimates (DRONE_PLAN.md).
 ##
 ## Or it's the DJI Agras T50 (set_model(), BACKLOG A24): the 40 L drone, bigger and heavier,
-## with two rotors on each arm, one over the other (MODELS: its own figures). The constants
-## here are the T25's, the first drone; a drone flies by its own (`empty_kg`, `tank_kg`...).
+## with two rotors on each arm, one over the other (MODELS: its own figures). Or the Hylio
+## AG-272 (A25): the US-made big drone, eight arms round it with a rotor on each, an 18 gal
+## tank, and nozzles under its rotors in place of DJI's atomizers. The constants here are the
+## T25's, the first drone; a drone flies by its own (`empty_kg`, `tank_kg`...).
 
 signal crashed(reason: String)
 
@@ -72,15 +74,29 @@ const FILL := 50.0  ## s to fill the T25's empty tank at the truck (a 6 gal/min 
 ## The drones, by their spec sheets: kg with the battery in and no load, L of spray tank, kg of
 ## seed in the spreading system's hopper, m of swath, s hovering on a battery with a full tank,
 ## m across the rotors' tips and front to back, a rotor's radius, two rotors an arm (coaxial),
-## the body's size against the T25's, s to fill its tank at the truck. The T50's: 39.9 kg and
-## its 12.1 kg DB1560 battery, a 40 L tank, the spreading system's 75 L hopper at 50 kg, 92 kg
-## at takeoff spraying with about 7 minutes hovering (18 empty), 54-inch propellers, 2.8 m by
-## 3.1 m unfolded. Its swath is DJI's corn case (8.5 m at 10 ft and 22 mph).
+## the body's size against the T25's, s to fill its tank at the truck, its arms; and its kit's
+## batteries (DroneTruck): the spares beside the one flying, s to charge one flat to full, and
+## how many chargers (charging at once). The T50's: 39.9 kg and its 12.1 kg DB1560 battery, a
+## 40 L tank, the spreading system's 75 L hopper at 50 kg, 92 kg at takeoff spraying with about
+## 7 minutes hovering (18 empty), 54-inch propellers, 2.8 m by 3.1 m unfolded. Its swath is
+## DJI's corn case (8.5 m at 10 ft and 22 mph). The AG-272's, from Hylio's spec sheet: 53 kg
+## without its batteries, flown on two 14S 42 Ah packs together (13.5 kg each: a pair's one
+## battery here), an 18 gal (68 L) tank, 148 kg at takeoff (181 kg at most), about 8 minutes on
+## a full tank (about 20 empty), up to 40 ft (12.2 m) of swath, 120 in (3.05 m) across with its
+## arms out; its rotors' size isn't published (0.84 m taken, what fits eight round it). Its
+## pump's flow (15 L/min) is less than the others', so its tank fills at the same 6 gal/min.
+## No spreading system for it (seed_kg 0). Its kit, from a dealer's listing: eight batteries
+## (four pairs) and four chargers, a pair charging in about 30 minutes (Hylio's manual).
 const MODELS := {
 	"t25": {"name": "T25", "empty_kg": EMPTY_KG, "tank_l": TANK_L, "seed_kg": LOAD_SEED_KG, "swath": SWATH,
-		"hover_full": HOVER_FULL, "span": SPAN, "length": LENGTH, "rotor": ROTOR, "coaxial": false, "size": 1.0, "fill": FILL},
+		"hover_full": HOVER_FULL, "span": SPAN, "length": LENGTH, "rotor": ROTOR, "coaxial": false, "size": 1.0, "fill": FILL,
+		"arms": 4, "spares": 2, "charge": 600.0, "chargers": 1},
 	"t50": {"name": "T50", "empty_kg": 52.0, "tank_l": 40.0, "seed_kg": 50.0, "swath": 8.5,
-		"hover_full": 420.0, "span": 3.1, "length": 2.8, "rotor": 0.69, "coaxial": true, "size": 1.3, "fill": 100.0},
+		"hover_full": 420.0, "span": 3.1, "length": 2.8, "rotor": 0.69, "coaxial": true, "size": 1.3, "fill": 100.0,
+		"arms": 4, "spares": 2, "charge": 600.0, "chargers": 1},
+	"ag272": {"name": "AG-272", "empty_kg": 80.0, "tank_l": 68.0, "seed_kg": 0.0, "swath": 12.2,
+		"hover_full": 480.0, "span": 3.05, "length": 3.05, "rotor": 0.42, "coaxial": false, "size": 1.5, "fill": 170.0,
+		"arms": 8, "spares": 3, "charge": 1800.0, "chargers": 4},
 }
 
 var velocity := Vector3.ZERO  ## m/s over the ground
@@ -139,7 +155,7 @@ func mass() -> float:
 	return empty_kg + load_kg * tank
 
 
-## Drone `id`'s figures (MODELS: "t25", "t50"; the T25's for one it doesn't know).
+## Drone `id`'s figures (MODELS: "t25", "t50", "ag272"; the T25's for one it doesn't know).
 static func spec(id: String) -> Dictionary:
 	return MODELS.get(id, MODELS.t25)
 
@@ -457,28 +473,36 @@ func _animate(delta: float) -> void:
 ## The T25: the body and its tank and battery, four arms out to the motors with a rotor on
 ## each, skids, the radar domes and the camera, the atomizers under the back rotors. The T50's
 ## the same, `size` bigger, with a second rotor under each arm's motor (coaxial) and its
-## atomizers under those.
+## atomizers under those. The AG-272's eight arms go out all round it, its two batteries side
+## by side, and a nozzle under each rotor.
 func _build() -> void:
 	var s := spec(model)
 	var k := float(s.size)
 	var coaxial: bool = s.coaxial
+	var octo := int(s.arms) == 8
 	var under := -0.2 * k  # (the lower rotors, coaxial: under the arms)
 	var st := MeshKit.begin(true)
 	MeshKit.box(st, Vector3(0.55, 0.28, 0.85) * k, Vector3(0.0, 0.0, 0.0), DARK)  # the body
 	MeshKit.box(st, Vector3(0.5, 0.4, 0.46) * k, Vector3(0.0, 0.32, -0.05) * k, TANK_WHITE)  # the tank
 	MeshKit.box(st, Vector3(0.12, 0.05, 0.12) * k, Vector3(0.0, 0.545, -0.05) * k, DARK)  # its cap
-	MeshKit.box(st, Vector3(0.36, 0.26, 0.3) * k, Vector3(0.0, 0.25, 0.38) * k, GRAY)  # the battery
-	MeshKit.box(st, Vector3(0.3, 0.04, 0.06) * k, Vector3(0.0, 0.4, 0.5) * k, DARK)  # its handle
+	for x: float in ([-0.1, 0.1] if octo else [0.0]):  # the battery (the AG-272's pair, side by side)
+		var w := 0.18 if octo else 0.36
+		MeshKit.box(st, Vector3(w, 0.26, 0.3) * k, Vector3(x, 0.25, 0.38) * k, GRAY)
+		MeshKit.box(st, Vector3(w - 0.06, 0.04, 0.06) * k, Vector3(x, 0.4, 0.5) * k, DARK)  # its handle
 	var motors_at := _motor_spots()
 	for m: Vector3 in motors_at:
-		var root := Vector3(signf(m.x) * 0.22 * k, 0.05, signf(m.z) * 0.3 * k)
+		var root := (Vector3(m.x, 0.0, m.z).normalized() * 0.3 * k + Vector3(0.0, 0.05, 0.0) if octo
+			else Vector3(signf(m.x) * 0.22 * k, 0.05, signf(m.z) * 0.3 * k))
 		MeshKit.cylinder(st, 0.035 * k, root.distance_to(m), (root + m) / 2.0, DARK, DARK, 6, m - root)  # the arm
 		MeshKit.cylinder(st, 0.075 * k, 0.14 * k, m + Vector3(0.0, 0.03, 0.0), DARK, GRAY, 10, Vector3.UP)  # the motor
 		var low := m + (Vector3(0.0, under, 0.0) if coaxial else Vector3.ZERO)
 		if coaxial:  # the lower motor, under the arm
 			MeshKit.cylinder(st, 0.065 * k, 0.12 * k, low + Vector3(0.0, 0.02, 0.0), DARK, GRAY, 10, Vector3.UP)
 			MeshKit.cylinder(st, 0.03 * k, -under, m + Vector3(0.0, under / 2.0, 0.0), DARK, DARK, 6, Vector3.UP)
-		if m.z > 0.0:  # the atomizers, under the back rotors
+		if octo:  # a nozzle under each rotor, on its drop tube
+			MeshKit.cylinder(st, 0.015 * k, 0.22, low + Vector3(0.0, -0.13, 0.0), GRAY, GRAY, 5, Vector3.UP)
+			MeshKit.cylinder(st, 0.03 * k, 0.05, low + Vector3(0.0, -0.26, 0.0), Color(0.15, 0.3, 0.7), GRAY, 8, Vector3.UP)
+		elif m.z > 0.0:  # the atomizers, under the back rotors
 			MeshKit.cylinder(st, 0.02 * k, 0.22, low + Vector3(0.0, -0.13, 0.0), GRAY, GRAY, 5, Vector3.UP)
 			MeshKit.cylinder(st, 0.08 * k, 0.03, low + Vector3(0.0, -0.25, 0.0), GRAY, Color(0.6, 0.6, 0.6), 12, Vector3.UP)
 	for side: float in [-1.0, 1.0]:  # the skids
@@ -545,10 +569,10 @@ func _build() -> void:
 	var mist := ShaderMaterial.new()
 	mist.shader = preload("res://shaders/crop_spray.gdshader")
 	for m: Vector3 in motors_at:
-		if m.z < 0.0:
+		if m.z < 0.0 and not octo:
 			continue
 		var column := MeshInstance3D.new()
-		column.mesh = _mist_column(m + Vector3(0.0, -0.27 + (under if coaxial else 0.0), 0.0), swath / 4.0 + 0.3)
+		column.mesh = _mist_column(m + Vector3(0.0, -0.27 + (under if coaxial else 0.0), 0.0), swath / (6.0 if octo else 4.0) + 0.3)
 		column.material_override = mist
 		column.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		column.visible = false
@@ -580,9 +604,15 @@ func _build() -> void:
 	add_child(_spinner)
 
 
-## Where the four motors are, on the arms' ends.
+## Where the motors are, on the arms' ends: four in an X, or the AG-272's eight round it (two
+## either side of its nose).
 func _motor_spots() -> Array[Vector3]:
 	var out: Array[Vector3] = []
+	if int(spec(model).arms) == 8:
+		for i in 8:
+			var a := deg_to_rad(22.5 + 45.0 * i)
+			out.append(Vector3(sin(a), 0.0, -cos(a)) * (span / 2.0 - rotor) + Vector3(0.0, 0.08, 0.0))
+		return out
 	for z: float in [-1.0, 1.0]:
 		for x: float in [-1.0, 1.0]:
 			out.append(Vector3(x * (span / 2.0 - rotor), 0.08, z * (length / 2.0 - rotor)))

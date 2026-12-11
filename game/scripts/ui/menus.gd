@@ -283,8 +283,9 @@ func _on_duster_title(id: String) -> void:
 			else:
 				fly_drone.emit("strip")
 		"fields":
-			if records_path != "" and not Drones.owned(records_path).has("t50"):
-				duster_title.set_subtitle("Whole fields need the 40 L drone: the hangar sells the DJI Agras T50")
+			var have := Drones.owned(records_path)
+			if records_path != "" and not (have.has("t50") or have.has("ag272")):
+				duster_title.set_subtitle("Whole fields need a bigger drone: the hangar sells the T50 and the AG-272")
 			elif fly_drone.get_connections().is_empty():  # (no main: the tests)
 				duster_title.set_subtitle("Whole fields by drone round the Kalona airpark")
 			else:

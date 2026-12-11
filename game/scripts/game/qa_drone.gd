@@ -180,7 +180,7 @@ func _ready() -> void:
 			_expect(flight.active and order != null and order.drone == "t50" and drone.model == "t50" and drone._rotors.size() == 8
 				and absf(order.acres() - 17.7) < 0.3, "Whole fields: the T50 by %s, %.1f acres" % [order.title if order != null else "none",
 					order.acres() if order != null else 0.0])
-			_expect(flight.on_pad() and drone.tank == 1.0 and _texts(flight.hud).contains("T50    M+") and _texts(flight.hud).contains("SPARES 100%  100%"),
+			_expect(flight.on_pad() and drone.tank == 1.0 and _texts(flight.hud).contains("T50    M+") and _texts(flight.hud).contains("SPARES 100% 100%"),
 				"on the pad, full, the controller's screen: the T50 and its spares")
 			flight.pilot = DronePilot.new()
 			drone.driver = flight.pilot

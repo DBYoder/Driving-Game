@@ -72,7 +72,8 @@ extends Node3D
 ##                        (--drone-air: a few passes in, flying one, spraying; --drone-view=<n>:
 ##                        0 from the truck, 1 the drone's camera, 2 behind it; --drone-mode=Route:
 ##                        flying the rest by its route; --drone=field: a whole field and the
-##                        DJI Agras T50; --drone-model=t50: the strip flown by it; for pictures)
+##                        DJI Agras T50; --drone-model=t50 or ag272: the job flown by that drone,
+##                        the Hylio AG-272's whole field with --drone=field; for pictures)
 ##   --pasture=<i>        your drone over your farm's pasture i (0 north, 1 the creek's): a farm of its
 ##                        own in July, a sixth of it in thistles in flower (with --drone-air and
 ##                        --drone-view as --drone's; --pasture-day=<date>: another day of its, as
@@ -1094,13 +1095,14 @@ func start_flight(daily := "") -> void:
 ## Crop dusting's Drone jobs (Menus.fly_drone, BACKLOG A21): the DJI Agras T25 on its pad by
 ## its truck at a job's field (DroneFlight, DroneJob), on a summer day, no speed traps or deer;
 ## on a route without the airpark, Highway 22 loaded first (in tests, which can't, Crop
-## dusting's screen says where the jobs are). `kind` "field": Whole fields, with the T50 (A24);
-## the strips are flown by the drone you've got for them (Drones.flies), or by `model`.
+## dusting's screen says where the jobs are). `kind` "field": Whole fields (A24); the jobs are
+## flown by the drone you've got for them (Drones.flies: the T50 or the AG-272 for whole
+## fields), or by `model`.
 func start_drone(kind := "strip", model := "") -> void:
 	if kind != drone_flight.kind:
 		drone_flight.kind = kind
 		drone_flight.job = 0
-	drone_flight.model = model if model != "" else Drones.flies(Drones.owned(menus.records_path), "strip")
+	drone_flight.model = model if model != "" else Drones.flies(Drones.owned(menus.records_path), kind)
 	if not drone_flight.available():
 		if _testing or menus.records_path == "":
 			menus.duster_title.set_subtitle("Drone jobs are round the Kalona airpark, on Highway 22")
@@ -1141,7 +1143,7 @@ func start_pasture_drone(farm: Farm, i: int) -> void:
 	var seeding := Pasture.frost_seeding(farm.day)
 	var job: Callable = CloverJob.make if seeding else ThistleJob.make
 	var pick: Dictionary = job.call(drone_flight.route, drone_flight.fields, farm.pastures()[i] as Pasture, i,
-		Drones.flies(Drones.owned(menus.records_path), "farm"))
+		Drones.flies(Drones.owned(menus.records_path), "seed" if seeding else "farm"))
 	if pick.is_empty():
 		screen.set_subtitle("There's nowhere in %s to park the truck" % farm.pastures()[i].name)
 		return

@@ -26,7 +26,7 @@ const SLIDE := 48.0  ## m: a strip moves in from the field's edge, up to this, t
 const TRUCK_OUT := [7.0, 11.0, 15.0, 20.0, 26.0, 32.0]  ## m from the strip's edge to the truck's middle: the nearest off the crop
 const FALL := 6.0  ## m/s: the droplets under the rotors, pushed down by them (WorkOrder.FALL's 2.5)
 const CRASH_COST := 2500.0  ## $: an arm, a motor, a rotor, a nozzle (the T25's)
-const CRASH_COSTS := {"t25": CRASH_COST, "t50": 3800.0}  ## $ a crash's parts, by the drone (the T50's: the T25's scaled by their prices, an estimate)
+const CRASH_COSTS := {"t25": CRASH_COST, "t50": 3800.0, "ag272": 9500.0}  ## $ a crash's parts, by the drone (the T50's and the AG-272's: the T25's scaled by their prices, an estimate)
 const TURN := 6.0  ## s: the par's turn at the end of a pass (it stops and goes back the other way)
 const STOP := 75.0  ## s: the par's stop at the truck for the T25's tank (down, a fresh battery, the tank filled, up)
 const FIELD_FURTHEST := 3200.0  ## m from the airpark: a whole field's this far out at the most
@@ -63,8 +63,9 @@ static func flown_by(o: WorkOrder, model: String) -> void:
 	o.crash_cost = CRASH_COSTS.get(model, CRASH_COST)
 
 
-## The `job`th whole field out of the airpark for the T50 (fields_for): {"order", "truck"} as
-## pick's, or {} with none. Titled as the plane's ("Grabill's east 20").
+## The `job`th whole field out of the airpark for drone `model` (the T50, or the AG-272: A25;
+## fields_for): {"order", "truck"} as pick's, or {} with none. Titled as the plane's
+## ("Grabill's east 20").
 static func pick_field(route: RouteData, fields: Fields, airpark: Dictionary, job: int, model := "t50") -> Dictionary:
 	var spots := fields_for(route, fields, airpark)
 	if spots.is_empty():

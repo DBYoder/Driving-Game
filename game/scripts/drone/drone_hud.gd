@@ -146,7 +146,7 @@ func _process(delta: float) -> void:
 		_map.queue_redraw()
 
 
-## "SPARES 100%  62% (charging)": the truck's batteries.
+## "SPARES 100% 62% (charging)": the truck's batteries.
 func _spares() -> String:
 	if rig == null:
 		return ""
@@ -155,7 +155,7 @@ func _spares() -> String:
 	for b: float in rig.spares:
 		each.append("%d%%" % floori(b * 100.0))
 		charging = charging or b < 1.0
-	return "SPARES %s%s" % ["  ".join(each), " (charging)" if charging else ""]
+	return "SPARES %s%s" % [" ".join(each), " (charging)" if charging else ""]  # (the AG-272's three, charging, still fit)
 
 
 func _keys() -> String:

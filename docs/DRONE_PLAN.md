@@ -6,8 +6,8 @@ thing as a game can be. Researched on 2026-12-10. The sources are listed at the 
 something couldn't be confirmed it says so.
 
 **Decided (the owner, 2026-12-11):** real names, real prices financed on the farm's line,
-real time (no speeding up), and a drone you own works your own farm too. Steps 1 to 5 are
-built (BACKLOG A19 to A21, A23 and A24), and the drones spray your own pastures' thistles
+real time (no speeding up), and a drone you own works your own farm too. Steps 1 to 6 are
+built (BACKLOG A19 to A21, A23 to A25), and the drones spray your own pastures' thistles
 and frost seed them (A22).
 
 ## What's real, in short
@@ -42,7 +42,7 @@ the research found (most dealers say "call for a price", so these are rough).
 | 2. A remote pilot's certificate | FAA Part 107 knowledge test | 60 questions, 70% to pass, $175 a try | $175 | The drone store opens |
 | 3. A first drone | DJI Agras T25 (20 L, one person can handle it) | 20 L spray tank, ~7 m swath (one source says 9), folds into a pickup | $18,989 ready to fly, with batteries and a charger (DronesprayPro; the drone alone about $12,500–15,500) | Small jobs: field ends by a farmyard, along the creek, a waterway, weed patches |
 | 4. A 40 L drone and a trailer | DJI Agras T50 class (40 L) | 40 L, 4–11 m swath, 16 L/min (24 with 4 sprinklers), up to 10 m/s; batteries charge in 9–12 min on a generator | ~$18–19k drone only, ~$25k ready to fly (one blog's figures) | Whole fields at ~40–50 acres an hour; Route mode |
-| 5. A big drone, made in the US | Hylio AG-272 class | 18 gal (68 L) tank, up to 40 ft swath, ~50 acres an hour | $117,100 CAD (a Canadian dealer) | Bigger fields; the store's US-made line |
+| 5. A big drone, made in the US | Hylio AG-272 class | 18 gal (68 L) tank, up to 40 ft swath, ~50 acres an hour | $117,100 CAD (a Canadian dealer); in the US $56,000, $72,000 with its batteries and chargers (a dealer's listing, found building it) | Bigger fields; the store's US-made line |
 | 6. A swarm | The FAA's 44807 exemption, first granted to Hylio | One pilot flies up to three drones over 55 lb, at night too, in sight, with no spotter | (an exemption, not a purchase) | Three drones on one field, night jobs |
 | 7. The pilotless spray plane | Pyka Pelican 2 | An electric, autonomous spray plane: 300 L, up to 90 ha (222 acres) an hour, lidar and radar, day or night; FAA-approved Feb 2025 | From $550,000 | The plane's big jobs, flown with no one aboard |
 
@@ -183,7 +183,9 @@ The modes, as DJI names them:
   atomizer discs under the rear rotors as a fine mist that the rotor wash pushes straight
   down (DJI's "dual atomizing" sprinklers); a moving ring of flattened crop under it shows
   the wash. Lights at the arm tips, flashing. Dark gray, as the real ones are mostly.
-- **The US-made big drone:** six arms (a hexacopter), heavier legs, a bigger tank.
+- **The US-made big drone:** eight arms round it with a rotor on each (the AG-272 is an
+  eight-rotor drone, not the hexacopter this said first: Hylio's smaller ones are), heavier
+  legs, a bigger tank, two batteries side by side, TeeJet nozzles under the rotors.
 - **The truck and trailer:** the farm's pickup (A8.2) with a flatbed trailer: a nurse tank
   (a couple of hundred gallons), a pump, a generator, a battery charging rack in the shade,
   a folding table. The Purdue extension has a whole publication on these rigs.
@@ -236,7 +238,11 @@ Each step a piece that works and can be played on its own.
    on the trailer's charger, 10 minutes flat to full one at a time, the fullest swapped in
    at the pad. Found building it: at M+'s 7 m/s the T50's battery runs out just before its
    tank, a battery a tank, as the plan said.
-6. **The US-made big drone.**
+6. **The US-made big drone (done, A25).** The Hylio AG-272 at $72,000 with its kit (a
+   dealer's listing), by Hylio's spec sheet: 148 kg with a full 18 gal tank, 8 minutes a
+   battery full, a 40 ft swath, eight rotors 120 in across. Its kit on the truck: four pairs
+   of batteries and four chargers, half an hour a pair. Whole fields go to it if you have one,
+   about 21 minutes against the T50's 31.
 7. **The swarm.** Three drones on one field, and night jobs.
 8. **The pilotless plane.** A demo day, then for sale.
 
@@ -250,6 +256,10 @@ Each step a piece that works and can be played on its own.
 
 ## Sources
 
+- Hylio AG-272 spec sheet (V5.2, US units): https://cdn.prod.website-files.com/5d3b17e74e1172272cd74eed/680bbd1ab7133efadcd9752c_58675d87b471a22ddbf189495019fbec_AG-272%20Spec%20Sheet%20US%20Customary%20Units%205.2.pdf (weights, tank, takeoff weight, batteries, flight time)
+- Hylio AgroDrone operations manual (the chargers: a pair in about 30 minutes): https://downloads.regulations.gov/FAA-2025-0712-0003/attachment_3.pdf
+- Hylio's learn page (its size, arms out and folded): https://www.hyl.io/learn
+- An AG-272 dealer's listing ($56,000, $72,000 with its kit): https://www.controller.com/listing/for-sale/226640955/2023-hylio-ag272-drones
 - DJI Agras T50 specs: https://ag.dji.com/t50/specs (tank, swath, flow, battery and charge time, weights)
 - DJI Agras T50 and T25 launch: https://www.dji.com/media-center/announcements/dji-agras-t50-and-t25-en
 - DJI Agras T25 specs: https://ag.dji.com/t25/specs

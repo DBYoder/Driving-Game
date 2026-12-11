@@ -42,7 +42,7 @@ var airspace: Airspace
 var order: WorkOrder  ## the job
 var job := 0  ## which job it is (DroneJob.pick)
 var kind := "strip"  ## the jobs: "strip" (Drone jobs: DroneJob.pick) or "field" (Whole fields: DroneJob.pick_field)
-var model := "t25"  ## the drone for the strips (Drones.flies: the T25, or the T50 with no T25)
+var model := ""  ## the drone for the jobs (Drones.flies: the strips the smallest you've got, whole fields the biggest; "": the T25's strips, the T50's fields)
 var daily := ""  ## (a drone job's never the daily job: main's job card asks)
 var paid := false
 var marker: FieldMarker
@@ -129,7 +129,8 @@ func finish() -> void:
 func new_job(n: int) -> void:
 	_drop_job()
 	job = n
-	_take(DroneJob.pick_field(route, fields, airpark, n) if kind == "field" else DroneJob.pick(route, fields, airpark, n, model))
+	var m := model if model != "" else ("t50" if kind == "field" else "t25")
+	_take(DroneJob.pick_field(route, fields, airpark, n, m) if kind == "field" else DroneJob.pick(route, fields, airpark, n, m))
 
 
 ## Your own pasture's job (ThistleJob.make's `pick`, or CloverJob.make's): the truck in the
@@ -155,7 +156,7 @@ func _take(pick: Dictionary) -> void:
 	if drone.model != order.drone:
 		drone.set_model(order.drone)
 	drone.battery = 1.0
-	truck.fresh()
+	truck.fresh(drone.model)
 	order.wind = wind()
 	if not order.land.is_valid():  # (your own pasture's job knows its own: ThistleJob, CloverJob)
 		order.land = WorkOrder.lookup(route, fields)

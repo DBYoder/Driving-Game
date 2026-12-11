@@ -8,11 +8,12 @@ extends Node3D
 ## up on a step stand by the tailgate, eyes over the corn's top (CornCanopy.HEIGHT), so the
 ## drone over it stays in sight.
 ##
-## Its batteries (BACKLOG A24): three to a drone, the one in it and the `spares` on the
-## charger, run off the generator. The charger fills one at a time, flat to full in CHARGE
-## (DJI's 9 to 12 minutes for the T50's on its fast charger; the T25's taken as the same), the
-## fullest that isn't full first. At the pad the drone gets the fullest (swap), and while it
-## waits there, a spare that's charged full.
+## Its batteries (BACKLOG A24): the one in the drone and the `spares` on the chargers, run off
+## the generator, as the drone's kit has them (SprayDrone.MODELS): the DJI drones' three with
+## one charger, flat to full in CHARGE (DJI's 9 to 12 minutes for the T50's on its fast
+## charger; the T25's taken as the same); the AG-272's four pairs with four chargers, a pair
+## in about 30 minutes (A25). Each charger fills one, the fullest that isn't full first. At the
+## pad the drone gets the fullest (swap), and while it waits there, a spare that's charged full.
 
 const PAD := Vector3(5.5, 0.0, 6.0)  ## the landing pad, off the trailer's side (x mirrored by `side`)
 const CHARGE := 600.0  ## s for the charger to fill a flat battery
@@ -27,24 +28,35 @@ const YELLOW := Color(0.92, 0.72, 0.1)
 const PAD_GREEN := Color(0.25, 0.4, 0.27)
 
 var side := 1.0
-var spares: Array[float] = [1.0, 1.0]  ## the batteries on the charger, 0..1 each
+var spares: Array[float] = [1.0, 1.0]  ## the batteries on the chargers, 0..1 each
+var charge_time := CHARGE  ## s for a charger to fill a flat one (the drone's kit)
+var chargers := 1  ## how many charge at once
 
 
-## A new day's job: the spares charged overnight.
-func fresh() -> void:
+## A new day's job for drone `model` (SprayDrone.MODELS): its kit's spares, charged overnight.
+func fresh(model := "t25") -> void:
+	var s := SprayDrone.spec(model)
+	charge_time = float(s.charge)
+	chargers = int(s.chargers)
 	spares.clear()
-	for i in SPARES:
+	for i in int(s.spares):
 		spares.append(1.0)
 
 
-## `delta` s of the charger: the fullest spare that isn't full yet fills.
+## `delta` s of the chargers: each fills the fullest spare that isn't full yet and isn't on
+## another.
 func charge(delta: float) -> void:
-	var at := -1
-	for i in spares.size():
-		if spares[i] < 1.0 and (at < 0 or spares[i] > spares[at]):
-			at = i
-	if at >= 0:
-		spares[at] = minf(spares[at] + delta / CHARGE, 1.0)
+	var on: Array[int] = []
+	for n in chargers:
+		var at := -1
+		for i in spares.size():
+			if spares[i] < 1.0 and not on.has(i) and (at < 0 or spares[i] > spares[at]):
+				at = i
+		if at < 0:
+			break
+		on.append(at)
+	for i: int in on:
+		spares[i] = minf(spares[i] + delta / charge_time, 1.0)
 
 
 ## The fullest spare (0..1; 0 with none).

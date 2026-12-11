@@ -132,7 +132,7 @@ func test_a_whole_field() -> void:
 	var order := flight.order
 	check(order != null and order.drone == "t50" and drone.model == "t50" and drone._rotors.size() == 8, "Whole fields: the T50 at the truck")
 	flight.hud._process(0.1)
-	check(flight.hud._readout.text.contains("T50    M+") and flight.hud._readout.text.ends_with("SPARES 100%  100%"), flight.hud._readout.text)
+	check(flight.hud._readout.text.contains("T50    M+") and flight.hud._readout.text.ends_with("SPARES 100% 100%"), flight.hud._readout.text)
 	check(flight.hud._how().ends_with("a swath (8.5 m) apart"), flight.hud._how())
 	# Flown by its route: on the pad for a tank, the batteries swapped and charging.
 	drone.mode = "Route"
@@ -190,7 +190,7 @@ func test_the_hangar_and_the_lines() -> void:
 	menus.fly_drone.connect(func(kind: String): flew.append(kind))
 	title.open(Menus._line(title, "fields"))
 	title.accept()
-	check(flew.is_empty() and title._subtitle.text == "Whole fields need the 40 L drone: the hangar sells the DJI Agras T50", title._subtitle.text)
+	check(flew.is_empty() and title._subtitle.text == "Whole fields need a bigger drone: the hangar sells the T50 and the AG-272", title._subtitle.text)
 	check(title.fits(), "Crop dusting's screen fits 720 high with its six lines (%d)" % title._panel.get_combined_minimum_size().y)
 	hg.open()
 	var line := func() -> String: return String(hg.hangar.items[Menus._line(hg.hangar, "t50")].text)
