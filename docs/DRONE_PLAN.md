@@ -5,6 +5,10 @@ plane to spray drones, how a drone is flown and how it looks, kept as close to t
 thing as a game can be. Researched on 2026-12-10. The sources are listed at the end; where
 something couldn't be confirmed it says so.
 
+**Decided (the owner, 2026-12-11):** real names, real prices financed on the farm's line,
+real time (no speeding up), and a drone you own works your own farm too. Steps 1 and 2 are
+built (BACKLOG A19, A20); step 3, the DJI Agras T25, is next (A21).
+
 ## What's real, in short
 
 - **Drones haven't replaced the crop duster; they've joined it.** Midwest aerial applicators
@@ -35,7 +39,7 @@ the research found (most dealers say "call for a price", so these are rough).
 | 0. The crop duster | Piper PA-25 Pawnee (in the game now) | 150 gal hopper; flies at ~100 mph | (owned) | Free jobs and the daily job |
 | 1. The plane's kit | Pawnee upgrades (A18, done) | Bigger hopper (the Pawnee Brave had 225 gal), wider boom | $6,000 + $4,000 (game prices) | Fewer reloads, fewer passes |
 | 2. A remote pilot's certificate | FAA Part 107 knowledge test | 60 questions, 70% to pass, $175 a try | $175 | The drone store opens |
-| 3. A first drone | DJI Agras T25 class (20 L, one person can handle it) | 20 L spray tank, ~9 m swath, folds into a pickup | No US price found; under the 40 L class | Small jobs: field ends by a farmyard, along the creek, a waterway, weed patches |
+| 3. A first drone | DJI Agras T25 (20 L, one person can handle it) | 20 L spray tank, ~7 m swath (one source says 9), folds into a pickup | $18,989 ready to fly, with batteries and a charger (DronesprayPro; the drone alone about $12,500–15,500) | Small jobs: field ends by a farmyard, along the creek, a waterway, weed patches |
 | 4. A 40 L drone and a trailer | DJI Agras T50 class (40 L) | 40 L, 4–11 m swath, 16 L/min (24 with 4 sprinklers), up to 10 m/s; batteries charge in 9–12 min on a generator | ~$18–19k drone only, ~$25k ready to fly (one blog's figures) | Whole fields at ~40–50 acres an hour; Route mode |
 | 5. A big drone, made in the US | Hylio AG-272 class | 18 gal (68 L) tank, up to 40 ft swath, ~50 acres an hour | $117,100 CAD (a Canadian dealer) | Bigger fields; the store's US-made line |
 | 6. A swarm | The FAA's 44807 exemption, first granted to Hylio | One pilot flies up to three drones over 55 lb, at night too, in sight, with no spotter | (an exemption, not a purchase) | Three drones on one field, night jobs |
@@ -62,10 +66,8 @@ Notes on the steps:
   cutoff. For the game, that fits a store whose imported line stops at the 40–50 L class,
   with the big drone and the swarm from a US maker, priced higher. It can stay as one
   line of the dealer's talk; it doesn't need to be a feature.
-- **Names.** I'd give the drones made-up names (and the dealer a made-up name) and keep the
-  real classes, numbers and rules, the way the game's plane is "the crop duster", not a
-  Pawnee. For example: a 20-liter "Wren", a 40-liter "Kestrel", a US-made "Harrier"
-  hexacopter, and the "Heron" for the pilotless plane. Your call.
+- **Names (decided: real).** The drones go by their makers' names: the DJI Agras T25 and
+  T50, the Hylio AG-272, the Pyka Pelican 2. The hangar itself has no dealer's name.
 
 ## The money
 
@@ -78,10 +80,10 @@ Notes on the steps:
   farm's bank, and a farm in the game is worth $50,000 to $75,000, so it's a real decision
   for a farm, as it is for a real one (Missouri puts a farm's break-even at about 980
   acres a year).
-- **What I'd recommend:** keep the real prices on the cards, let the drones go on the
-  bank's operating line (equipment is financed; the plane's kit stays cash), and give the
-  farm its own use for a drone: spraying its pastures' weeds (more grass) or spreading
-  seed. That ties the two games together and gives a drone a payback on the farm.
+- **Decided:** the real prices on the cards, the drones on the bank's operating line
+  (equipment is financed; the plane's kit stays cash), and the farm gets its own use for a
+  drone: spraying its pastures' weeds (more grass) or spreading seed. That ties the two
+  games together and gives a drone a payback on the farm.
 
 ## How a drone flies (and how to model it)
 
@@ -123,11 +125,11 @@ stop. A drone is the opposite, and that's the change the player should feel.
 What a 40 L drone job on one of the game's 18-acre fields would take for real: about 15
 minutes spraying, plus four stops at the truck, about 22 minutes in all (50 acres an hour,
 the makers' best). A new operator manages about 20 acres an hour. The plane does it in
-about 5 minutes. So the game needs:
+about 5 minutes.
 
-- **Time sped up while it flies itself** (×4 is about right: the job takes as long as the
-  plane's), dropping back to real time whenever something needs the pilot: a tank empty,
-  a battery low, an obstacle, the wind changing, the drone out of sight.
+- **Decided: real time.** A drone job takes as long as it would. So its jobs are sized to
+  it: the small jobs (3 to 8 acres) take 5 to 15 minutes, the plane keeps the big fields
+  until the 40 L drone, and a whole field by drone is a long job that pays the same rate.
 
 ## The controls
 
@@ -194,7 +196,7 @@ The modes, as DJI names them:
 - **Weed patches:** spray only the patches on a weed map (Iowa State's crops team has
   written about drone weed mapping for targeted spraying).
 - **Whole fields** (step 4 on): the same work orders as the plane's, flown from the truck.
-- **Your own farm** (if wanted): the pastures' weeds, or seed spread before winter.
+- **Your own farm** (decided: yes): the pastures' weeds, or seed spread before winter.
 - **Night jobs** (step 6): the swarm exemption covers night.
 
 The scoring stays the work order's: how much of it's wet, what drifted off, the
@@ -205,38 +207,37 @@ plane's), plus a crash costing a share of the drone's price in parts.
 
 Each step a piece that works and can be played on its own.
 
-1. **The store moves to the hangar.** Crop dusting's start screen gets "The hangar": the
-   plane's kit (A18's screen, moved), and the drones, locked till the certificate. Still
-   paid from the farm's bank.
-2. **The Part 107 test.** A short quiz in the BQA quiz's style, on the real test's topics;
-   70% to pass; $175 a try. Passing it opens the drone store.
+1. **The store moves to the hangar (done, A19).** Crop dusting's start screen gets "The
+   hangar": the plane's kit (A18's screen, moved), and the drones, locked till the
+   certificate. Still paid from the farm's bank.
+2. **The Part 107 test (done, A20).** A short quiz in the BQA quiz's style, on the real
+   test's topics; 70% to pass; $175 a try. Passing it opens the drone store.
 3. **The first drone, hand-flown.** The 20 L drone: its model and look, the flight model
    above (position mode, the height held over the crop, the battery, the tank), the
    controls and the three views, the truck to refill at, and the small jobs. M+ and Manual
    only. A `--qa-drone` walk like `--qa-fly`.
 4. **Route and A-B modes.** The field planned from the job (its edge, the poles and the
    wires marked), the passes flown by themselves with the stop to refill and the pick-up
-   where it stopped, and the time sped up while it does.
+   where it stopped, in real time.
 5. **The 40 L drone and the trailer.** Whole fields, three batteries to keep charged.
 6. **The US-made big drone.**
 7. **The swarm.** Three drones on one field, and night jobs.
 8. **The pilotless plane.** A demo day, then for sale.
 
-## What I need from you
+## What was asked, and the answers
 
-1. **Real names or made-up ones** for the drones and the dealer (I'd use made-up names on
-   real classes and numbers).
-2. **Prices:** real ones with the drones financed on the farm's line (my recommendation),
-   or cut down to suit the duster's pay alone.
-3. **Time sped up while a drone flies a route** (×4), or real time.
-4. **Whether a drone can work your own farm** (pasture weeds, seeding).
-5. **Where to start:** steps 1 to 3 make the first playable piece.
+1. **Real names or made-up ones:** real.
+2. **Prices:** real, financed on the farm's line.
+3. **Time sped up while a drone flies a route, or real time:** real time.
+4. **Whether a drone can work your own farm:** yes.
+5. **Where to start:** not answered, so steps 1 to 3 (the plan's first playable piece).
 
 ## Sources
 
 - DJI Agras T50 specs: https://ag.dji.com/t50/specs (tank, swath, flow, battery and charge time, weights)
 - DJI Agras T50 and T25 launch: https://www.dji.com/media-center/announcements/dji-agras-t50-and-t25-en
 - DJI Agras T25 specs: https://ag.dji.com/t25/specs
+- DJI Agras T25 ready-to-fly package, $18,989: https://dronespraypro.com/products/dji-agras-t25-ready-to-fly-package
 - DJI Agras T40 specs: https://www.dji.com/t40/specs (hover with full payload: 7 min at 90 kg)
 - DJI Agras T100 and T70P: https://ag.dji.com/t100/specs, https://ag.dji.com/t70p/specs, https://www.dji.com/media-center/announcements/dji-release-agras-t100-t70p-t25p
 - DJI corn fungicide case study (height, speed, spacing, rate): https://ag.dji.com/case-studies/agras-t40-corn-usa

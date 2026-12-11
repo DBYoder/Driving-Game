@@ -22,7 +22,6 @@ var report_menu: Menu  ## the weekly market report
 var help_menu: Menu  ## how the farm works, a page a thing (FarmHelp)
 var farm_note: PanelContainer  ## the neighbor's note, pinned beside the farm's week (its first weeks)
 var bank_menu: Menu  ## your money, the loan and the year's fees
-var kit_menu: Menu  ## the crop duster's kit, bought out of the bank (BACKLOG A18: DusterKit)
 var bqa_menu: Menu  ## the BQA quiz (item 24: Bqa)
 var _quiz: Bqa
 var lunch_menu: Menu  ## the Lunchroom, stepped out to from the ring (item 26: Lunchroom)
@@ -188,37 +187,10 @@ func setup(menus_: Menus) -> void:
 
 	bank_menu = Menus.new_menu(self, "THE BANK", "", "left", 34, 6)
 	bank_menu.set_row_size(22)
-	bank_menu.set_tight()
-	bank_menu.add_button("kit", "")
 	bank_menu.add_button("done", "Done")
 	bank_menu.set_footer("Enter / A: OK     Esc / B: back")
-	bank_menu.chosen.connect(func(id: String):
-		if id == "kit":
-			bank_menu.close()
-			open_kit()
-		else:
-			_back_to_farm(bank_menu, "bank"))
+	bank_menu.chosen.connect(func(_id): _back_to_farm(bank_menu, "bank"))
 	bank_menu.closed.connect(func(): _back_to_farm(bank_menu, "bank"))
-
-	kit_menu = Menus.new_menu(self, "THE CROP DUSTER", "", "left", 34, 6)
-	kit_menu.set_row_size(22)
-	for id: String in DusterKit.PARTS:
-		kit_menu.add_button(id, "")
-	kit_menu.add_button("done", "Done")
-	kit_menu.set_footer("Enter / A: buy     Esc / B: back")
-	var said := CarSelect._label(("A bigger hopper's a third more to a load, so fewer trips back to reload; a wider boom "
-		+ "wets more of a field a pass, so fewer passes. The plane at the airpark (Crop dusting, off Casey's) flies with what the "
-		+ "farm buys it on free jobs; today's job's flown in it as it came, the same as everyone's. It's paid for out of the bank, "
-		+ "not on the loan, and comes off the year's crop dusting pay."), 16, Look.SOFT)
-	said.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	said.custom_minimum_size.x = 640
-	kit_menu.set_body(said)
-	kit_menu.chosen.connect(func(id: String):
-		if DusterKit.PARTS.has(id):
-			buy_kit(id)
-		else:
-			_back_to_bank())
-	kit_menu.closed.connect(_back_to_bank)
 
 	sell_menu = Menus.new_menu(self, "TO THE SALE", "", "left", 34, 6)
 	sell_menu.set_row_size(20)
@@ -233,14 +205,14 @@ func setup(menus_: Menus) -> void:
 	sell_menu.closed.connect(_close_sell)
 
 	for layer: CanvasLayer in [farm_title, farm_menu, rations_menu, bqa_menu, move_menu, hay_menu, hay_sale, sell_menu, bank_menu,
-			kit_menu, help_menu, report_menu, barn_daily, lunch_menu, menus.settings, menus.records, barn]:
+			help_menu, report_menu, barn_daily, lunch_menu, menus.settings, menus.records, barn]:
 		layer.visibility_changed.connect(_sync_yard)
 
 
 ## The farm game's screens (Menus: is one up; close them all).
 func screens() -> Array[CanvasLayer]:
 	return [farm_title, barn_daily, barn, lunch_menu, farm_menu, rations_menu, bqa_menu, move_menu, hay_menu, hay_sale, sell_menu,
-		report_menu, help_menu, bank_menu, kit_menu]
+		report_menu, help_menu, bank_menu]
 
 
 ## The farm game's start screen, over your farm (the one you have, if you've one saved).
@@ -328,7 +300,7 @@ func _yard_line() -> String:
 	if farm_menu.visible:
 		return farm_menu.selected_id()
 	for screen: Array in [[rations_menu, "rations"], [bqa_menu, "rations"], [move_menu, "move"], [hay_menu, "hay"], [hay_sale, "hay"],
-			[sell_menu, "sell"], [bank_menu, "bank"], [kit_menu, "bank"], [help_menu, "help"], [report_menu, "report"], [barn_daily, "daily"], [lunch_menu, "sale"]]:
+			[sell_menu, "sell"], [bank_menu, "bank"], [help_menu, "help"], [report_menu, "report"], [barn_daily, "daily"], [lunch_menu, "sale"]]:
 		if (screen[0] as CanvasLayer).visible:
 			return screen[1]
 	return ""
@@ -339,7 +311,7 @@ func _process(_delta: float) -> void:
 		return
 	farm_view.yard.dress(_yard_farm())  # (a week fed on, cattle moved: it's kept up)
 	var share := 0.0
-	for m: Menu in [farm_title, farm_menu, rations_menu, bqa_menu, move_menu, hay_menu, sell_menu, bank_menu, kit_menu, help_menu]:
+	for m: Menu in [farm_title, farm_menu, rations_menu, bqa_menu, move_menu, hay_menu, sell_menu, bank_menu, help_menu]:
 		share = maxf(share, m.panel_share())
 	farm_view.yard.panel = share
 
@@ -628,62 +600,25 @@ func _cut_text() -> String:
 		Hud._fmt(int(snappedf(farm.hay_field.standing, 50.0))), Hud._fmt(int(HayField.READY))]
 
 
-## The bank's screen: your money or the loan, your line, the year's fees (on Done, or `at`).
-func open_bank(at := "done") -> void:
+## The bank's screen: your money or the loan, your line, the year's fees.
+func open_bank() -> void:
 	bank_menu.set_subtitle("%s  ·  Your banker: %s  ·  The yearly review: %s" % [Challenge.describe_date(farm.date), Bank.BANKER,
 		Challenge.describe_date(Bank.next_review(farm.date))])
 	bank_menu.set_body(FarmCards.bank_card(farm))
-	var kit := DusterKit.owned(menus.records_path)
-	bank_menu.set_text("kit", "The crop duster's kit (%d of %d bought)" % [kit.size(), DusterKit.PARTS.size()])
-	bank_menu.open(Menus._line(bank_menu, at))
+	bank_menu.open()
 
 
-## The crop duster's kit for sale, off the bank (on the first part not bought yet, or Done).
-func open_kit() -> void:
-	_refresh_kit()
-	kit_menu.set_subtitle("In the bank: %s" % SaleRingScreen._money(farm.cash) if farm.cash >= 0.0
-		else "Nothing in the bank: %s on the loan" % SaleRingScreen._money(-farm.cash))
-	var kit := DusterKit.owned(menus.records_path)
-	var at := Menus._line(kit_menu, "done")
-	for id: String in DusterKit.PARTS:
-		if not kit.get(id, false):
-			at = Menus._line(kit_menu, id)
-			break
-	kit_menu.open(at)
+## Your farm, read from its save the first time it's wanted (null: you've none; the_farm()
+## starts one).
+func farm_if_any() -> Farm:
+	if farm == null:
+		farm = FarmSave.load_farm(_farm_path(), market)
+	return farm
 
 
-func _back_to_bank() -> void:
-	kit_menu.close()
-	open_bank("kit")
-
-
-## Buy the crop duster `id` (DusterKit.PARTS) from the farm's bank: once, with the money in
-## it (not on the loan), kept in the records. Returns what the bank's screen says.
-func buy_kit(id: String) -> String:
-	var part: Dictionary = DusterKit.PARTS[id]
-	var said := ""
-	if DusterKit.owned(menus.records_path).get(id, false):
-		said = "The crop duster's got %s already" % part.name
-	elif farm.lost or farm.cash < part.price:
-		said = "Not enough in the bank for %s: it's %s" % [part.name, DusterRecords.money(part.price)]
-	else:
-		farm.paid_in("dusting", -part.price, "%s for the crop duster" % part.name)
-		FarmSave.save(farm, _farm_path())
-		DusterKit.add(menus.records_path, id)
-		said = "Bought the crop duster %s: it flies with it on free jobs" % part.name
-	_refresh_kit()
-	kit_menu.set_subtitle(said)
-	return said
-
-
-## The kit screen's lines: what's for sale, and what's bought.
-func _refresh_kit() -> void:
-	var kit := DusterKit.owned(menus.records_path)
-	for id: String in DusterKit.PARTS:
-		var part: Dictionary = DusterKit.PARTS[id]
-		var name_ := String(part.name).left(1).to_upper() + String(part.name).substr(1)
-		kit_menu.set_text(id, "%s: bought" % name_ if kit.get(id, false)
-			else "%s (%s): %s" % [name_, part.what, DusterRecords.money(part.price)])
+## Your farm saved, as it is (what the other games have spent of its money: the hangar).
+func save_farm() -> void:
+	FarmSave.save(farm, _farm_path())
 
 
 ## From a screen of the farm's back to it, on its line.

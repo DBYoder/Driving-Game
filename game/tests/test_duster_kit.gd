@@ -1,7 +1,7 @@
 extends "res://tests/test_case.gd"
 ## The crop duster's kit, bought by the farm (docs/BACKLOG.md A18): a bigger hopper and a wider
-## boom off the farm's bank screen (once, with the money in the bank), kept in the records;
-## free jobs flown with them, the daily job with the stock plane.
+## boom in the hangar (A19: once, with the money in the farm's bank), kept in the records; free
+## jobs flown with them, the daily job with the stock plane.
 
 const DIR := "user://test_duster_kit"
 const DT := 1.0 / 60.0
@@ -28,80 +28,68 @@ func _line(menu: Menu, id: String) -> String:
 	return String(menu.items[Menus._line(menu, id)].text)
 
 
-func test_bought_from_the_farms_bank() -> void:
+func test_bought_in_the_hangar() -> void:
 	var records := _records()
 	var menus := _menus(records)
 	var fm := menus.farm_game
+	menus.open_duster(menus.hub)
+	menus.duster_title.open(Menus._line(menus.duster_title, "hangar"))
+	menus.duster_title.accept()
+	var hangar := menus.hangar_game.hangar
+	check(hangar.visible and not menus.duster_title.visible and hangar.selected_id() == "hopper", "Crop dusting's hangar, on the first part")
+	check(hangar._subtitle.text == "No farm yet: the hangar's paid from your farm's bank", hangar._subtitle.text)
+	hangar.accept()
+	check(hangar._subtitle.text.begins_with("Start your farm first") and DusterKit.owned(records).is_empty(), "no farm: nothing bought")
 	fm.farm = Farm.start("2026-12-10", fm.market, 7)
 	fm.farm.cash = 5000.0
-	fm.open_farm()
-	fm._on_farm("bank")
-	var bank := fm.bank_menu
-	var kit := fm.kit_menu
-	check(bank.visible and bank.selected_id() == "done" and _line(bank, "kit") == "The crop duster's kit (0 of 2 bought)",
-		"the bank's screen, on Done, a line to the crop duster's kit: %s" % _line(bank, "kit"))
-	bank.open(Menus._line(bank, "kit"))
-	bank.accept()
-	check(kit.visible and not bank.visible and kit.selected_id() == "hopper" and kit._subtitle.text == "In the bank: $5,000",
-		"its own screen, on the first part (%s)" % kit._subtitle.text)
-	check(_line(kit, "hopper") == "A bigger hopper (200 gallons, not 150): $6,000" and _line(kit, "boom") == "A wider boom (a 22 m swath, not 18): $4,000",
-		"the duster's kit for sale: %s" % _line(kit, "hopper"))
-	check(fm._yard_line() == "bank", "the yard on the house behind it, as for the bank")
+	menus.hangar_game.open()
+	check(hangar._subtitle.text == "Paid from your farm: $5,000 in the bank  ·  its line: $150,000 left", hangar._subtitle.text)
+	check(_line(hangar, "hopper") == "A bigger hopper for the crop duster (200 gallons, not 150): $6,000"
+		and _line(hangar, "boom") == "A wider boom for the crop duster (a 22 m swath, not 18): $4,000", "the plane's kit for sale: %s" % _line(hangar, "hopper"))
 	# Not enough in the bank.
-	kit.accept()
-	check(kit._subtitle.text == "Not enough in the bank for a bigger hopper: it's $6,000" and fm.farm.cash == 5000.0
-		and DusterKit.owned(records).is_empty(), "$5,000 in the bank: not bought (%s)" % kit._subtitle.text)
+	hangar.accept()
+	check(hangar._subtitle.text == "Not enough in the bank: it's $6,000, and you've $5,000" and fm.farm.cash == 5000.0
+		and DusterKit.owned(records).is_empty(), "$5,000 in the bank: not bought (%s)" % hangar._subtitle.text)
 	fm.farm.cash = -20000.0
-	check(fm.buy_kit("boom").begins_with("Not enough") and DusterKit.owned(records).is_empty(), "nor on the loan")
+	check(menus.hangar_game.buy_part("boom").begins_with("Not enough") and DusterKit.owned(records).is_empty(), "nor on the loan")
 	# Enough.
 	fm.farm.cash = 12000.0
-	kit.open(Menus._line(kit, "hopper"))
-	kit.accept()
-	check(kit.visible and kit._subtitle.text == "Bought the crop duster a bigger hopper: it flies with it on free jobs", kit._subtitle.text)
+	hangar.open(Menus._line(hangar, "hopper"))
+	hangar.accept()
+	check(hangar.visible and hangar._subtitle.text == "Bought the crop duster a bigger hopper: it flies with it on free jobs", hangar._subtitle.text)
 	check(fm.farm.cash == 6000.0 and fm.farm.bank.earned.dusting == -6000.0, "out of the bank, against the year's dusting: %s" % fm.farm.bank.earned)
 	check(fm.farm.notes[0].contains("a bigger hopper for the crop duster"), fm.farm.notes[0])
 	check(DusterKit.owned(records) == {"hopper": true}, "kept in the records")
-	check(_line(kit, "hopper") == "A bigger hopper: bought", _line(kit, "hopper"))
+	check(_line(hangar, "hopper") == "A bigger hopper for the crop duster: bought", _line(hangar, "hopper"))
 	check(FarmSave.load_farm(FarmSave.path_for(records), CattleMarket.new()).cash == 6000.0, "and the farm saved")
-	check(fm.buy_kit("hopper") == "The crop duster's got a bigger hopper already" and fm.farm.cash == 6000.0, "bought once")
-	# Back to the bank, which shows it.
-	kit.back()
-	check(bank.visible and not kit.visible and bank.selected_id() == "kit" and _line(bank, "kit") == "The crop duster's kit (1 of 2 bought)",
-		"Esc: back to the bank, on its line: %s" % _line(bank, "kit"))
-	check(QaMenus._texts(bank).has("−$6,000"), "the bank's card with it off the year's dusting pay: %s" % [QaMenus._texts(bank)])
-	bank.accept()
-	check(kit.visible and kit.selected_id() == "boom", "again: on the boom, not bought yet")
-	kit.accept()
-	check(fm.farm.cash == 2000.0 and DusterKit.owned(records) == {"hopper": true, "boom": true}, "and the boom: $%d left" % fm.farm.cash)
+	check(menus.hangar_game.buy_part("hopper") == "The crop duster's got a bigger hopper already" and fm.farm.cash == 6000.0, "bought once")
+	check(menus.hangar_game.buy_part("boom").begins_with("Bought") and fm.farm.cash == 2000.0
+		and DusterKit.owned(records) == {"hopper": true, "boom": true}, "and the boom: $%d left" % fm.farm.cash)
 	check(DusterKit.describe(DusterKit.owned(records)) == "a bigger hopper and a wider boom", "both")
-	kit.close()
-	fm.open_kit()
-	check(kit.selected_id() == "done", "all bought: on Done")
-	kit.accept()
-	check(bank.visible and _line(bank, "kit") == "The crop duster's kit (2 of 2 bought)", "Done: back to the bank")
-	bank.open(Menus._line(bank, "done"))
-	bank.accept()
-	check(not bank.visible and fm.farm_menu.visible, "Done: back to the farm")
-	# The bank's screen with every line it can have, and the kit's, still fit 720 high.
-	fm.farm.bank.reviewed = "2027-02-01"
-	for fee: String in Bank.FEES:
-		fm.farm.bank.fees[fee] = 1234.0
-	for what: String in Bank.EARNED:
-		fm.farm.bank.earned[what] = 5678.0
-	fm.farm.cash = -150000.0
+	# Back to Crop dusting's screen, which says so.
+	hangar.back()
+	check(menus.duster_title.visible and not hangar.visible and menus.duster_title.selected_id() == "hangar", "Esc: back to Crop dusting, on the hangar")
+	check(_texts(menus.duster_title).contains("Free jobs fly with a bigger hopper and a wider boom from your farm"), "Crop dusting says so")
+	menus.hangar_game.open()
+	check(hangar.selected_id() == "part107", "again: on what's not yours yet (the Part 107 test)")
+	check(hangar.fits(), "the hangar fits 720 high (%d)" % hangar._panel.get_combined_minimum_size().y)
+	hangar.open(Menus._line(hangar, "done"))
+	hangar.accept()
+	check(menus.duster_title.visible and not hangar.visible, "Done: back to Crop dusting")
+	menus.duster_title.open(Menus._line(menus.duster_title, "back"))
+	menus.duster_title.accept()
+	check(menus.hub.visible and menus.hub.selected_id() == "duster", "and Back to Kalona from there still goes to the hub")
+	# The farm's bank shows what the hangar's taken.
+	fm.open_farm()
 	fm._on_farm("bank")
-	check(bank.fits(), "every fee, every pay: the bank fits 720 high (%d)" % bank._panel.get_combined_minimum_size().y)
-	fm.open_kit()
-	check(kit.fits() and kit._subtitle.text == "Nothing in the bank: $150,000 on the loan", "the kit fits (%d): %s" % [kit._panel.get_combined_minimum_size().y, kit._subtitle.text])
-	kit.close()
-	# On Crop dusting's start screen.
-	menus.open_duster(menus.hub)
-	var said := ""
-	for label in menus.duster_title.find_children("*", "Label", true, false):
-		said += (label as Label).text + "\n"
-	check(said.contains("Free jobs fly with a bigger hopper and a wider boom from your farm"), "Crop dusting says so")
+	check(QaMenus._texts(fm.bank_menu).has("−$10,000"), "the bank's card with it off the year's dusting pay")
+	fm.bank_menu.close()
 	menus.free()
 	check(DusterKit.owned("").is_empty(), "no records (tests): none")
+
+
+func _texts(node: Node) -> String:
+	return "\n".join(QaMenus._texts(node))
 
 
 func test_the_plane_with_it() -> void:

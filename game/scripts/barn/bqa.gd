@@ -32,6 +32,8 @@ const QUESTIONS := [
 		"Yes, with the first load out", "Only cattle fit to travel go on the trailer."],
 ]
 
+var bank: Array = QUESTIONS  ## where the questions come from ([the question, the right answer, two wrong ones, why])
+var pass_at := PASS  ## how many right to pass
 var picked: Array[int] = []  ## the questions asked, in order
 var orders: Array = []  ## each one's answers, shuffled: [indexes into the question]
 var at := 0  ## the one being asked
@@ -39,18 +41,21 @@ var right := 0
 var said := ""  ## what was said about the last answer
 
 
-## A quiz: ASK of QUESTIONS, in an order off `seed_`, their answers shuffled.
-static func quiz(seed_: int) -> Bqa:
+## A quiz: `ask` of `questions` (QUESTIONS: BQA's), in an order off `seed_`, their answers
+## shuffled; `pass_` of them right passes (another quiz the same way: Part107).
+static func quiz(seed_: int, questions: Array = QUESTIONS, ask := ASK, pass_ := PASS) -> Bqa:
 	var q := Bqa.new()
+	q.bank = questions
+	q.pass_at = pass_
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_
-	var all := range(QUESTIONS.size())
+	var all := range(questions.size())
 	for i in range(all.size() - 1, 0, -1):
 		var j := rng.randi() % (i + 1)
 		var swap: int = all[i]
 		all[i] = all[j]
 		all[j] = swap
-	for i in ASK:
+	for i in ask:
 		q.picked.append(all[i])
 		var order := [1, 2, 3]
 		for k in range(2, 0, -1):
@@ -67,18 +72,18 @@ func done() -> bool:
 
 
 func passed() -> bool:
-	return done() and right >= PASS
+	return done() and right >= pass_at
 
 
 ## "Question 2 of 5: ..."
 func question() -> String:
-	return "Question %d of %d: %s" % [at + 1, picked.size(), QUESTIONS[picked[at]][0]]
+	return "Question %d of %d: %s" % [at + 1, picked.size(), bank[picked[at]][0]]
 
 
 func answers() -> Array[String]:
 	var out: Array[String] = []
 	for i: int in orders[at]:
-		out.append(QUESTIONS[picked[at]][i])
+		out.append(bank[picked[at]][i])
 	return out
 
 
@@ -89,7 +94,7 @@ func right_one() -> int:
 
 ## Answer `i` (of answers()): counted, said why, and on to the next.
 func answer(i: int) -> bool:
-	var q: Array = QUESTIONS[picked[at]]
+	var q: Array = bank[picked[at]]
 	var ok := i == right_one()
 	if ok:
 		right += 1

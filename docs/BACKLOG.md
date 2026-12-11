@@ -568,10 +568,10 @@ Where the work goes: the Kalona work is on the `kalona` branch (pull request #20
 ### A18. The farm pays for a bigger hopper (done)
 - **Why:** money goes from the duster to the farm (A11); something should go the other way.
 - **What's in:**
-  - **The crop duster's kit** (`DusterKit`), off the farm's bank screen ("The crop duster's
-    kit (0 of 2 bought)") on its own screen: a bigger hopper ($6,000: 200 gallons, not 150,
-    a third more to a load, so fewer trips back to reload) and a wider boom ($4,000: a 22 m
-    swath, not 18, so about a fifth fewer passes).
+  - **The crop duster's kit** (`DusterKit`), sold in the hangar off Crop dusting's screen
+    (A19; at first it was off the farm's bank screen): a bigger hopper ($6,000: 200 gallons,
+    not 150, a third more to a load, so fewer trips back to reload) and a wider boom
+    ($4,000: a 22 m swath, not 18, so about a fifth fewer passes).
   - **Bought once, out of the bank:** not on the loan, and not on a farm that's gone under.
     It comes off the year's crop dusting pay on the bank's card, goes in the farm's news,
     and the farm's saved. What's bought is kept in the records beside the duster's.
@@ -580,8 +580,8 @@ Where the work goes: the Kalona work is on the `kalona` branch (pull request #20
     beats it more easily.
   - **The daily job's flown with the stock plane**, so its board stays fair; Crop dusting's
     start screen says so when you've bought something.
-  - The bank's screen with every fee and pay on it was over 720 high with the new line, so
-    its blank row is a small gap now. `--menu=farm-kit` opens the kit's screen (pictures).
+  - The bank's screen with every fee and pay on it was over 720 high, so its blank row is a
+    small gap now.
 - **Checked:** unit tests buy each part off the bank's screen and its kit screen (not
   without the money in the bank, not on the loan, not twice), see it come out of the bank
   and the records keep it, the bank and kit screens fit 720 high with everything on them,
@@ -592,6 +592,59 @@ Where the work goes: the Kalona work is on the `kalona` branch (pull request #20
 - **Next:** the prices might want tuning once someone's played: a free job pays about
   $215 to $315, so the kit's a long payback. More parts (a faster plane, a GPS light bar
   for the passes) would go in `DusterKit.PARTS`.
+
+### A19. The hangar: the crop duster's store (done)
+- **Why:** the owner's plan for the store (`docs/DRONE_PLAN.md`): one place at the airpark
+  that sells the plane's kit now and the drones later, from the plane up to a fleet.
+- **What's in:**
+  - **The hangar** (`HangarMenus`), a line on Crop dusting's start screen ("The hangar"),
+    Esc or Done back to it on the same line. It opens on the first thing that isn't yours
+    yet, and says what pays: "Paid from your farm: $12,000 in the bank · its line: $150,000
+    left" (or that there's no farm yet, or the bank's taken it).
+  - **The plane's kit moved here** from the farm's bank screen (A18), which is back to
+    just the bank's card. Bought once with the money in the bank, as before.
+  - **Its lines say what's yours:** "A bigger hopper for the crop duster: bought", and the
+    Part 107 test (A20) or the certificate with the day you passed it.
+  - `--menu=hangar` opens it (pictures).
+- **Checked:** unit tests walk Crop dusting's screen into the hangar and out (Esc and Done,
+  both back on the hangar's line, and Back to Kalona from there still to the hub), buy each
+  part (not with no farm, not without the money, not twice), see it come out of the farm's
+  bank and show on the bank's card, and the hangar fits 720 high. A screenshot checked.
+- **Next:** the drones (A21) go on its list.
+
+### A20. The Part 107 test (done)
+- **Why:** a drone's pilot needs the FAA's remote pilot certificate (Part 107) before flying
+  for pay, so the plan puts it ahead of the first drone, as the real thing does.
+- **What's in:**
+  - **The test** (`Part107`): 10 questions of 22, 7 right to pass (70%, as the real one's
+    60 questions). The rules (400 ft, 100 mph, line of sight, 3 miles' visibility, the
+    clouds, night lights, alcohol, accident reports, registration, recurrent training, not
+    over people, giving way to manned aircraft), the airspace (Class G round Kalona needs
+    nothing, Class D needs the tower), a METAR at Iowa City, density altitude, and what a
+    spray drone needs besides (Part 137, the 55 lb exemption). Each answer says why.
+  - **$175 a try** (the real fee) out of the farm's bank, and it can go on the farm's line
+    (not past it). Leaving partway spends the fee. The real 14-day wait after a fail is
+    skipped: try again straight away for another $175.
+  - **Passing's kept in the records** with the day, and the hangar shows "Your remote pilot
+    certificate (Part 107): passed December 11, 2026".
+  - The BQA quiz (`Bqa`) takes another set of questions now, so the two share their code.
+- **Checked:** unit tests check every question (three different answers and a why, none
+  asked twice), that a test's the same off a seed, 7 right passes and 6 doesn't, and take
+  it in the hangar: no farm, on the line, fail it (the why after each answer, and the
+  retake), leave one partway, pass it (recorded, the line changes, the farm saved), not
+  again once passed, and not over the line. The test's screen fits 720 high with the why.
+- **Next:** the first drone (A21) needs the certificate.
+
+### A21. The first drone, the DJI Agras T25 (next)
+- **Why:** the owner's answers to the drone plan: real names, real prices financed, real
+  time, and a drone you own works your own farm too.
+- **What:** the T25 in the hangar at its ready-to-fly price ($18,989 with batteries and a
+  charger), financed on the farm's line, once you've passed Part 107. Flown by hand from
+  the truck by the field in real time: Mode 2 sticks, the radar holding it 3 m over the
+  crop, a 20 L tank and a battery that each last a few minutes, the truck to swap and
+  refill, the controller's screen as the gauges. Small jobs the plane can't do: odd
+  corners, by farmyards, the creek and the wires.
+- **Then (A22):** the drone on your own farm: spraying the pastures' weeds, seeding cover.
 
 ---
 
@@ -612,20 +665,24 @@ Where the work goes: the Kalona work is on the `kalona` branch (pull request #20
 - **Fly a crop dusting job (A10)** from the hub's Crop dusting line and say how it feels:
   the takeoff and landing, how the stick and the bank feel, flying the passes low and
   turning round at the ends, whether the wet tint and the drift make sense, and the pay.
-  Then buy the kit off the farm's bank (A18) and say whether it's worth its price.
+  Then buy the kit in the hangar (A18, A19) and say whether it's worth its price, and take
+  the Part 107 test (A20).
 - **Decide on a way to try the Kalona games** without building them. For example, a preview
   page beside the web site, with the site itself staying the driving game.
 - **Decide on the farm's pace** (the targets in A3).
-- **Decide on the drone plan** (`docs/DRONE_PLAN.md`, "What I need from you"): made-up or
-  real names, real prices financed on the farm's line or cut down, time sped up while a
-  drone flies a route, whether a drone works your own farm, and where to start (steps 1
-  to 3 are the first playable piece).
+- **Where to start on the drones:** decided (real names, real prices financed, real time,
+  drones on your farm); I've started on the plan's steps 1 to 3 (A19 to A21). Say if you'd
+  rather start somewhere else.
 - **Say "merge"** for pull request #20 into `kalona`, and later `kalona` into `main`.
 
 ---
 
 ## Done
 (Newest first.)
+- **A20. The Part 107 test.** The FAA's remote pilot test in the hangar: 10 questions, 7 to
+  pass, $175 a try on the farm's line; passing's kept.
+- **A19. The hangar.** The crop duster's store off Crop dusting's screen, paid from your
+  farm: the plane's kit is sold there now, and the drones will be.
 - **A18. The farm pays for a bigger hopper.** The farm's bank sells the crop duster a bigger
   hopper and a wider boom; free jobs fly with them, the daily job with the stock plane.
 - **A17. Time in the score.** Each job has a par time from its field's size and distance,

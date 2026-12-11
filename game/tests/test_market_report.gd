@@ -81,8 +81,10 @@ func test_the_report_screen() -> void:
 	menus.farm_game.farm_title.accept()
 	var report := menus.farm_game.farm.report
 	check(menus.farm_game.report_menu.visible and not menus.farm_game.farm_title.visible and report != null, "Market report")
-	check(menus.farm_game.report_menu._subtitle.text == "%s  ·  Receipts: %s head  ·  Corn: $4.30 a bushel" % [Challenge.describe_date(report.date), Hud._fmt(report.receipts)],
-		menus.farm_game.report_menu._subtitle.text)
+	check(menus.farm_game.report_menu._subtitle.text == "%s  ·  Receipts: %s head  ·  Corn: %s" % [Challenge.describe_date(report.date), Hud._fmt(report.receipts),
+		MarketCycle.corn_text(menus.farm_game.farm.market.corn)], menus.farm_game.report_menu._subtitle.text)
+	check(menus.farm_game.farm.market.corn * MarketCycle.CORN > 3.0 and menus.farm_game.farm.market.corn * MarketCycle.CORN < 6.0,
+		"corn about its usual $4.30 (it moves week to week)")
 	var texts := QaMenus._texts(menus.farm_game.report_menu)
 	check(texts.has("FAT CATTLE") and texts.has("FEEDER STEERS & BULLS") and texts.has("500–600#"), "laid out like the barn's")
 	check(texts.has("EARLY CONSIGNMENTS FOR %s" % Challenge.describe_date(report.next_date).to_upper()), "and the early consignments")

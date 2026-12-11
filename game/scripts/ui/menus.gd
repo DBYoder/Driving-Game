@@ -24,7 +24,8 @@ const SETTINGS := [["preset", "Graphics"], ["render_scale", "Resolution"], ["sce
 	["radio_volume", "Radio"], ["rumble", "Controller rumble"], ["shake", "Camera shake"], ["ghost", "Ghost car"], ["touch_controls", "Touch controls"], ["farm_notes", "Notes on the farm"]]
 
 var job_card: Menu  ## the crop duster's job done: the pay (main opens it: open_job_card)
-var duster_title: Menu  ## Crop dusting's start screen: today's job (and its board) or free jobs
+var duster_title: Menu  ## Crop dusting's start screen: today's job (and its board), free jobs, the hangar
+var hangar_game: HangarMenus  ## the hangar: the crop duster's store (BACKLOG A19)
 var job_leader := ""  ## on the job card, after a daily job: where it placed on the leaderboard (or that it's on its way)
 var _job_pending := {}  ## the daily job on its way to the leaderboard (Leaderboard.sale_body)
 var _job_name: LineEdit  ## the job card's box for your leaderboard name (asked the first time)
@@ -79,6 +80,7 @@ func setup(path: String) -> void:
 	duster_title = new_menu(self, "CROP DUSTING", "Out of the Kalona airpark", "center", 40, 8)
 	duster_title.add_button("today", "Today's job")
 	duster_title.add_button("free", "Free jobs")
+	duster_title.add_button("hangar", "The hangar")
 	duster_title.add_button("back", "Back to Kalona")
 	duster_title.chosen.connect(_on_duster_title)
 	duster_title.closed.connect(func(): go_back(duster_title, "duster"))
@@ -97,6 +99,9 @@ func setup(path: String) -> void:
 	farm_game = FarmMenus.new()
 	add_child(farm_game)
 	farm_game.setup(self)
+	hangar_game = HangarMenus.new()
+	add_child(hangar_game)
+	hangar_game.setup(self)
 
 
 ## A menu of `parent`'s (a game's screens, or the hub's own).
@@ -237,11 +242,16 @@ func _on_job_posted(result: Dictionary) -> void:
 ## of it today and the day's ten best) or free jobs.
 func open_duster(from: Menu) -> void:
 	leave(from)
+	show_duster()
+
+
+## Crop dusting's start screen, up to date, on `line` (its first, by default).
+func show_duster(line := "") -> void:
 	var day := Challenge.today()
 	duster_title.set_subtitle("Out of the Kalona airpark")
 	duster_title.set_body(duster_card(day, {} if Leaderboard.enabled() else {"ok": false, "error": "off"},
 		DusterRecords.best_on(records_path, day), DusterKit.owned(records_path)))
-	duster_title.open()
+	duster_title.open(_line(duster_title, line))
 	if Leaderboard.enabled():
 		Leaderboard.fetch_sales(day, Leaderboard.DUSTER_DAILY)
 
@@ -259,6 +269,8 @@ func _on_duster_title(id: String) -> void:
 				duster_title.set_subtitle("Crop dusting from the Kalona airpark")
 			else:
 				fly.emit(day)
+		"hangar":
+			hangar_game.open()
 		"back":
 			go_back(duster_title, "duster")
 
@@ -320,11 +332,11 @@ func _on_hub(id: String) -> void:
 
 ## A screen of any game is up.
 func any_open() -> bool:
-	return ([hub, settings, records, job_card, duster_title] + driving.screens() + farm_game.screens()).any(func(m: CanvasLayer): return m.visible)
+	return ([hub, settings, records, job_card, duster_title] + driving.screens() + farm_game.screens() + hangar_game.screens()).any(func(m: CanvasLayer): return m.visible)
 
 
 func close_all() -> void:
-	for m: CanvasLayer in [hub, settings, records, job_card, duster_title] + driving.screens() + farm_game.screens():
+	for m: CanvasLayer in [hub, settings, records, job_card, duster_title] + driving.screens() + farm_game.screens() + hangar_game.screens():
 		m.visible = false
 
 
