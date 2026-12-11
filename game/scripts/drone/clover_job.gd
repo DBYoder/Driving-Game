@@ -10,24 +10,31 @@ extends RefCounted
 ## wasted.
 
 const SEED_FALL := 4.0  ## m/s the seed falls (it's heavy beside the spray: it hardly drifts)
-const LOAD_AREA := SprayDrone.LOAD_SEED_KG / 0.45359 / Pasture.SEED_LB * WorkOrder.ACRE  ## m² a hopper of seed does (about 9 acres)
-const BATTERY_TIME := SprayDrone.HOVER_FULL * (1.0 - SprayDrone.LOW)  ## s of flying a battery's good for, about
+const LOAD_AREA := SprayDrone.LOAD_SEED_KG / 0.45359 / Pasture.SEED_LB * WorkOrder.ACRE  ## m² the T25's hopper of seed does (about 9 acres)
+
+
+## m² drone `model`'s hopper of seed does (the T25's about 9 acres, the T50's about 18).
+static func load_area(model: String) -> float:
+	return float(SprayDrone.spec(model).seed_kg) / 0.45359 / Pasture.SEED_LB * WorkOrder.ACRE
+
+
+## s of flying drone `model`'s battery's good for, about.
+static func battery_time(model: String) -> float:
+	return float(SprayDrone.spec(model).hover_full) * (1.0 - SprayDrone.LOW)
 
 
 ## Pasture `i`'s job, for the farm's `pasture` (what's seeded of it this winter already):
 ## {"order": its WorkOrder, the whole pasture; "truck": where the truck's parked}, or {} if
 ## there's nowhere to park.
-static func make(route: RouteData, fields: Fields, pasture: Pasture, i: int) -> Dictionary:
+static func make(route: RouteData, fields: Fields, pasture: Pasture, i: int, model := "t25") -> Dictionary:
 	var r := ThistleJob.field(fields, i)
 	var at := ThistleJob.truck(route, r)
 	if at == Transform3D():
 		return {}
 	var o := WorkOrder.new(r, Fields.PASTURE, "%s's clover" % pasture.name)
 	o.product = "red clover seed, broadcast"
-	o.machine = "drone"
-	o.swath = SprayDrone.SWATH
+	DroneJob.flown_by(o, model)
 	o.fall = SEED_FALL
-	o.crash_cost = DroneJob.CRASH_COST
 	o.own = true
 	o.seeding = true
 	o.strip = Vector2(at.origin.x, at.origin.z)
@@ -52,9 +59,9 @@ static func par(o: WorkOrder) -> float:
 	var across := minf(o.rect.size.x, o.rect.size.y)
 	var along := maxf(o.rect.size.x, o.rect.size.y)
 	var flying := ceilf(across / o.swath) * (along / SprayDrone.MPLUS_SPEED + DroneJob.TURN) * left
-	var trips := maxf(ceilf(o.rect.get_area() * left / LOAD_AREA), ceilf(flying / BATTERY_TIME))
+	var trips := maxf(ceilf(o.rect.get_area() * left / load_area(o.drone)), ceilf(flying / battery_time(o.drone)))
 	var out := o.rect.get_center().distance_to(o.strip)
-	return flying + trips * 2.0 * out / SprayDrone.MPLUS_SPEED + maxf(trips - 1.0, 0.0) * DroneJob.STOP
+	return flying + trips * 2.0 * out / SprayDrone.MPLUS_SPEED + maxf(trips - 1.0, 0.0) * DroneJob.stop(o.drone)
 
 
 ## The share of the pasture `o` seeded on this flight (not what was seeded already).

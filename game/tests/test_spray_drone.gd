@@ -233,7 +233,7 @@ func test_sold_in_the_hangar() -> void:
 	menus.open_duster(menus.hub)
 	var title := menus.duster_title
 	var flew := []
-	menus.fly_drone.connect(func(): flew.append(true))
+	menus.fly_drone.connect(func(kind: String): flew.append(kind))
 	title.open(Menus._line(title, "drone"))
 	title.accept()
 	check(flew.is_empty() and title._subtitle.text == "Drone jobs need a drone: the hangar sells one, once you've passed Part 107",
@@ -257,7 +257,7 @@ func test_sold_in_the_hangar() -> void:
 	check(title.visible and title.selected_id() == "hangar", "back to Crop dusting")
 	title.open(Menus._line(title, "drone"))
 	title.accept()
-	check(flew == [true], "Drone jobs: out to fly it")
+	check(flew == ["strip"], "Drone jobs: out to fly it")
 	# Not past the line.
 	fm.farm.cash = -fm.farm.bank.line + 10000.0
 	Drones.add(records, "t25")

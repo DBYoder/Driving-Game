@@ -7,10 +7,14 @@ extends RefCounted
 ## (DusterRecords.SECTION).
 
 ## id → its name, its price ($, ready to fly: the drone, its batteries and a charger), and
-## what it is, in short (the hangar's line) and in full.
+## what it is, in short (the hangar's line) and in full. The T50's (A24) is a US dealer's
+## complete bundle: the drone, three DB1560 batteries, the C10000 fast charger (run off the
+## trailer's generator), the RC Plus controller and its spreading system.
 const LINE := {
 	"t25": {"name": "the DJI Agras T25", "price": 18989.0, "short": "a 20 L spray drone ready to fly",
 		"what": "a 20 L spray drone, ready to fly with spare batteries and a charger"},
+	"t50": {"name": "the DJI Agras T50", "price": 28693.0, "short": "a 40 L drone for whole fields, its spreader too",
+		"what": "a 40 L spray drone, ready to fly with three batteries, the fast charger and its spreading system (50 kg of seed)"},
 }
 
 
@@ -23,6 +27,23 @@ const PARTS := {
 		"short": "a 35 L hopper and spinner, for seed",
 		"what": "a 35 L hopper and spinner disc in place of the spray tank, for seed and granules (25 kg a load)"},
 }
+
+
+## Which of the drones `have` (owned()) flies a job of `kind`: "strip" (Drone jobs, the small
+## ones: the T25 if you've one), "field" (Whole fields: the T50's), or "farm" (your pastures: the
+## bigger if you've both). With none (tests), the one the job's made for.
+static func flies(have: Dictionary, kind: String) -> String:
+	if kind == "field":
+		return "t50"
+	if kind == "farm":
+		return "t50" if have.has("t50") else "t25"
+	return "t25" if have.has("t25") or not have.has("t50") else "t50"
+
+
+## Whether a drone `have` (owned()) and `parts_` (parts()) spreads seed: the T25 with its
+## spreading system, or the T50 (it comes with its own).
+static func spreads(have: Dictionary, parts_: Dictionary) -> bool:
+	return have.has("t50") or (have.has("t25") and parts_.has("t25_spreader"))
 
 
 ## The drones bought, in the records at `path`: id → true ("": none, as in tests).

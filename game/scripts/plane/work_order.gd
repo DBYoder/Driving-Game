@@ -81,6 +81,7 @@ var elapsed := 0.0  ## s on the job
 var swath := SWATH  ## m across, under the boom it's flown with (DusterKit: the wider one)
 var strip := Vector2.INF  ## where it's flown from: the strip's middle, or the drone's truck (x/z; INF: next to the field)
 var machine := "plane"  ## what flies it: "plane", or "drone" (DroneJob: its own par)
+var drone := "t25"  ## a drone's job: which (SprayDrone.MODELS: its tank and swath in the par)
 var fall := FALL  ## m/s the droplets settle (under a drone's rotors, faster: DroneJob.FALL)
 var crash_cost := CRASH_COST  ## $ a crash (a drone's: its parts)
 var own := false  ## your own farm's (ThistleJob): no fee or time pay, and your own cattle don't complain

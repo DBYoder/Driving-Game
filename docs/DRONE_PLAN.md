@@ -6,8 +6,9 @@ thing as a game can be. Researched on 2026-12-10. The sources are listed at the 
 something couldn't be confirmed it says so.
 
 **Decided (the owner, 2026-12-11):** real names, real prices financed on the farm's line,
-real time (no speeding up), and a drone you own works your own farm too. Steps 1 to 3 are
-built (BACKLOG A19 to A21), and the drone sprays your own pastures' thistles (A22).
+real time (no speeding up), and a drone you own works your own farm too. Steps 1 to 5 are
+built (BACKLOG A19 to A21, A23 and A24), and the drones spray your own pastures' thistles
+and frost seed them (A22).
 
 ## What's real, in short
 
@@ -227,7 +228,14 @@ Each step a piece that works and can be played on its own.
    A stick or go stops it at a breakpoint, as DJI's do. The poles and wires aren't planned
    round: the job's strips have none in them, and the radar brakes short of a pole or tree
    as in M+.
-5. **The 40 L drone and the trailer.** Whole fields, three batteries to keep charged.
+5. **The 40 L drone and the trailer (done, A24).** The DJI Agras T50 at a dealer's
+   complete bundle's $28,693 (three batteries, the fast charger, the RC Plus and its
+   spreading system), eight rotors two to an arm, and its own figures: 92 kg at takeoff,
+   about 7 minutes a battery full, 8.5 m swath. Whole fields by drone: a farmer's half of
+   a field, about 18 acres, about half an hour in Route. The truck's batteries: two spares
+   on the trailer's charger, 10 minutes flat to full one at a time, the fullest swapped in
+   at the pad. Found building it: at M+'s 7 m/s the T50's battery runs out just before its
+   tank, a battery a tank, as the plan said.
 6. **The US-made big drone.**
 7. **The swarm.** Three drones on one field, and night jobs.
 8. **The pilotless plane.** A demo day, then for sale.

@@ -8,7 +8,8 @@ extends Node
 ## next job (the truck by another field) → the three views → into the ground in Manual (a
 ## crash, back on the pad) → Route mode (A23): go, and it flies the field by itself, till a
 ## touch of the stick stops it → the pause menu's lines for the drone, Start over at the truck,
-## Back to Kalona (the car and the hub put back) → your own farm's Creek pasture (BACKLOG A22),
+## Back to Kalona (the car and the hub put back) → Whole fields (A24): the DJI Agras T50 at a
+## farmer's 18 acres, flown by its route a while, and Back to Kalona → your own farm's Creek pasture (BACKLOG A22),
 ## from its Pastures screen: the truck in the pasture, the bot sprays its thistle patches and
 ## lands, and the farm's screen is back with them cleared and the 2,4-D paid for → the North
 ## pasture, left from the pause menu's Back to your farm, nothing sprayed → February: the North
@@ -56,7 +57,7 @@ func _ready() -> void:
 			hub.open(QaMenus._line(hub, "duster"))
 			hub.accept()
 			var title: Menu = main.menus.duster_title
-			_expect(title.visible and title.items.map(func(it): return it.id) == ["today", "free", "drone", "hangar", "back"],
+			_expect(title.visible and title.items.map(func(it): return it.id) == ["today", "free", "drone", "fields", "hangar", "back"],
 				"Crop dusting: today's job, free jobs, drone jobs or the hangar")
 			title.open(QaMenus._line(title, "drone"))
 			title.accept()
@@ -166,6 +167,39 @@ func _ready() -> void:
 			_expect(hub.visible and hub.selected_id() == "duster", "at the hub, on Crop dusting")
 			_expect(main.car.visible and main.car.process_mode == Node.PROCESS_MODE_INHERIT, "the car back")
 			_expect(main.menus.driving.pause.items[_line("restart")].text == "Restart the run", "the pause menu's the driving game's again")
+			# Whole fields (A24): the DJI Agras T50 at a farmer's whole field, flown by its route.
+			hub.open(QaMenus._line(hub, "duster"))
+			hub.accept()
+			var title: Menu = main.menus.duster_title
+			title.open(QaMenus._line(title, "fields"))
+			title.accept()
+			_hold(1.0),
+		func():
+			var order := flight.order
+			var drone := flight.drone
+			_expect(flight.active and order != null and order.drone == "t50" and drone.model == "t50" and drone._rotors.size() == 8
+				and absf(order.acres() - 17.7) < 0.3, "Whole fields: the T50 by %s, %.1f acres" % [order.title if order != null else "none",
+					order.acres() if order != null else 0.0])
+			_expect(flight.on_pad() and drone.tank == 1.0 and _texts(flight.hud).contains("T50    M+") and _texts(flight.hud).contains("SPARES 100%  100%"),
+				"on the pad, full, the controller's screen: the T50 and its spares")
+			flight.pilot = DronePilot.new()
+			drone.driver = flight.pilot
+			drone.mode = "Route"
+			_wet = order.wet
+			Input.action_press("drone_go")
+			_hold(0.2),
+		func():
+			Input.action_release("drone_go")
+			_hold(ROUTE_FOR),
+		func():
+			_expect(flight.ops.running and not flight.drone.on_ground and flight.order.wet > _wet + 40 and _crash == "Hit the ground",
+				"go: the T50 flies the field's route (%d squares wet in %d s), no crash" % [flight.order.wet - _wet, roundi(ROUTE_FOR)])
+			_expect(_texts(flight.hud).contains("Flying the route: pass 1 of %d" % flight.ops.bot.passes.size()), "the gauges: the first of its passes")
+			main.toggle_pause()
+			main.menus.driving._on_pause("title")
+			_hold(1.0),
+		func():
+			_expect(not flight.active and main.menus.hub.visible, "Back to Kalona from the whole field")
 			# Your own farm's Pastures screen: the Creek pasture's thistles with your drone.
 			var game: FarmMenus = main.menus.farm_game
 			game.farm_save = ""

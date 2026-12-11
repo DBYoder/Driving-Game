@@ -15,6 +15,11 @@ extends Node3D
 ##
 ## Each job has its Route and A-B operations (ops: DroneRoute, BACKLOG A23), for the player's
 ## controller (DronePilot) to fly it by.
+##
+## The drone's the one the job's for (WorkOrder.drone: the T25, or the T50, BACKLOG A24), and
+## the jobs are the strips, or with the T50 whole fields (`kind`). The truck keeps its
+## batteries charging (DroneTruck.spares): landed, it gets the fullest, and its tank's filled
+## by its size (SprayDrone.fill).
 
 signal crashed(reason: String)
 signal job_done(order: WorkOrder)
@@ -22,7 +27,7 @@ signal job_done(order: WorkOrder)
 const RESET_AFTER := 3.5  ## s after a crash, back on the pad
 const PAD_REACH := 4.0  ## m from the pad's middle: on it
 const SWAP := 15.0  ## s to put a fresh battery in
-const FILL := 50.0  ## s to fill an empty tank (a 6 gal/min pump, 20 L)
+const FILL := SprayDrone.FILL  ## s to fill the T25's empty tank (a 6 gal/min pump, 20 L; the T50's: SprayDrone.MODELS)
 const SIGHT := 450.0  ## m from the pilot: past this, out of sight
 const SPRAY_DROP := 0.27  ## m: the atomizers under its middle
 
@@ -36,6 +41,8 @@ var fields: Fields
 var airspace: Airspace
 var order: WorkOrder  ## the job
 var job := 0  ## which job it is (DroneJob.pick)
+var kind := "strip"  ## the jobs: "strip" (Drone jobs: DroneJob.pick) or "field" (Whole fields: DroneJob.pick_field)
+var model := "t25"  ## the drone for the strips (Drones.flies: the T25, or the T50 with no T25)
 var daily := ""  ## (a drone job's never the daily job: main's job card asks)
 var paid := false
 var marker: FieldMarker
@@ -117,11 +124,12 @@ func finish() -> void:
 	_drop_job()
 
 
-## Job number `n` (DroneJob.pick): its strip marked, the truck parked by it.
+## Job number `n` (DroneJob.pick, or pick_field for whole fields): its field marked, the
+## truck parked by it.
 func new_job(n: int) -> void:
 	_drop_job()
 	job = n
-	_take(DroneJob.pick(route, fields, airpark, n))
+	_take(DroneJob.pick_field(route, fields, airpark, n) if kind == "field" else DroneJob.pick(route, fields, airpark, n, model))
 
 
 ## Your own pasture's job (ThistleJob.make's `pick`, or CloverJob.make's): the truck in the
@@ -132,7 +140,7 @@ func farm_job(pick: Dictionary) -> void:
 	if order == null:
 		return
 	if order.seeding:
-		drone.set_seeder(true, CloverJob.LOAD_AREA)
+		drone.set_seeder(true, CloverJob.load_area(order.drone))
 	elif not order.spots.is_empty():
 		thistles = ThistlePatches.new()
 		add_child(thistles)
@@ -144,6 +152,10 @@ func _take(pick: Dictionary) -> void:
 	if pick.is_empty():
 		return
 	order = pick.order
+	if drone.model != order.drone:
+		drone.set_model(order.drone)
+	drone.battery = 1.0
+	truck.fresh()
 	order.wind = wind()
 	if not order.land.is_valid():  # (your own pasture's job knows its own: ThistleJob, CloverJob)
 		order.land = WorkOrder.lookup(route, fields)
@@ -156,6 +168,7 @@ func _take(pick: Dictionary) -> void:
 	marker.setup(order, route.terrain)
 	hud.order = order
 	hud.truck_at = truck.pad()
+	hud.rig = truck
 	ops = DroneRoute.new(order, truck.pad())
 	hud.ops = ops
 	camera.eye = truck.pilot_eye()
@@ -194,11 +207,13 @@ func wind() -> Vector2:
 func reset() -> void:
 	if ops != null:  # (where it was, or crashed, its breakpoint; on the pad, it waits for go)
 		ops.pause(drone)
+	var had := drone.battery
 	var pad := truck.pad()
 	var to_field := Vector3.FORWARD
 	if order != null:
 		to_field = Vector3(order.rect.get_center().x - pad.x, 0.0, order.rect.get_center().y - pad.z)
 	drone.place_on_ground(pad + Vector3.UP * 2.0, to_field)
+	drone.battery = truck.swap(had)  # (the fullest of its own and the truck's)
 	drone.forward_in = 0.0
 	drone.side_in = 0.0
 	drone.climb_in = 0.0
@@ -254,12 +269,14 @@ func _physics_process(delta: float) -> void:
 
 ## The job: the spray onto the field, the truck's battery and tank, and paid at the end.
 func _work(delta: float) -> void:
+	truck.charge(delta)
 	var stopped := on_pad() and not drone.motors
 	_at_truck = _at_truck + delta if stopped else 0.0
 	if stopped:
-		if _at_truck >= SWAP:
-			drone.battery = 1.0
-		drone.tank = minf(drone.tank + delta / FILL, 1.0)
+		# Swapped for the fullest SWAP s after landing; waiting there, for a spare charged full.
+		if _at_truck >= SWAP and (_at_truck - delta < SWAP or (truck.best() >= 1.0 and drone.battery < 1.0)):
+			drone.battery = truck.swap(drone.battery)
+		drone.tank = minf(drone.tank + delta / drone.fill, 1.0)
 	hud.loading = stopped and (drone.tank < 1.0 or drone.battery < 1.0)
 	if order == null or paid:
 		return

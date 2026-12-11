@@ -62,8 +62,8 @@ func _ready() -> void:
 			hub.open(QaMenus._line(hub, "duster"))
 			hub.accept()
 			var title: Menu = main.menus.duster_title
-			_expect(title.visible and not hub.visible and title.items.map(func(it): return it.id) == ["today", "free", "drone", "hangar", "back"]
-				and _texts(title).contains("Today's job, "), "Crop dusting: today's job, free jobs, drone jobs or the hangar")
+			_expect(title.visible and not hub.visible and title.items.map(func(it): return it.id) == ["today", "free", "drone", "fields", "hangar", "back"]
+				and _texts(title).contains("Today's job, "), "Crop dusting: today's job, free jobs, drone jobs, whole fields or the hangar")
 			title.open(QaMenus._line(title, "free"))
 			title.accept()
 			_hold(1.0),

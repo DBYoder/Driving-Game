@@ -41,17 +41,14 @@ static func available(route: RouteData, fields: Fields) -> bool:
 ## Pasture `i`'s job, for the farm's `pasture` (its share in thistles, the season): {"order": its
 ## WorkOrder, the patches its targets; "truck": where the truck's parked (a Transform3D, facing
 ## along the edge)}, or {} if there's nowhere to park.
-static func make(route: RouteData, fields: Fields, pasture: Pasture, i: int) -> Dictionary:
+static func make(route: RouteData, fields: Fields, pasture: Pasture, i: int, model := "t25") -> Dictionary:
 	var r := field(fields, i)
 	var at := truck(route, r)
 	if at == Transform3D():
 		return {}
 	var o := WorkOrder.new(r, Fields.PASTURE, "%s's thistles" % pasture.name)
 	o.product = "2,4-D, patch by patch"
-	o.machine = "drone"
-	o.swath = SprayDrone.SWATH
-	o.fall = DroneJob.FALL
-	o.crash_cost = DroneJob.CRASH_COST
+	DroneJob.flown_by(o, model)
 	o.own = true
 	o.strip = Vector2(at.origin.x, at.origin.z)
 	o.neighbor = WorkOrder.FARMERS[(i * 5 + 3) % WorkOrder.FARMERS.size()]
@@ -188,9 +185,9 @@ static func par(o: WorkOrder) -> float:
 		flown += at.distance_to(c)
 		at = c
 	flown += at.distance_to(o.strip)
-	var tanks := ceilf(o.want * WorkOrder.CELL * WorkOrder.CELL / SprayDrone.TANK_AREA)
+	var tanks := ceilf(o.want * WorkOrder.CELL * WorkOrder.CELL / SprayDrone.tank_area_of(o.drone))
 	var out := o.rect.get_center().distance_to(o.strip)
-	return flown / SprayDrone.MPLUS_SPEED + turns * DroneJob.TURN + (tanks - 1.0) * (2.0 * out / SprayDrone.MPLUS_SPEED + DroneJob.STOP)
+	return flown / SprayDrone.MPLUS_SPEED + turns * DroneJob.TURN + (tanks - 1.0) * (2.0 * out / SprayDrone.MPLUS_SPEED + DroneJob.stop(o.drone))
 
 
 ## About what the 2,4-D for `pasture`'s patches costs, sprayed with the drone (its share in

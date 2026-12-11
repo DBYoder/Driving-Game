@@ -888,6 +888,59 @@ Where the work goes: the Kalona work is on the `kalona` branch (pull request #20
 - **Next (A24):** the drone plan's step 5, the 40 L drone and the trailer: whole fields,
   three batteries to keep charged.
 
+### A24. The 40 L drone, whole fields and the batteries (done)
+- **Why:** the drone plan's step 5: the drone an operator buys to do whole fields.
+- **The real thing:** the DJI Agras T50. Dealers' spec sheets give 39.9 kg without its
+  battery and 52 kg with it; a 40 L tank (40 kg) and 92 kg at takeoff spraying; about 7
+  minutes hovering on a battery at that weight and 18 empty; up to 10 m/s; two rotors on each
+  of its four arms, one over the other (54-inch propellers), 2.8 m by 3.1 m unfolded; its
+  spreading system's 75 L hopper takes 50 kg. Its DB1560 battery charges in 9 to 12 minutes on
+  the C10000 fast charger. A US dealer's complete bundle (the drone, three batteries, the
+  C10000, the RC Plus controller and the spreading system) is $28,693. Its swath is DJI's corn
+  case's: 8.5 m at 10 ft.
+- **What's in:**
+  - **In the hangar** at $28,693 on the farm's line, with Part 107, beside the T25: "The DJI
+    Agras T50, a 40 L drone for whole fields, its spreader too".
+  - **The drone** (`SprayDrone.set_model`): the T50 flies by its own figures (its weight, its
+    40 L tank doing 5.3 acres, its 8.5 m swath, its battery), and looks it: a body 30%
+    bigger and eight rotors, two to an arm. The controller's screen says which drone it is.
+  - **Whole fields by drone**, a new line on Crop dusting's screen (with no T50, it says the
+    hangar sells one): a farmer's half of a field, about 18 acres ("Ammerdahl's west 20"),
+    all crop with no tree in it, out to 2 miles from the airpark, the truck parked off the
+    crop beside it. Nine such fields on Highway 22. (Crop dusting's six lines are a size
+    smaller, so its screen with the day's ten best still fits.) The pay's the work order's, as a plane
+    job's; the par's the drone's own, about 30 minutes in real time (about 34 acres an hour,
+    the trips to the truck counted), so it's a job for Route mode (A23). A crash costs $3,800
+    in parts (the T25's $2,500 scaled by their prices: an estimate).
+  - **The truck's batteries:** three to a drone, the one in it and two on the charger, run
+    off the trailer's generator. The charger fills one at a time, flat to full in 10 minutes
+    (DJI's 9 to 12), the fullest first. Landed on the pad, the drone gets the fullest battery
+    after 15 s, and while it waits there, a spare that's charged full; a crash or Start over
+    keeps its battery's charge. The controller's screen shows the spares ("SPARES 100%  62%
+    (charging)"), and with none charged, "At the truck: the batteries charging (the best's
+    85%)". The T25's batteries work the same way (its kit's spares taken as two).
+  - **The tank fills by its size:** the T25's 20 L in 50 s and the T50's 40 L in 100 s, the
+    same 6 gallon-a-minute pump.
+  - **Which drone flies what:** Drone jobs (the strips) go to the T25 if you have one, else
+    the T50; Whole fields to the T50; your own pastures to the bigger one you have. The T50
+    frost seeds with its own spreading system (no part to buy), 50 kg a load.
+  - `--drone=field` puts the T50 at a whole field for pictures, and `--drone-model=t50` flies
+    the strips with it.
+- **Checked:** unit tests (the T50's weights, tank, swath, battery and spreader against the
+  spec sheet, its eight rotors, back to a T25; the spares charging and swapping; the whole
+  fields, each all crop and the truck beside it, the same job each time, its par; a whole
+  field flown by its route to the truck, the battery swapped and the 40 L tank filling, and
+  waiting for a charged battery; the hangar's line, Crop dusting's Whole fields line and its
+  fit, which drone flies what; the pastures with the T50). `--qa-drone` goes on to a whole
+  field: the T50 at the truck, flown by its route for 45 s. Pictures of the T50 flying and on
+  its pad checked.
+- **Found on the way:** with its 8.5 m swath at M+'s 7 m/s, the T50 comes back on its battery
+  just before its tank's empty (DJI's corn case flies it at 22 mph). That fits the plan's "a
+  battery a tank".
+- **Not yet:** the US-made big drone (the plan's step 6), touch controls and the drone's own
+  sound. Route flies at M+'s 7 m/s, not the 10 m/s a real route can.
+- **Next (A25):** the drone plan's step 6, the US-made big drone (Hylio's AG-272 class).
+
 ---
 
 ## B. Waiting for the owner
@@ -917,12 +970,14 @@ Where the work goes: the Kalona work is on the `kalona` branch (pull request #20
   spreader ($999 in the hangar), frost seed a pasture's clover with it: it's real time, about
   80 minutes for a whole pasture, flown in pieces. Say if that's too long. Then try Route
   and A-B (A23: V or X for the mode, T or B to go and stop) and say whether watching it fly
-  is fun, and whether stopping it with a stick and flying a corner by hand works.
+  is fun, and whether stopping it with a stick and flying a corner by hand works. Then buy
+  the T50 ($28,693, A24) and fly a whole field off Crop dusting's Whole fields line: it's
+  about half an hour in real time. Say if that's too long for a job.
 - **Decide on a way to try the Kalona games** without building them. For example, a preview
   page beside the web site, with the site itself staying the driving game.
 - **Decide on the farm's pace** (the targets in A3).
 - **Where to start on the drones:** decided (real names, real prices financed, real time,
-  drones on your farm); the plan's steps 1 to 4 are built (A19 to A21, A23), and the drone
+  drones on your farm); the plan's steps 1 to 5 are built (A19 to A21, A23, A24), and the drone
   on your own farm (A22): the pastures' thistles, sprayed by your drone, and clover frost
   seeded with its spreader. Say if you'd rather go somewhere else.
 - **Say "merge"** for pull request #20 into `kalona`, and later `kalona` into `main`.
@@ -931,6 +986,9 @@ Where the work goes: the Kalona work is on the `kalona` branch (pull request #20
 
 ## Done
 (Newest first.)
+- **A24. The 40 L drone, whole fields and the batteries.** The DJI Agras T50 in the hangar
+  at a dealer's real price ($28,693), whole 18-acre fields for it off Crop dusting's screen,
+  and the truck's three batteries charging, one at a time, on the trailer's generator.
 - **A23. Route and A-B modes.** The drone flies a job by itself: Route from the plan on the
   controller's map, A-B from a pass you mark. It goes back to the truck for a refill and on
   to where it stopped; a stick or go stops it at a breakpoint.

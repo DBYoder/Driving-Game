@@ -7,8 +7,16 @@ extends Node3D
 ## battery. Built facing -z, the pad on the side `side` says (+1: its right). The pilot stands
 ## up on a step stand by the tailgate, eyes over the corn's top (CornCanopy.HEIGHT), so the
 ## drone over it stays in sight.
+##
+## Its batteries (BACKLOG A24): three to a drone, the one in it and the `spares` on the
+## charger, run off the generator. The charger fills one at a time, flat to full in CHARGE
+## (DJI's 9 to 12 minutes for the T50's on its fast charger; the T25's taken as the same), the
+## fullest that isn't full first. At the pad the drone gets the fullest (swap), and while it
+## waits there, a spare that's charged full.
 
 const PAD := Vector3(5.5, 0.0, 6.0)  ## the landing pad, off the trailer's side (x mirrored by `side`)
+const CHARGE := 600.0  ## s for the charger to fill a flat battery
+const SPARES := 2  ## batteries on the charger, beside the one in the drone
 const STAND := 1.2  ## m: the step stand's top
 const PILOT := Vector3(2.0, STAND + 1.65, 3.6)  ## the pilot's eye, up on the stand by the tailgate
 const WHITE := Color(0.9, 0.9, 0.86)
@@ -19,6 +27,46 @@ const YELLOW := Color(0.92, 0.72, 0.1)
 const PAD_GREEN := Color(0.25, 0.4, 0.27)
 
 var side := 1.0
+var spares: Array[float] = [1.0, 1.0]  ## the batteries on the charger, 0..1 each
+
+
+## A new day's job: the spares charged overnight.
+func fresh() -> void:
+	spares.clear()
+	for i in SPARES:
+		spares.append(1.0)
+
+
+## `delta` s of the charger: the fullest spare that isn't full yet fills.
+func charge(delta: float) -> void:
+	var at := -1
+	for i in spares.size():
+		if spares[i] < 1.0 and (at < 0 or spares[i] > spares[at]):
+			at = i
+	if at >= 0:
+		spares[at] = minf(spares[at] + delta / CHARGE, 1.0)
+
+
+## The fullest spare (0..1; 0 with none).
+func best() -> float:
+	var out := 0.0
+	for b: float in spares:
+		out = maxf(out, b)
+	return out
+
+
+## The drone's battery `had` out, the fullest of them all back in (it's returned); the rest
+## on the charger.
+func swap(had: float) -> float:
+	var at := -1
+	for i in spares.size():
+		if spares[i] > had and (at < 0 or spares[i] > spares[at]):
+			at = i
+	if at < 0:
+		return had
+	var out := spares[at]
+	spares[at] = had
+	return out
 
 
 ## Built (again), with the pad on `side_` (+1 right, -1 left).

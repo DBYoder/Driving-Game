@@ -10,6 +10,10 @@ extends RefCounted
 ##
 ## The pay's the work order's (WorkOrder.pay: $28 an acre, the product wasted, the fines, a
 ## crash at CRASH_COST in parts), and its par is the drone's own (par).
+##
+## With the 40 L drone, the DJI Agras T50 (BACKLOG A24), whole fields (fields_for, pick_field):
+## a farmer's half of a quarter-quarter section, about 18 acres, all crop with no tree in it,
+## the truck parked off the crop beside it, out of the airpark as far as the plane's jobs go.
 
 const WIDTH := 70.0  ## m: ten passes, the swath apart
 const LENGTH := 220.0  ## m along the field's edge
@@ -21,15 +25,18 @@ const BANK_CLEAR := 6.0  ## m from the creek's bank: the strip stops short of it
 const SLIDE := 48.0  ## m: a strip moves in from the field's edge, up to this, to where the crop starts
 const TRUCK_OUT := [7.0, 11.0, 15.0, 20.0, 26.0, 32.0]  ## m from the strip's edge to the truck's middle: the nearest off the crop
 const FALL := 6.0  ## m/s: the droplets under the rotors, pushed down by them (WorkOrder.FALL's 2.5)
-const CRASH_COST := 2500.0  ## $: an arm, a motor, a rotor, a nozzle
+const CRASH_COST := 2500.0  ## $: an arm, a motor, a rotor, a nozzle (the T25's)
+const CRASH_COSTS := {"t25": CRASH_COST, "t50": 3800.0}  ## $ a crash's parts, by the drone (the T50's: the T25's scaled by their prices, an estimate)
 const TURN := 6.0  ## s: the par's turn at the end of a pass (it stops and goes back the other way)
-const STOP := 75.0  ## s: the par's stop at the truck for a tank (down, a fresh battery, the tank filled, up)
+const STOP := 75.0  ## s: the par's stop at the truck for the T25's tank (down, a fresh battery, the tank filled, up)
+const FIELD_FURTHEST := 3200.0  ## m from the airpark: a whole field's this far out at the most
 const WHAT := {"yard": "by the farmyard", "creek": "along the creek", "road": "along the road"}
 
 
-## The `job`th drone job out of the airpark: {"order": its WorkOrder, "truck": where the truck's
-## parked (a Transform3D, facing along the field's edge)}, or {} with none.
-static func pick(route: RouteData, fields: Fields, airpark: Dictionary, job: int) -> Dictionary:
+## The `job`th drone job out of the airpark, for drone `model` (SprayDrone.MODELS): {"order":
+## its WorkOrder, "truck": where the truck's parked (a Transform3D, facing along the field's
+## edge)}, or {} with none.
+static func pick(route: RouteData, fields: Fields, airpark: Dictionary, job: int, model := "t25") -> Dictionary:
 	var spots := candidates(route, fields, airpark)
 	if spots.is_empty():
 		return {}
@@ -41,13 +48,77 @@ static func pick(route: RouteData, fields: Fields, airpark: Dictionary, job: int
 	o.product = "fungicide" if spot.crop == Fields.CORN or rng.randf() < 0.6 else "insecticide (aphids)"
 	o.neighbor = WorkOrder.FARMERS[(WorkOrder.FARMERS.find(farmer) + 1 + rng.randi() % (WorkOrder.FARMERS.size() - 1))
 		% WorkOrder.FARMERS.size()]
-	o.machine = "drone"
-	o.swath = SprayDrone.SWATH
-	o.fall = FALL
-	o.crash_cost = CRASH_COST
+	flown_by(o, model)
 	var truck: Transform3D = spot.truck
 	o.strip = Vector2(truck.origin.x, truck.origin.z)
 	return {"order": o, "truck": truck}
+
+
+## Work order `o` flown by drone `model`: its swath, the spray under its rotors, its parts.
+static func flown_by(o: WorkOrder, model: String) -> void:
+	o.machine = "drone"
+	o.drone = model
+	o.swath = float(SprayDrone.spec(model).swath)
+	o.fall = FALL
+	o.crash_cost = CRASH_COSTS.get(model, CRASH_COST)
+
+
+## The `job`th whole field out of the airpark for the T50 (fields_for): {"order", "truck"} as
+## pick's, or {} with none. Titled as the plane's ("Grabill's east 20").
+static func pick_field(route: RouteData, fields: Fields, airpark: Dictionary, job: int, model := "t50") -> Dictionary:
+	var spots := fields_for(route, fields, airpark)
+	if spots.is_empty():
+		return {}
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(job) + 13
+	var spot: Dictionary = spots[(job * 5 + rng.randi() % 3) % spots.size()]
+	var farmer: String = WorkOrder.FARMERS[rng.randi() % WorkOrder.FARMERS.size()]
+	var o := WorkOrder.new(spot.rect, spot.crop, "%s's %s 20" % [farmer, spot.half])
+	o.product = "fungicide" if spot.crop == Fields.CORN or rng.randf() < 0.6 else "insecticide (aphids)"
+	o.neighbor = WorkOrder.FARMERS[(WorkOrder.FARMERS.find(farmer) + 1 + rng.randi() % (WorkOrder.FARMERS.size() - 1))
+		% WorkOrder.FARMERS.size()]
+	flown_by(o, model)
+	var truck: Transform3D = spot.truck
+	o.strip = Vector2(truck.origin.x, truck.origin.z)
+	return {"order": o, "truck": truck}
+
+
+## Every whole field a T50 job could be on, nearest the airpark first: {rect, crop, half ("west"
+## or "east"), truck, d}. A farmer's half of a field (WorkOrder's), all crop with nothing in
+## the way (_clear), and somewhere off the crop beside it for the truck. Worked out once a route.
+static func fields_for(route: RouteData, fields: Fields, airpark: Dictionary) -> Array:
+	if route.has_meta("drone_fields"):
+		return route.get_meta("drone_fields")
+	var a: Vector3 = airpark.a
+	var b: Vector3 = airpark.b
+	var middle := Vector2((a.x + b.x) / 2.0, (a.z + b.z) / 2.0)
+	var home := fields.cell_at(middle.x, middle.y)
+	var reach := int(ceil(FIELD_FURTHEST / Fields.FIELD_SIZE)) + 1
+	var out := []
+	for dz in range(-reach, reach + 1):
+		for dx in range(-reach, reach + 1):
+			var cell := home + Vector2i(dx, dz)
+			var corner := fields.offset + Vector2(cell) * Fields.FIELD_SIZE
+			var center := corner + Vector2.ONE * Fields.FIELD_SIZE / 2.0
+			var crop_ := fields.crop_at(center.x, center.y)
+			if crop_ != Fields.CORN and crop_ != Fields.SOYBEANS:
+				continue
+			var d := center.distance_to(middle)
+			if d < NEAREST or d > FIELD_FURTHEST:
+				continue
+			for half: int in 2:
+				var r := Rect2(corner.x + half * Fields.FIELD_SIZE / 2.0 + WorkOrder.HEADLAND, corner.y + WorkOrder.HEADLAND,
+					Fields.FIELD_SIZE / 2.0 - 2.0 * WorkOrder.HEADLAND, Fields.FIELD_SIZE - 2.0 * WorkOrder.HEADLAND)
+				if not _clear(route, r):
+					continue
+				for side: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+					var truck := _truck(route, fields, r, side, Vector2(absf(side.y), absf(side.x)))
+					if truck != Transform3D():
+						out.append({"rect": r, "crop": crop_, "half": "west" if half == 0 else "east", "truck": truck, "d": d})
+						break
+	out.sort_custom(func(p: Dictionary, q: Dictionary) -> bool: return p.d < q.d)
+	route.set_meta("drone_fields", out)
+	return out
 
 
 ## Every strip a job could be on, nearest the airpark first: {rect, crop, by ("yard", "creek",
@@ -233,6 +304,12 @@ static func par(o: WorkOrder) -> float:
 	var across := minf(o.rect.size.x, o.rect.size.y)
 	var along := maxf(o.rect.size.x, o.rect.size.y)
 	var passes := ceilf(across / o.swath)
-	var tanks := ceilf(o.rect.get_area() / SprayDrone.TANK_AREA)
+	var tanks := ceilf(o.rect.get_area() / SprayDrone.tank_area_of(o.drone))
 	var out := 0.0 if o.strip == Vector2.INF else o.rect.get_center().distance_to(o.strip)
-	return passes * (along / SprayDrone.MPLUS_SPEED + TURN) + tanks * 2.0 * out / SprayDrone.MPLUS_SPEED + (tanks - 1.0) * STOP
+	return passes * (along / SprayDrone.MPLUS_SPEED + TURN) + tanks * 2.0 * out / SprayDrone.MPLUS_SPEED + (tanks - 1.0) * stop(o.drone)
+
+
+## s: the par's stop at the truck for drone `model`'s tank (down, a fresh battery, its tank
+## filled, up): the T25's STOP, longer by its bigger tank's filling.
+static func stop(model: String) -> float:
+	return STOP + float(SprayDrone.spec(model).fill) - SprayDrone.FILL

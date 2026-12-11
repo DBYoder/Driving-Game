@@ -620,11 +620,11 @@ func _has_drone() -> bool:
 
 
 ## Whether your drone can do the pastures' work this week: spray them (a drone of your own), or
-## at frost seeding time seed them (its spreading system too: Drones.PARTS).
+## at frost seeding time seed them (a spreading system: the T25's, Drones.PARTS, or the T50's own).
 func _can_fly() -> bool:
 	if not Pasture.frost_seeding(farm.day):
 		return _has_drone()
-	return _has_drone() and Drones.parts(menus.records_path).has("t25_spreader")
+	return Drones.spreads(Drones.owned(menus.records_path), Drones.parts(menus.records_path))
 
 
 ## A pasture's thistles sprayed (hired done, or out to fly your drone over it: Menus.fly_pasture),

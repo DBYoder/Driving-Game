@@ -24,6 +24,10 @@ extends Node3D
 ##
 ## DJI's T25 figures where they're published (the weights, the tank, the speeds, the wind it
 ## holds in); the acceleration and the battery's time are estimates (DRONE_PLAN.md).
+##
+## Or it's the DJI Agras T50 (set_model(), BACKLOG A24): the 40 L drone, bigger and heavier,
+## with two rotors on each arm, one over the other (MODELS: its own figures). The constants
+## here are the T25's, the first drone; a drone flies by its own (`empty_kg`, `tank_kg`...).
 
 signal crashed(reason: String)
 
@@ -64,6 +68,20 @@ const LOOK := 4.0  ## m past where it'd stop: how far ahead the radar stops it s
 const DARK := Color(0.19, 0.2, 0.21)
 const GRAY := Color(0.45, 0.46, 0.47)
 const TANK_WHITE := Color(0.86, 0.87, 0.84)
+const FILL := 50.0  ## s to fill the T25's empty tank at the truck (a 6 gal/min pump, 20 L)
+## The drones, by their spec sheets: kg with the battery in and no load, L of spray tank, kg of
+## seed in the spreading system's hopper, m of swath, s hovering on a battery with a full tank,
+## m across the rotors' tips and front to back, a rotor's radius, two rotors an arm (coaxial),
+## the body's size against the T25's, s to fill its tank at the truck. The T50's: 39.9 kg and
+## its 12.1 kg DB1560 battery, a 40 L tank, the spreading system's 75 L hopper at 50 kg, 92 kg
+## at takeoff spraying with about 7 minutes hovering (18 empty), 54-inch propellers, 2.8 m by
+## 3.1 m unfolded. Its swath is DJI's corn case (8.5 m at 10 ft and 22 mph).
+const MODELS := {
+	"t25": {"name": "T25", "empty_kg": EMPTY_KG, "tank_l": TANK_L, "seed_kg": LOAD_SEED_KG, "swath": SWATH,
+		"hover_full": HOVER_FULL, "span": SPAN, "length": LENGTH, "rotor": ROTOR, "coaxial": false, "size": 1.0, "fill": FILL},
+	"t50": {"name": "T50", "empty_kg": 52.0, "tank_l": 40.0, "seed_kg": 50.0, "swath": 8.5,
+		"hover_full": 420.0, "span": 3.1, "length": 2.8, "rotor": 0.69, "coaxial": true, "size": 1.3, "fill": 100.0},
+}
 
 var velocity := Vector3.ZERO  ## m/s over the ground
 var heading := 0.0  ## rad: which way its nose is (0: -z, north), counterclockwise from above
@@ -73,6 +91,18 @@ var climb_in := 0.0  ## -1..1: the left stick, down to up
 var yaw_in := 0.0  ## -1..1: the left stick, left to right
 var spray := false  ## the spray switch
 var mode := "M+"  ## "M+" (the height held over the crop), "Manual", or "Route" or "A-B" (flown as M+ is: DroneRoute)
+var model := "t25"  ## which drone it is (MODELS: set_model())
+var empty_kg := EMPTY_KG  ## its figures (MODELS)
+var tank_kg := TANK_KG  ## kg: its spray tank, full
+var seed_kg := LOAD_SEED_KG  ## kg: its spreading system's hopper, full
+var swath := SWATH
+var tank_area := TANK_AREA  ## m² its spray tank does
+var hover_full := HOVER_FULL
+var span := SPAN
+var length := LENGTH
+var rotor := ROTOR
+var top := TOP
+var fill := FILL  ## s to fill its tank at the truck, from empty
 var tank := 1.0  ## how full, 0..1
 var seeder := false  ## the spreading system on in place of the spray tank (set_seeder())
 var load_kg := TANK_KG  ## kg, full: the spray tank's, or the hopper's seed
@@ -106,14 +136,53 @@ func _ready() -> void:
 
 
 func mass() -> float:
-	return EMPTY_KG + load_kg * tank
+	return empty_kg + load_kg * tank
+
+
+## Drone `id`'s figures (MODELS: "t25", "t50"; the T25's for one it doesn't know).
+static func spec(id: String) -> Dictionary:
+	return MODELS.get(id, MODELS.t25)
+
+
+## m² drone `id`'s spray tank does, full (2 gallons an acre).
+static func tank_area_of(id: String) -> float:
+	return float(spec(id).tank_l) / (RATE * GALLON) * WorkOrder.ACRE
+
+
+## It's drone `id` (MODELS): its weights, its tank, its swath, its battery, its size and its
+## look (built again if it's been built). The spray tank on.
+func set_model(id: String) -> void:
+	var s := spec(id)
+	model = id if MODELS.has(id) else "t25"
+	empty_kg = s.empty_kg
+	tank_kg = s.tank_l  # (1 kg a liter, as the T25's)
+	seed_kg = s.seed_kg
+	swath = s.swath
+	tank_area = tank_area_of(model)
+	hover_full = s.hover_full
+	span = s.span
+	length = s.length
+	rotor = s.rotor
+	top = TOP * float(s.size)
+	fill = s.fill
+	if is_inside_tree() or not _rotors.is_empty():
+		for c in get_children():
+			c.free()
+		_rotors.clear()
+		_discs.clear()
+		_mist.clear()
+		_lights.clear()
+		_fan = null
+		_spinner = null
+		_build()
+	set_seeder(false)
 
 
 ## The spreading system on (`area`: m² a full hopper of seed does) or off (the spray tank).
-func set_seeder(on: bool, area := TANK_AREA) -> void:
+func set_seeder(on: bool, area := -1.0) -> void:
 	seeder = on
-	load_kg = LOAD_SEED_KG if on else TANK_KG
-	load_area = area if on else TANK_AREA
+	load_kg = seed_kg if on else tank_kg
+	load_area = (area if area > 0.0 else tank_area) if on else tank_area
 	if _spinner != null:
 		_spinner.visible = on
 
@@ -155,7 +224,7 @@ func spraying() -> bool:
 ## A second's share of the battery, flying now: hovering at its weight, a little more going
 ## fast through the air.
 func drain() -> float:
-	var hover := pow(mass() / (EMPTY_KG + TANK_KG), 1.5) / HOVER_FULL
+	var hover := pow(mass() / (empty_kg + tank_kg), 1.5) / hover_full
 	return hover * (1.0 + 0.1 * pow(minf(airspeed() / MAX_SPEED, 1.5), 2.0))
 
 
@@ -237,7 +306,7 @@ func _fly(delta: float) -> void:
 		crash("The battery went flat")
 		return
 	var critical := battery < CRITICAL
-	var accel := ACCEL * (EMPTY_KG + TANK_KG) / mass()
+	var accel := ACCEL * (empty_kg + tank_kg) / mass()
 	heading = wrapf(heading - yaw_in * YAW_RATE * delta, -PI, PI)
 	# Across the ground: the stick's speed, braked short of what the radar sees ahead.
 	var stick := Vector2(side_in, forward_in).limit_length(1.0)
@@ -278,7 +347,7 @@ func _fly(delta: float) -> void:
 	if _hits_something(p, next):
 		return
 	if collide and airspace != null:
-		var into := airspace.check(p, next, right(), true, SPAN, LEGS, TOP)
+		var into := airspace.check(p, next, right(), true, span, LEGS, top)
 		if into != "":
 			crash(into)
 			return
@@ -286,7 +355,7 @@ func _fly(delta: float) -> void:
 	_orient()
 	_touch_ground()
 	if spraying():
-		sprayed = minf(SWATH * speed() * delta, tank * load_area)
+		sprayed = minf(swath * speed() * delta, tank * load_area)
 		tank = maxf(tank - sprayed / load_area, 0.0)
 
 
@@ -318,7 +387,7 @@ func _hits_something(from: Vector3, to: Vector3) -> bool:
 	if not collide or not is_inside_tree():
 		return false
 	var space := get_world_3d().direct_space_state
-	for tip: Vector3 in [Vector3.ZERO, forward() * LENGTH / 2.0, right() * SPAN / 2.0, -right() * SPAN / 2.0]:
+	for tip: Vector3 in [Vector3.ZERO, forward() * length / 2.0, right() * span / 2.0, -right() * span / 2.0]:
 		var q := PhysicsRayQueryParameters3D.create(from + tip, to + tip + (to - from) * 0.5, 1 << (Car.WORLD_LAYER - 1))
 		var hit := space.intersect_ray(q)
 		if not hit.is_empty() and Vector3(hit.normal).y < 0.6:
@@ -386,31 +455,41 @@ func _animate(delta: float) -> void:
 
 
 ## The T25: the body and its tank and battery, four arms out to the motors with a rotor on
-## each, skids, the radar domes and the camera, the atomizers under the back rotors.
+## each, skids, the radar domes and the camera, the atomizers under the back rotors. The T50's
+## the same, `size` bigger, with a second rotor under each arm's motor (coaxial) and its
+## atomizers under those.
 func _build() -> void:
+	var s := spec(model)
+	var k := float(s.size)
+	var coaxial: bool = s.coaxial
+	var under := -0.2 * k  # (the lower rotors, coaxial: under the arms)
 	var st := MeshKit.begin(true)
-	MeshKit.box(st, Vector3(0.55, 0.28, 0.85), Vector3(0.0, 0.0, 0.0), DARK)  # the body
-	MeshKit.box(st, Vector3(0.5, 0.4, 0.46), Vector3(0.0, 0.32, -0.05), TANK_WHITE)  # the tank
-	MeshKit.box(st, Vector3(0.12, 0.05, 0.12), Vector3(0.0, 0.545, -0.05), DARK)  # its cap
-	MeshKit.box(st, Vector3(0.36, 0.26, 0.3), Vector3(0.0, 0.25, 0.38), GRAY)  # the battery
-	MeshKit.box(st, Vector3(0.3, 0.04, 0.06), Vector3(0.0, 0.4, 0.5), DARK)  # its handle
+	MeshKit.box(st, Vector3(0.55, 0.28, 0.85) * k, Vector3(0.0, 0.0, 0.0), DARK)  # the body
+	MeshKit.box(st, Vector3(0.5, 0.4, 0.46) * k, Vector3(0.0, 0.32, -0.05) * k, TANK_WHITE)  # the tank
+	MeshKit.box(st, Vector3(0.12, 0.05, 0.12) * k, Vector3(0.0, 0.545, -0.05) * k, DARK)  # its cap
+	MeshKit.box(st, Vector3(0.36, 0.26, 0.3) * k, Vector3(0.0, 0.25, 0.38) * k, GRAY)  # the battery
+	MeshKit.box(st, Vector3(0.3, 0.04, 0.06) * k, Vector3(0.0, 0.4, 0.5) * k, DARK)  # its handle
 	var motors_at := _motor_spots()
 	for m: Vector3 in motors_at:
-		var root := Vector3(signf(m.x) * 0.22, 0.05, signf(m.z) * 0.3)
-		MeshKit.cylinder(st, 0.035, root.distance_to(m), (root + m) / 2.0, DARK, DARK, 6, m - root)  # the arm
-		MeshKit.cylinder(st, 0.075, 0.14, m + Vector3(0.0, 0.03, 0.0), DARK, GRAY, 10, Vector3.UP)  # the motor
+		var root := Vector3(signf(m.x) * 0.22 * k, 0.05, signf(m.z) * 0.3 * k)
+		MeshKit.cylinder(st, 0.035 * k, root.distance_to(m), (root + m) / 2.0, DARK, DARK, 6, m - root)  # the arm
+		MeshKit.cylinder(st, 0.075 * k, 0.14 * k, m + Vector3(0.0, 0.03, 0.0), DARK, GRAY, 10, Vector3.UP)  # the motor
+		var low := m + (Vector3(0.0, under, 0.0) if coaxial else Vector3.ZERO)
+		if coaxial:  # the lower motor, under the arm
+			MeshKit.cylinder(st, 0.065 * k, 0.12 * k, low + Vector3(0.0, 0.02, 0.0), DARK, GRAY, 10, Vector3.UP)
+			MeshKit.cylinder(st, 0.03 * k, -under, m + Vector3(0.0, under / 2.0, 0.0), DARK, DARK, 6, Vector3.UP)
 		if m.z > 0.0:  # the atomizers, under the back rotors
-			MeshKit.cylinder(st, 0.02, 0.22, m + Vector3(0.0, -0.13, 0.0), GRAY, GRAY, 5, Vector3.UP)
-			MeshKit.cylinder(st, 0.08, 0.03, m + Vector3(0.0, -0.25, 0.0), GRAY, Color(0.6, 0.6, 0.6), 12, Vector3.UP)
+			MeshKit.cylinder(st, 0.02 * k, 0.22, low + Vector3(0.0, -0.13, 0.0), GRAY, GRAY, 5, Vector3.UP)
+			MeshKit.cylinder(st, 0.08 * k, 0.03, low + Vector3(0.0, -0.25, 0.0), GRAY, Color(0.6, 0.6, 0.6), 12, Vector3.UP)
 	for side: float in [-1.0, 1.0]:  # the skids
-		for z: float in [-0.28, 0.28]:
-			var a := Vector3(side * 0.22, -0.12, z)
-			var b := Vector3(side * 0.36, -LEGS + 0.02, z)
-			MeshKit.cylinder(st, 0.022, a.distance_to(b), (a + b) / 2.0, DARK, DARK, 5, b - a)
-		MeshKit.cylinder(st, 0.025, 0.85, Vector3(side * 0.36, -LEGS + 0.025, 0.0), DARK, DARK, 6, Vector3.BACK)
-	for z: float in [-0.46, 0.46]:  # the radar domes
-		MeshKit.cylinder(st, 0.09, 0.08, Vector3(0.0, -0.04, z), Color(0.75, 0.76, 0.75), DARK, 10, Vector3(0.0, 0.0, signf(z)))
-	MeshKit.box(st, Vector3(0.12, 0.08, 0.06), Vector3(0.0, 0.1, -0.44), Color(0.08, 0.08, 0.1))  # the camera
+		for z: float in [-0.28 * k, 0.28 * k]:
+			var a := Vector3(side * 0.22 * k, -0.12, z)
+			var b := Vector3(side * 0.36 * k, -LEGS + 0.02, z)
+			MeshKit.cylinder(st, 0.022 * k, a.distance_to(b), (a + b) / 2.0, DARK, DARK, 5, b - a)
+		MeshKit.cylinder(st, 0.025 * k, 0.85 * k, Vector3(side * 0.36 * k, -LEGS + 0.025, 0.0), DARK, DARK, 6, Vector3.BACK)
+	for z: float in [-0.46 * k, 0.46 * k]:  # the radar domes
+		MeshKit.cylinder(st, 0.09 * k, 0.08 * k, Vector3(0.0, -0.04, z), Color(0.75, 0.76, 0.75), DARK, 10, Vector3(0.0, 0.0, signf(z)))
+	MeshKit.box(st, Vector3(0.12, 0.08, 0.06) * k, Vector3(0.0, 0.1, -0.44 * k), Color(0.08, 0.08, 0.1))  # the camera
 	var body := MeshInstance3D.new()
 	body.mesh = MeshKit.finish(st)
 	(body.mesh.surface_get_material(0) as StandardMaterial3D).roughness = 0.5
@@ -422,29 +501,30 @@ func _build() -> void:
 	blur.cull_mode = BaseMaterial3D.CULL_DISABLED
 	blur.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	for m: Vector3 in motors_at:
-		var rotor := Node3D.new()
-		rotor.position = m + Vector3(0.0, 0.11, 0.0)
-		var bt := MeshKit.begin(true)
-		MeshKit.box(bt, Vector3(ROTOR * 2.0, 0.015, 0.07), Vector3.ZERO, DARK)
-		var blades := MeshInstance3D.new()
-		blades.mesh = MeshKit.finish(bt)
-		rotor.add_child(blades)
-		add_child(rotor)
-		_rotors.append(rotor)
-		var disc := MeshInstance3D.new()
-		var cyl := CylinderMesh.new()
-		cyl.top_radius = ROTOR
-		cyl.bottom_radius = ROTOR
-		cyl.height = 0.01
-		cyl.radial_segments = 24
-		cyl.rings = 1
-		disc.mesh = cyl
-		disc.material_override = blur
-		disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		disc.position = rotor.position
-		disc.visible = false
-		add_child(disc)
-		_discs.append(disc)
+		for at: float in ([0.11 * k, under - 0.08 * k] if coaxial else [0.11]):  # (coaxial: one over the arm, one under)
+			var turning := Node3D.new()
+			turning.position = m + Vector3(0.0, at, 0.0)
+			var bt := MeshKit.begin(true)
+			MeshKit.box(bt, Vector3(rotor * 2.0, 0.015 * k, 0.07 * k), Vector3.ZERO, DARK)
+			var blades := MeshInstance3D.new()
+			blades.mesh = MeshKit.finish(bt)
+			turning.add_child(blades)
+			add_child(turning)
+			_rotors.append(turning)
+			var disc := MeshInstance3D.new()
+			var cyl := CylinderMesh.new()
+			cyl.top_radius = rotor
+			cyl.bottom_radius = rotor
+			cyl.height = 0.01
+			cyl.radial_segments = 24
+			cyl.rings = 1
+			disc.mesh = cyl
+			disc.material_override = blur
+			disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			disc.position = turning.position
+			disc.visible = false
+			add_child(disc)
+			_discs.append(disc)
 		# Its light at the arm's end: green ahead, red behind.
 		var light := MeshInstance3D.new()
 		var bulb := BoxMesh.new()
@@ -468,7 +548,7 @@ func _build() -> void:
 		if m.z < 0.0:
 			continue
 		var column := MeshInstance3D.new()
-		column.mesh = _mist_column(m + Vector3(0.0, -0.27, 0.0))
+		column.mesh = _mist_column(m + Vector3(0.0, -0.27 + (under if coaxial else 0.0), 0.0), swath / 4.0 + 0.3)
 		column.material_override = mist
 		column.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		column.visible = false
@@ -481,14 +561,14 @@ func _build() -> void:
 	grain.set_shader_parameter("tint", SEED_TAN)
 	grain.set_shader_parameter("strength", 0.6)
 	_fan = MeshInstance3D.new()
-	_fan.mesh = _mist_column(Vector3(0.0, -0.3, 0.05), SWATH / 2.0)
+	_fan.mesh = _mist_column(Vector3(0.0, -0.3, 0.05), swath / 2.0)
 	_fan.material_override = grain
 	_fan.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_fan.visible = false
 	add_child(_fan)
 	var disc := CylinderMesh.new()
-	disc.top_radius = 0.16
-	disc.bottom_radius = 0.16
+	disc.top_radius = 0.16 * k
+	disc.bottom_radius = 0.16 * k
 	disc.height = 0.03
 	var dark := StandardMaterial3D.new()
 	dark.albedo_color = DARK
@@ -501,11 +581,11 @@ func _build() -> void:
 
 
 ## Where the four motors are, on the arms' ends.
-static func _motor_spots() -> Array[Vector3]:
+func _motor_spots() -> Array[Vector3]:
 	var out: Array[Vector3] = []
 	for z: float in [-1.0, 1.0]:
 		for x: float in [-1.0, 1.0]:
-			out.append(Vector3(x * (SPAN / 2.0 - ROTOR), 0.08, z * (LENGTH / 2.0 - ROTOR)))
+			out.append(Vector3(x * (span / 2.0 - rotor), 0.08, z * (length / 2.0 - rotor)))
 	return out
 
 

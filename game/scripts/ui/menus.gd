@@ -16,7 +16,7 @@ signal to_driving  ## the hub's Highways 1 & 22: main opens the driving title (o
 signal to_hub  ## the driving title's Back to Kalona: main opens the hub (in the Casey's)
 signal haul(farm: Farm)  ## your farm's Go to the sale, hauling your own: main drives the haul (then FarmMenus.hauled)
 signal fly(day: String)  ## Crop dusting's Today's job (`day`) or Free jobs (""): main starts the flight (Main.start_flight)
-signal fly_drone  ## Crop dusting's Drone jobs: main starts one (Main.start_drone)
+signal fly_drone(kind: String)  ## Crop dusting's Drone jobs ("strip") or Whole fields ("field"): main starts one (Main.start_drone)
 signal fly_pasture(farm: Farm, pasture: int)  ## the farm's Pastures, with your drone: main flies it (Main.start_pasture_drone)
 signal quit
 
@@ -80,11 +80,12 @@ func setup(path: String) -> void:
 	job_card.add_button("next", "Take the next job")
 	job_card.add_button("home", "Back to Kalona")
 	duster_title = new_menu(self, "CROP DUSTING", "Out of the Kalona airpark", "center", 40, 8)
-	duster_title.set_row_size(24)
-	duster_title.set_tight()  # (five lines, with the day's ten best over them)
+	duster_title.set_row_size(22)  # (six lines and a full board: it fits 720 high, test_daily_job)
+	duster_title.set_tight()  # (six lines, with the day's ten best over them)
 	duster_title.add_button("today", "Today's job")
 	duster_title.add_button("free", "Free jobs")
 	duster_title.add_button("drone", "Drone jobs")
+	duster_title.add_button("fields", "Whole fields by drone")
 	duster_title.add_button("hangar", "The hangar")
 	duster_title.add_button("back", "Back to Kalona")
 	duster_title.chosen.connect(_on_duster_title)
@@ -280,7 +281,14 @@ func _on_duster_title(id: String) -> void:
 			elif fly_drone.get_connections().is_empty():  # (no main: the tests)
 				duster_title.set_subtitle("Drone jobs round the Kalona airpark")
 			else:
-				fly_drone.emit()
+				fly_drone.emit("strip")
+		"fields":
+			if records_path != "" and not Drones.owned(records_path).has("t50"):
+				duster_title.set_subtitle("Whole fields need the 40 L drone: the hangar sells the DJI Agras T50")
+			elif fly_drone.get_connections().is_empty():  # (no main: the tests)
+				duster_title.set_subtitle("Whole fields by drone round the Kalona airpark")
+			else:
+				fly_drone.emit("field")
 		"hangar":
 			hangar_game.open()
 		"back":
@@ -292,7 +300,7 @@ func _on_duster_title(id: String) -> void:
 ## leaderboard here); and what the farm's bought the plane (`kit`, DusterKit), for free jobs.
 static func duster_card(day: String, board: Dictionary, best: float, kit := {}) -> Control:
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 4)
+	box.add_theme_constant_override("separation", 2)  # (with six lines under it, a full board still fits 720 high: test_daily_job)
 	var lines := [["Today's job, %s: wind %s" % [Challenge.describe_date(day), Wind.describe(Wind.for_day(day))], 22, Look.INK],
 		["The same field and wind for everyone today. Your score is the job's pay: spray it even, keep it on the field, don't crash; up to $%d more for beating the par time, and under the wires pays $%d a span." % [roundi(WorkOrder.TIME_BONUS), roundi(WorkOrder.UNDER_BONUS)], 16, Look.SOFT]]
 	if not kit.is_empty():

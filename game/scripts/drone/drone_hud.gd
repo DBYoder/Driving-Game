@@ -7,12 +7,13 @@ extends CanvasLayer
 ## height over the crop, the mode and the spray. The job is at the top left, as the plane's is
 ## (FlightHud); warnings are in the middle, and the keys show for the first few seconds. In
 ## Route and A-B (DroneRoute, A23) the map has the route's passes, its breakpoint and A and B,
-## and the job's lines say where it's got to.
+## and the job's lines say where it's got to. Under the gauges, the batteries on the truck's
+## charger (A24: DroneTruck.spares).
 
 const HINT_SHOWN := 14.0
 const HINT_FADE := 1.5
 const MAP := Vector2(250, 170)
-const SCREEN := Vector2(270, 262)
+const SCREEN := Vector2(270, 284)
 const FIELD := Color(0.24, 0.36, 0.2)
 const WET := Color(0.3, 0.62, 0.95)
 const TWICE := Color(0.55, 0.85, 1.0)
@@ -25,6 +26,7 @@ var drone: SprayDrone
 var order: WorkOrder  ## the job (DroneFlight's)
 var ops: DroneRoute  ## its Route and A-B (DroneFlight's)
 var truck_at := Vector3.ZERO  ## the pad by the truck
+var rig: DroneTruck  ## the truck: its batteries charging
 var warning := ""  ## DroneFlight's (out of sight, the edge of the map)
 var loading := false  ## at the truck: the battery swapped and the tank filling (DroneFlight says)
 var wind := Vector2.ZERO
@@ -114,10 +116,11 @@ func _process(delta: float) -> void:
 	if not get_tree().paused:
 		_clock += delta
 	var left := drone.seconds_left()
-	_readout.text = "%s %d%%    BATTERY %d%% (%s)\n%.1f m/s    %s\n%s    %s %s" % ["SEED" if drone.seeder else "TANK", roundi(drone.tank * 100.0),
+	_readout.text = "%s %d%%    BATTERY %d%% (%s)\n%.1f m/s    %s\n%s    %s    %s %s\n%s" % ["SEED" if drone.seeder else "TANK", roundi(drone.tank * 100.0),
 		roundi(drone.battery * 100.0), WorkOrder.clock(left) if drone.motors else "--:--", drone.speed(),
-		"on the ground" if drone.on_ground else "%.1f m over the %s" % [maxf(drone.height(), 0.0), "ground" if drone.seeder else "crop"], drone.mode,
-		"SPREAD" if drone.seeder else "SPRAY", "ON" if drone.spraying() else ("on" if drone.spray else "off")]
+		"on the ground" if drone.on_ground else "%.1f m over the %s" % [maxf(drone.height(), 0.0), "ground" if drone.seeder else "crop"],
+		SprayDrone.spec(drone.model).name, drone.mode, "SPREAD" if drone.seeder else "SPRAY", "ON" if drone.spraying() else ("on" if drone.spray else "off"),
+		_spares()]
 	var low := not drone.on_ground and drone.battery < SprayDrone.LOW
 	if drone.wrecked == "" and low:
 		_alert.text = "LOW BATTERY: bring it back" if drone.battery >= SprayDrone.CRITICAL else "BATTERY CRITICAL: coming down"
@@ -141,6 +144,18 @@ func _process(delta: float) -> void:
 	if _redrawn > 0.2:
 		_redrawn = 0.0
 		_map.queue_redraw()
+
+
+## "SPARES 100%  62% (charging)": the truck's batteries.
+func _spares() -> String:
+	if rig == null:
+		return ""
+	var each := []
+	var charging := false
+	for b: float in rig.spares:
+		each.append("%d%%" % floori(b * 100.0))
+		charging = charging or b < 1.0
+	return "SPARES %s%s" % ["  ".join(each), " (charging)" if charging else ""]
 
 
 func _keys() -> String:
@@ -171,6 +186,9 @@ func _show_job() -> void:
 		lines.append(_note)
 	elif onto != "":
 		lines.append(onto)
+	elif loading and rig != null and drone.battery < 1.0 and rig.best() < 1.0:
+		lines.append("At the truck: the batteries charging (the best's %d%%), the %s filling: %d%%" % [floori(rig.best() * 100.0), tank,
+			roundi(drone.tank * 100.0)])
 	elif loading:
 		lines.append("At the truck: a fresh battery, and the %s filling: %d%%" % [tank, roundi(drone.tank * 100.0)])
 	elif flying != "" and ops.running:
@@ -193,12 +211,13 @@ func _show_job() -> void:
 ## How it's sprayed: "spray it 3 m over the crop, a swath (7 m) apart", or the patches, or
 ## the seed spread.
 func _how() -> String:
+	var apart := "a swath (%s m) apart" % String.num(drone.swath, 1)
 	if order.seeding:
-		return "spread the seed 3 m over the ground, a swath (7 m) apart" + (
+		return "spread the seed 3 m over the ground, " + apart + (
 			": the dark's seeded already" if order.start_wet > 0 else "")
 	if not order.spots.is_empty():
-		return "spray the purple patches on the map, 3 m over them, a swath (7 m) apart"
-	return "spray it 3 m over the crop, a swath (7 m) apart"
+		return "spray the purple patches on the map, 3 m over them, " + apart
+	return "spray it 3 m over the crop, " + apart
 
 
 ## The map: the field, what's wet, the truck and the drone, north up.

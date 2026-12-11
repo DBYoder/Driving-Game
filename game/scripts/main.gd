@@ -71,7 +71,8 @@ extends Node3D
 ##   --drone              a drone job: the DJI Agras T25 on its pad by the truck at a field's edge
 ##                        (--drone-air: a few passes in, flying one, spraying; --drone-view=<n>:
 ##                        0 from the truck, 1 the drone's camera, 2 behind it; --drone-mode=Route:
-##                        flying the rest by its route; for pictures)
+##                        flying the rest by its route; --drone=field: a whole field and the
+##                        DJI Agras T50; --drone-model=t50: the strip flown by it; for pictures)
 ##   --pasture=<i>        your drone over your farm's pasture i (0 north, 1 the creek's): a farm of its
 ##                        own in July, a sixth of it in thistles in flower (with --drone-air and
 ##                        --drone-view as --drone's; --pasture-day=<date>: another day of its, as
@@ -420,7 +421,7 @@ func _ready() -> void:
 		start_flight(_fly_day)
 	elif _reopen == "drone":
 		_reopen = ""
-		start_drone()
+		start_drone(drone_flight.kind)
 	elif _reopen == "pasture":
 		_reopen = ""
 		start_pasture_drone(menus.farm_game.the_farm(), _pasture_job)
@@ -519,7 +520,7 @@ func _ready() -> void:
 			(farm.pastures()[i] as Pasture).thistles = 0.16
 			start_pasture_drone(farm, i)
 		else:
-			start_drone()
+			start_drone("field" if str(args.get("drone", "")) == "field" else "strip", str(args.get("drone-model", "")))
 		if drone_flight.active and args.has("drone-air"):
 			_drone_mid_job()
 		if drone_flight.active and str(args.get("drone-mode", "")) == "Route":  # (the rest of it on its route)
@@ -1093,8 +1094,13 @@ func start_flight(daily := "") -> void:
 ## Crop dusting's Drone jobs (Menus.fly_drone, BACKLOG A21): the DJI Agras T25 on its pad by
 ## its truck at a job's field (DroneFlight, DroneJob), on a summer day, no speed traps or deer;
 ## on a route without the airpark, Highway 22 loaded first (in tests, which can't, Crop
-## dusting's screen says where the jobs are).
-func start_drone() -> void:
+## dusting's screen says where the jobs are). `kind` "field": Whole fields, with the T50 (A24);
+## the strips are flown by the drone you've got for them (Drones.flies), or by `model`.
+func start_drone(kind := "strip", model := "") -> void:
+	if kind != drone_flight.kind:
+		drone_flight.kind = kind
+		drone_flight.job = 0
+	drone_flight.model = model if model != "" else Drones.flies(Drones.owned(menus.records_path), "strip")
 	if not drone_flight.available():
 		if _testing or menus.records_path == "":
 			menus.duster_title.set_subtitle("Drone jobs are round the Kalona airpark, on Highway 22")
@@ -1134,7 +1140,8 @@ func start_pasture_drone(farm: Farm, i: int) -> void:
 		return
 	var seeding := Pasture.frost_seeding(farm.day)
 	var job: Callable = CloverJob.make if seeding else ThistleJob.make
-	var pick: Dictionary = job.call(drone_flight.route, drone_flight.fields, farm.pastures()[i] as Pasture, i)
+	var pick: Dictionary = job.call(drone_flight.route, drone_flight.fields, farm.pastures()[i] as Pasture, i,
+		Drones.flies(Drones.owned(menus.records_path), "farm"))
 	if pick.is_empty():
 		screen.set_subtitle("There's nowhere in %s to park the truck" % farm.pastures()[i].name)
 		return
@@ -1189,7 +1196,7 @@ func _drone_mid_job() -> void:
 		for n in ceili(a.distance_to(b) / 2.0) + 1:
 			var p := a + way * minf(n * 2.0, a.distance_to(b))
 			var at := Vector3(p.x, terrain.height_at(p.x, p.y) + order.top + SprayDrone.HOLD, p.y)
-			order.spray(at, Vector3(-way.y, 0.0, way.x), order.top + SprayDrone.HOLD, 2.0 * SprayDrone.SWATH / SprayDrone.HOPPER_AREA, n * 0.3)
+			order.spray(at, Vector3(-way.y, 0.0, way.x), order.top + SprayDrone.HOLD, 2.0 * order.swath / SprayDrone.HOPPER_AREA, n * 0.3)
 	bot.at_pass = mini(3, bot.passes.size() - 1)
 	bot.state = "pass"
 	var from: Vector2 = bot.passes[bot.at_pass][0]
@@ -1303,7 +1310,8 @@ func _flight_labels(on: bool, drone := false, pasture := "") -> void:
 	pause.set_text("restart", ("Start over at the truck" if drone else "Start over on the strip") if on else "Restart the run")
 	pause.set_text("garage", "Drive a car instead" if on else "Change car")
 	pause.set_text("title", ("Back to your farm" if pasture != "" else "Back to Kalona") if on else "Quit to the title screen")
-	pause.set_subtitle(((pasture if pasture != "" else "Drone jobs") if drone else "Crop dusting") if on else "")
+	var jobs := "Whole fields by drone" if drone_flight.kind == "field" else "Drone jobs"
+	pause.set_subtitle(((pasture if pasture != "" else jobs) if drone else "Crop dusting") if on else "")
 
 
 ## The garage picked another route: build the world again for it. The whole game reloads
